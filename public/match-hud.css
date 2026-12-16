@@ -1,0 +1,408 @@
+/* The score and prompts share one central column. The corners can grow
+   independently as key names change or the player picks up a shield. */
+#hud {
+  --ink: rgb(7 19 27 / 88%);
+  --hint: rgb(7 19 27 / 79%);
+  --side: clamp(14px, 2vw, 42px);
+  --edge: clamp(12px, 2.5vh, 34px);
+  --strip: 346px;
+  --cut: 12px;
+  --height: 58px;
+  --meter: 100px;
+  --readout: 38px;
+  --label: 11px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--strip) minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
+  gap: 4px 10px;
+  padding: var(--edge) var(--side);
+  place-items: start center;
+  font-variant-numeric: tabular-nums;
+}
+
+#hud > :is(#score, #notice, #input-help, #look, #shortcuts, #health, #ammo, #utilities) {
+  position: static;
+  transform: none;
+  border-radius: 2px;
+  text-shadow: 0 1px 2px #030b1080;
+}
+
+#score {
+  grid-area: 1 / 2;
+  display: grid;
+  grid-template-columns: 1fr max-content 1fr;
+  width: 100%;
+  gap: 0;
+  padding: 0;
+  background: var(--ink);
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--cut)) 100%, var(--cut) 100%);
+}
+
+#score section {
+  min-width: 96px;
+  padding: 6px 14px 7px;
+  background: #040d13a6;
+  border: none;
+}
+
+#score div {
+  padding: 0 10px;
+  gap: 10px;
+  font:
+    700 14px/1 Barlow,
+    sans-serif;
+  letter-spacing: 0.08em;
+}
+
+#score div:first-child {
+  justify-content: end;
+}
+#score b {
+  font:
+    italic 800 34px/1 Barlow,
+    sans-serif;
+}
+#round {
+  display: block;
+  color: #c8d6dc;
+  font:
+    700 10px/1.4 Menlo,
+    monospace;
+  letter-spacing: 0.12em;
+}
+#time {
+  font:
+    700 24px/1 Barlow,
+    sans-serif;
+  letter-spacing: 0.025em;
+}
+
+#notice,
+#input-help {
+  grid-column: 2;
+  background: var(--hint);
+  font:
+    700 16px/1.18 Barlow,
+    sans-serif;
+  letter-spacing: 0.045em;
+  white-space: normal;
+  max-width: 100%;
+  padding: 6px 14px;
+}
+
+#notice {
+  grid-row: 2;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 7px 100%);
+  padding-inline: 20px;
+}
+#input-help {
+  grid-row: 6;
+  align-self: center;
+  font-size: 14px;
+  max-width: calc(100vw - 840px);
+  text-wrap: balance;
+}
+
+#look,
+#shortcuts,
+#utilities {
+  width: fit-content;
+  max-width: 100%;
+  background: var(--hint);
+  font:
+    700 14px/1.38 Barlow,
+    sans-serif;
+  letter-spacing: 0.035em;
+  color: #e1ebee;
+  white-space: pre-line;
+}
+#look {
+  grid-area: 1 / 1 / -1 / 2;
+  white-space: pre-wrap;
+  background: var(--ink);
+  justify-self: start;
+  padding: 8px 13px;
+  border-left: 3px solid var(--bright);
+  text-wrap: pretty;
+}
+#look::first-line {
+  font:
+    italic 800 15px/1.6 Barlow,
+    sans-serif;
+  letter-spacing: 0.06em;
+  color: var(--bright);
+}
+
+#shortcuts {
+  grid-area: 1 / 3;
+  justify-self: end;
+  gap: 6px;
+  font-size: 13px;
+  padding: 7px 10px;
+}
+#shortcuts span {
+  margin-left: 0;
+  border: 1px solid #ccd7de88;
+  border-radius: 2px;
+  min-width: 20px;
+  padding: 4px 5px;
+  font:
+    700 10px/1 Menlo,
+    monospace;
+  text-align: center;
+  color: var(--paper);
+}
+#shortcuts span + span {
+  margin-left: 10px;
+}
+
+#health,
+#ammo {
+  grid-row: 6;
+  background: var(--ink);
+  height: var(--height);
+  gap: 9px;
+  padding: 0 15px;
+}
+#health {
+  grid-column: 1;
+  justify-self: start;
+  padding-right: calc(14px + var(--cut));
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%);
+}
+#health b,
+#ammo-count {
+  font:
+    italic 800 var(--readout)/1 Barlow,
+    sans-serif;
+  white-space: nowrap;
+}
+#health small,
+#ammo small {
+  display: block;
+  font:
+    700 var(--label)/1.15 Menlo,
+    monospace;
+  letter-spacing: 0.08em;
+}
+#bar,
+#ammo-track,
+.armor-track {
+  height: 6px;
+  margin-top: 5px;
+  mask: repeating-linear-gradient(90deg, black 0 calc(10% - 1px), transparent 0 10%);
+}
+#bar,
+#ammo-track {
+  width: var(--meter);
+}
+#armor {
+  padding-left: 12px;
+  gap: 6px;
+}
+#armor b {
+  font-size: calc(var(--readout) - 4px);
+}
+.armor-track {
+  mask-size: 200%;
+}
+#ammo {
+  grid-column: 3;
+  justify-self: end;
+  padding-left: calc(14px + var(--cut));
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, 0 100%);
+}
+#ammo-count {
+  flex: none;
+  min-width: 2.65em;
+  text-align: center;
+  font-size: calc(var(--readout) - 4px);
+}
+#ammo > div {
+  width: var(--meter);
+}
+#ammo:is([data-reloading='true'], [data-cycling='true']) #ammo-track {
+  mask: none;
+}
+#ammo:is([data-reloading='true'], [data-cycling='true']) #reload-status {
+  color: var(--bright);
+}
+#utilities {
+  grid-area: 5 / 3;
+  justify-self: end;
+  padding: 6px 13px;
+  word-spacing: 0.15em;
+  white-space: pre-wrap;
+  color: var(--paper);
+}
+
+@media (max-width: 1100px) {
+  #hud {
+    --strip: 294px;
+    --meter: 82px;
+    --readout: 34px;
+    --height: 50px;
+    --label: 10px;
+  }
+  #score div {
+    gap: 6px;
+    padding-inline: 7px;
+    font-size: 12px;
+  }
+  #score section {
+    min-width: 80px;
+    padding-inline: 8px;
+  }
+  #score b {
+    font-size: 29px;
+  }
+  #time {
+    font-size: 21px;
+  }
+  #input-help {
+    grid-row: 3;
+    max-width: 100%;
+    padding: 5px 10px;
+  }
+  #look {
+    font-size: 13px;
+    padding: 6px 10px;
+  }
+  #look::first-line {
+    font-size: 14px;
+    letter-spacing: 0.03em;
+  }
+}
+
+@media (max-width: 800px), (max-height: 490px) {
+  #hud {
+    --height: 44px;
+    --side: 9px;
+    --edge: 9px;
+    --readout: 29px;
+    --meter: 78px;
+    --cut: 8px;
+    column-gap: 6px;
+  }
+  #score section {
+    padding-block: 4px;
+  }
+  #notice {
+    font-size: 14px;
+    padding-block: 4px;
+  }
+  #input-help {
+    font-size: 12px;
+  }
+  #look,
+  #utilities {
+    font-size: 12px;
+    line-height: 1.3;
+  }
+  #look {
+    padding: 6px 8px;
+    white-space: pre-line;
+  }
+  #look::first-line {
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--paper);
+  }
+  #utilities {
+    white-space: normal;
+  }
+  #health,
+  #ammo,
+  #armor {
+    gap: 5px;
+  }
+  #ammo small {
+    letter-spacing: 0.03em;
+  }
+  #health {
+    padding-inline: 9px 17px;
+  }
+  #ammo {
+    padding-inline: 17px 9px;
+  }
+  #armor {
+    padding-left: 7px;
+  }
+  .armor-track {
+    width: 47px;
+  }
+  #bar,
+  #ammo-track,
+  .armor-track {
+    height: 5px;
+    margin-top: 4px;
+  }
+}
+
+/* Stack prompts at the top and keep the key legend clear of inventory. */
+@media (max-width: 559px), (max-width: 640px) and (min-height: 400px) {
+  #hud {
+    --strip: min(294px, calc(100vw - 30px));
+    --label: 9px;
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto auto auto;
+  }
+  #input-help,
+  #notice {
+    grid-column: 1 / -1;
+    max-width: 100%;
+  }
+  #look {
+    grid-area: -4 / 1 / -3 / -1;
+    align-self: end;
+  }
+  #health,
+  #ammo {
+    grid-row: -2;
+  }
+  #utilities {
+    grid-area: -3 / 1 / -2 / -1;
+    max-width: 54%;
+    padding: 4px 8px;
+  }
+  #health small,
+  #ammo small {
+    letter-spacing: 0.04em;
+  }
+}
+
+@media (max-width: 510px) {
+  #hud {
+    --meter: 55px;
+  }
+  #hud > #health {
+    position: relative;
+    inset: auto;
+    clip-path: none;
+    padding-inline: 8px;
+  }
+  #armor {
+    position: absolute;
+    left: 0;
+    bottom: calc(100% + 4px);
+    margin: 0;
+    border: 0;
+    height: 31px;
+    padding-inline: 8px;
+    background: var(--ink);
+  }
+  #armor b {
+    font-size: 22px;
+  }
+  #hud:has(#armor:not([hidden])) {
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto minmax(31px, auto) auto;
+  }
+  #utilities {
+    align-self: end;
+  }
+  #ammo {
+    padding-inline: 14px 7px;
+  }
+  #ammo > div {
+    width: 64px;
+  }
+}

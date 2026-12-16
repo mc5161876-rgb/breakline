@@ -1,0 +1,405 @@
+#watch-view {
+  --inset: clamp(14px, 3.5vw, 65px);
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(14px, 4vh, 48px) var(--inset);
+  background:
+    linear-gradient(#07151bea, transparent 28%, transparent 65%, #07151bd9),
+    radial-gradient(ellipse at 50% 43%, transparent 43%, #08161d55);
+  user-select: none;
+}
+#watch-view header,
+.watch-cast,
+.watch-settings,
+.watch-player,
+.watch-caption,
+.watch-actions {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 1.4vw, 26px);
+}
+#watch-view header {
+  align-items: flex-start;
+}
+.watch-heading {
+  margin-right: auto;
+}
+.watch-cast {
+  margin-top: 9px;
+}
+.watch-cast button {
+  position: relative;
+  padding: 0 0 6px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  font:
+    italic 800 clamp(34px, 4.1vw, 72px)/1 Barlow,
+    sans-serif;
+  color: #e4edef;
+  text-transform: uppercase;
+  text-shadow: 0 2px 7px #06161fb0;
+}
+.watch-cast button + button {
+  margin-left: 0.43em;
+}
+.watch-cast button + button::before {
+  position: absolute;
+  left: calc(-0.23em - 0.7vw);
+  width: 3px;
+  height: 55%;
+  content: '';
+  background: #e2eaed88;
+  transform: skewX(-20deg);
+}
+.watch-cast button[aria-pressed='true'] {
+  color: var(--bright);
+  box-shadow: inset 0 -3px;
+}
+.watch-cast button:hover {
+  color: white;
+}
+.watch-settings {
+  gap: 10px;
+}
+.watch-settings label {
+  display: grid;
+  gap: 6px;
+}
+.watch-settings small {
+  font-size: 11px;
+}
+.watch-settings select,
+#watch-repeat,
+#watch-close,
+#watch-speed {
+  height: 42px;
+  padding: 0 13px;
+  background: #0a1b23d9;
+  border: 1px solid #d8e4e673;
+  border-radius: 4px;
+  color: var(--paper);
+  font:
+    650 14px system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+.watch-settings select {
+  min-width: 112px;
+}
+#watch-repeat {
+  align-self: end;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  height: 42px;
+}
+.watch-settings select:hover,
+#watch-repeat:hover,
+#watch-close:hover,
+#watch-speed:hover {
+  background: #34474e;
+}
+#watch-close {
+  margin-top: 19px;
+}
+#watch-close kbd {
+  border: 1px solid #ffffff7d;
+  border-radius: 3px;
+  padding: 3px 6px;
+  font:
+    bold 11px Menlo,
+    monospace;
+}
+#watch-view footer {
+  width: min(100%, 824px);
+  margin-inline: auto;
+}
+.watch-caption {
+  margin-bottom: 8px;
+  justify-content: space-between;
+  text-shadow: 0 1px 4px #06141c;
+  font:
+    bold 12px Menlo,
+    monospace;
+}
+.watch-player {
+  padding: 10px 18px;
+  background: #0a1921f2;
+  border: 1px solid #cfedf13d;
+  border-radius: 6px;
+}
+#watch-play {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  color: var(--base);
+  background: var(--bright);
+  border: none;
+}
+#watch-play:hover {
+  background: #e3ff89;
+}
+#watch-play[aria-label='Play'] path:first-child,
+#watch-play[aria-label='Pause'] path:last-child {
+  display: none;
+}
+#watch-speed {
+  width: 64px;
+  padding: 0;
+  font:
+    bold 14px Menlo,
+    monospace;
+}
+#watch-speed[aria-pressed='true'] {
+  color: var(--bright);
+  border-color: currentColor;
+}
+.watch-track {
+  flex: 1;
+  min-width: 0;
+}
+.watch-actions {
+  gap: 0;
+}
+.watch-actions button {
+  padding: 0;
+  min-width: 0;
+  height: 32px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-transform: uppercase;
+  font:
+    700 17px/1 Barlow,
+    sans-serif;
+  letter-spacing: 0.045em;
+}
+.watch-actions button + button {
+  box-shadow: inset 1px 0 #fff4;
+}
+.watch-actions button:hover {
+  background: #31474f;
+}
+.watch-actions button[aria-current='true'] {
+  color: var(--bright);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+#watch-seek {
+  display: block;
+  margin: 0;
+  width: 100%;
+  height: 24px;
+  accent-color: var(--bright);
+  cursor: ew-resize;
+}
+#watch-audio {
+  margin-left: auto;
+  padding: 3px 9px;
+  border: 1px solid #fffa;
+  border-radius: 4px;
+  background: #08171fd1;
+  font:
+    650 12px/1.3 system-ui,
+    sans-serif;
+  color: white;
+}
+#watch-audio[aria-pressed='true'] {
+  color: var(--bright);
+  border-color: currentColor;
+}
+#watch-audio:hover {
+  background: #24404a;
+}
+@media (max-width: 455px) {
+  .watch-caption {
+    font-size: 10px;
+    gap: 4px;
+  }
+  #watch-audio {
+    font-size: 11px;
+    padding: 3px 5px;
+  }
+}
+#watch-view :focus-visible {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+@media (max-width: 700px) {
+  #watch-view {
+    background: linear-gradient(#07151bfd, transparent 32%, transparent 64%, #07151bec);
+  }
+  #watch-view header {
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+  .watch-settings {
+    order: 1;
+    width: 100%;
+  }
+  .watch-settings label {
+    position: relative;
+    flex: 1;
+  }
+  #watch-repeat {
+    flex: 1;
+    padding: 0;
+  }
+  .watch-settings small {
+    position: absolute;
+    left: 9px;
+    align-self: center;
+    pointer-events: none;
+    font-size: 10px;
+    color: #c2d2d7;
+  }
+  .watch-settings select {
+    min-width: 0;
+    width: 100%;
+    font-size: 13px;
+    padding-left: 70px;
+  }
+  #watch-close {
+    margin-top: 10px;
+  }
+  #watch-close kbd {
+    display: none;
+  }
+  #watch-view .eyebrow {
+    font-size: 10px;
+    gap: 6px;
+  }
+  #watch-view .eyebrow::before {
+    width: 16px;
+  }
+  .watch-player {
+    padding: 6px 8px;
+    gap: 9px;
+  }
+  #watch-play {
+    width: 40px;
+    height: 42px;
+  }
+  #watch-speed {
+    width: 48px;
+    font-size: 13px;
+  }
+  .watch-actions button {
+    font-size: 14px;
+    letter-spacing: 0;
+    flex: 1 !important;
+  }
+}
+@media (max-width: 455px) {
+  .watch-settings small {
+    display: none;
+  }
+  .watch-settings select {
+    padding-left: 9px;
+  }
+}
+@media (max-height: 520px) and (min-width: 460px) {
+  #watch-view {
+    padding: 10px 16px;
+  }
+  #watch-view header {
+    flex-wrap: nowrap;
+  }
+  .watch-cast {
+    margin-top: 4px;
+  }
+  .watch-cast button {
+    font-size: 28px;
+  }
+  .watch-settings {
+    width: auto;
+    order: 0;
+  }
+  #watch-repeat {
+    padding: 0 10px;
+    height: 36px;
+    flex: none;
+  }
+  .watch-settings select {
+    min-width: 88px;
+    padding-left: 10px;
+    height: 36px;
+  }
+  .watch-settings small,
+  #watch-close kbd {
+    display: none;
+  }
+  #watch-close {
+    margin-top: 0;
+    height: 36px;
+  }
+  .watch-player {
+    padding-block: 4px;
+  }
+  .watch-caption {
+    margin-bottom: 4px;
+  }
+}
+
+/* Keep the foreground clear on short screens by putting the seek bar beside
+   the chapters instead of beneath them. */
+@media (min-width: 460px) and (max-height: 670px) {
+  #watch-view[data-pov] {
+    padding-bottom: 10px;
+  }
+  #watch-view[data-pov] .watch-player {
+    padding: 5px 9px;
+    gap: 12px;
+  }
+  #watch-view[data-pov] .watch-track {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  #watch-view[data-pov] .watch-actions {
+    flex: 1;
+  }
+  #watch-view[data-pov] .watch-actions button {
+    flex: 1 !important;
+  }
+  #watch-view[data-pov] #watch-seek {
+    width: 32%;
+  }
+  #watch-view[data-pov] #watch-play,
+  #watch-view[data-pov] #watch-speed {
+    height: 36px;
+  }
+  #watch-view[data-pov] .watch-caption {
+    justify-content: flex-start;
+    margin-bottom: 5px;
+  }
+}
+@media (min-width: 460px) and (max-width: 570px) and (max-height: 520px) {
+  #watch-view {
+    padding-inline: 10px;
+  }
+  #watch-view header {
+    gap: 7px;
+  }
+  #watch-view .eyebrow {
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+  }
+  #watch-repeat span {
+    display: none;
+  }
+}
+
+@media (max-width: 410px) {
+  .watch-actions button {
+    font-size: 11px;
+  }
+  .watch-track {
+    min-width: 0;
+  }
+}

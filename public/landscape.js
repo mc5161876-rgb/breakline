@@ -1,0 +1,223 @@
+import { decking } from './decking.js'
+import { trackBed } from './track-bed.js'
+import { life } from './life.js'
+import { lightVolume } from './bounce.js'
+import * as T from './three.js'
+import { kit } from './land-kit.js'
+import { horizon } from './horizon.js'
+import { canvas, texture } from './land-surface.js'
+import { marketScenery } from './land-mercato.js'
+import { worksScenery } from './land-works.js'
+
+function ground(scene, k, map, market, alpine) {
+  const { box, add, local } = k
+  const {
+    width,
+    depth,
+    boxes,
+    deck: { flat, end, inner, outer, top },
+  } = map
+  const type = market ? 'paving' : 'slab'
+  const floor = market ? 0xe7c799 : alpine ? 0xa3acb0 : 0xb8b7ae
+  const edge = market ? 0xa64727 : 0xf8bc42
+  box(0, -0.08, 0, width, 0.16, depth, floor, type)
+  const shape = new T.Shape()
+  shape.moveTo(-end, 0)
+  shape.lineTo(-flat, top)
+  shape.lineTo(flat, top)
+  shape.lineTo(map.deck.single ? flat : end, 0)
+  shape.closePath()
+  const geo = new T.ExtrudeGeometry(shape, { depth: outer - inner, bevelEnabled: false })
+  const gradient = Math.atan2(top, end - flat)
+  for (const s of [-1, 1]) {
+    add(
+      geo,
+      map.deck.single ? s * inner : s === 1 ? inner : -outer,
+      0,
+      0,
+      1,
+      1,
+      1,
+      market ? 0xd8b381 : 0x85949c,
+      type,
+      ((map.deck.single ? s : 1) * Math.PI) / 2,
+    )
+    for (const offset of [0.14, 0.31]) {
+      const w = offset === 0.14 ? 0.12 : 0.04
+      const x = s * (inner + offset)
+      box(x, top + 0.006, 0, w, 0.009, flat * 2, edge)
+      for (const t of map.deck.single ? [s] : [-1, 1]) {
+        box(
+          x,
+          top / 2 + 0.006,
+          (t * (flat + end)) / 2,
+          w,
+          0.009,
+          Math.hypot(end - flat, top),
+          edge,
+          'grain',
+          0,
+          t * gradient,
+        )
+        if (offset === 0.14)
+          for (let j = 0; j < 7; j++) {
+            box(
+              s * (inner + 0.4 + (j * (outer - inner - 0.5)) / 7),
+              0.006,
+              t * (end + 0.26),
+              0.27,
+              0.009,
+              0.18,
+              edge,
+              'grain',
+              0.35 * s * t,
+            )
+          }
+      }
+    }
+    if (market) {
+      // Tiled risers across the ramp and a tiled string course on the alley wall.
+      const steps = 32
+      for (let j = 0; j < steps; j++) {
+        const f = (j + 0.5) / steps
+        const z = s * (end - f * (end - flat)),
+          y = f * top
+        box(
+          (s * (inner + outer)) / 2,
+          y + 0.006,
+          z,
+          outer - inner,
+          0.009,
+          0.029,
+          0x9d693d,
+          'grain',
+          0,
+          s * gradient,
+        )
+        for (const x of [inner, outer]) {
+          box(s * x, y / 2, z, 0.01, y - 0.05, 0.026, 0xb17440)
+        }
+      }
+      for (const x of [inner + 0.16, outer - 0.16])
+        box(
+          s * x,
+          top / 2 + 0.008,
+          (s * (end + flat)) / 2,
+          0.165,
+          0.011,
+          Math.hypot(end - flat, top),
+          0xc77345,
+          'cast',
+          0,
+          s * gradient,
+        )
+      box(s * outer, top - 0.13, 0, 0.04, 0.23, flat * 2, 0xc78756)
+      box((s * (inner + outer)) / 2, top - 0.13, -s * flat, outer - inner, 0.23, 0.04, 0xc78756)
+      continue
+    }
+    for (let i = -flat + 0.45; i < flat; i += 1.25)
+      box(s * (inner - 0.012), top / 2, i, 0.035, top, 0.055, market ? 0xac8059 : 0x627580)
+    local(s * inner, 0, 0, (-s * Math.PI) / 2, () => {
+      box(0, top - 0.12, 0.018, flat * 2, 0.14, 0.045, market ? 0xf1d99e : 0x65757d)
+    })
+  }
+  // Soft contact under solids, including the seam along each deck.
+  function shade(w, d, x, y, z, rects) {
+    const px = 32,
+      c = canvas(Math.round(w * px), Math.round(d * px))
+    c.scale(px, px)
+    c.translate(w / 2 - x, d / 2 - z)
+    for (const b of rects)
+      for (let i = 1; i <= 12; i++) {
+        const margin = 0.003 * i * i
+        c.fillStyle = 'rgba(29,21,15,.029)'
+        c.fillRect(
+          b.x - b.w / 2 - margin,
+          b.z - b.d / 2 - margin,
+          b.w + 2 * margin,
+          b.d + 2 * margin,
+        )
+      }
+    const mesh = new T.Mesh(
+      new T.PlaneGeometry(w, d),
+      new T.MeshBasicMaterial({
+        map: texture(c),
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
+    )
+    mesh.material.map.wrapS = mesh.material.map.wrapT = T.ClampToEdgeWrapping
+    mesh.rotation.x = -Math.PI / 2
+    mesh.position.set(x, y + 0.001, z)
+    scene.add(mesh)
+  }
+  const rects = boxes.filter((b) => !b.y)
+  for (const s of [-1, 1]) {
+    rects.push({
+      x: (s * (inner + outer)) / 2,
+      z: market ? (s * (end - flat)) / 2 : 0,
+      w: outer - inner,
+      d: market ? end + flat - 0.25 : end * 2 - 0.3,
+    })
+    shade(
+      outer - inner,
+      flat * 2,
+      (s * (inner + outer)) / 2,
+      top,
+      0,
+      boxes.filter((b) => b.y && s * b.x > 0),
+    )
+  }
+  if (market)
+    shade(
+      inner * 2,
+      flat * 2,
+      0,
+      top,
+      0,
+      boxes.filter((b) => b.y === top),
+    )
+  shade(width, depth, 0, 0, 0, rects)
+}
+
+export function buildLandscape(scene, map, pilot, sun, hemi, keep) {
+  const alpine = map.id === 'highline',
+    market = map.id === 'mercato'
+  const clock = horizon(scene, map, sun, hemi)
+  const k = kit(scene, keep)
+  ground(scene, k, map, market, alpine)
+  if (market) marketScenery(k, map)
+  else worksScenery(k, map, pilot, scene)
+  k.finish()
+  decking(scene, map, keep)
+  trackBed(scene, map, keep)
+  const freeVolume = lightVolume(scene, map)
+  const living = life(scene, map)
+  const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
+  // The caller owns the shared centre model and both scene lights.
+  const owned = scene.children.filter((m) => m !== pilot)
+  // Detach immediately. A map swap can release the previous materials just
+  // after the next render so Three can reuse identical shader programs.
+  function dispose(defer = false) {
+    for (const mesh of owned) mesh.removeFromParent()
+    if (pilot?.parent === scene) scene.remove(pilot)
+    if (defer) return release
+    release()
+  }
+  function release() {
+    freeVolume()
+    for (const mesh of owned) {
+      mesh.geometry.dispose()
+      if (!mesh.material.map?.userData.sharedSurface) mesh.material.map?.dispose()
+      mesh.material.dispose()
+    }
+  }
+  dispose.update = (now) => {
+    clock.value = reduced?.matches ? 0 : now * 0.001
+    living(clock.value)
+  }
+  return dispose
+}

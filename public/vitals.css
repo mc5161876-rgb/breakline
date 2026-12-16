@@ -1,0 +1,139 @@
+/* Keep the painted edges behind the HUD and leave the aiming area transparent. */
+#hud {
+  isolation: isolate;
+}
+#damage {
+  z-index: -1;
+  transition: none;
+  box-shadow:
+    inset 0 0 2.5vmin #ff413877,
+    inset 0 0 11vmin #a00018a6;
+  background:
+    radial-gradient(ellipse 8% 48% at left, #ff453bb3, transparent),
+    radial-gradient(ellipse 8% 48% at right, #ff453bb3, transparent),
+    radial-gradient(ellipse 48% 11% at top, #ff514385, transparent),
+    radial-gradient(ellipse 48% 11% at bottom, #ff514385, transparent),
+    radial-gradient(ellipse 58% 62%, transparent 55%, #e814220d 72%, #e415284f 88%, #7c0012a6 115%);
+}
+#health {
+  --shield: #74ebff;
+  gap: 10px;
+}
+#hp {
+  min-width: 1.25em;
+  text-align: center;
+}
+#health[data-status='Critical'] {
+  --bright: #ff8875;
+}
+#health[data-status='Recovering'] #life-state {
+  color: var(--bright);
+}
+#armor {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 13px;
+  margin-left: 3px;
+  border-left: 1px solid #ffffff42;
+  color: var(--shield);
+}
+#armor svg {
+  width: 24px;
+  height: 24px;
+}
+#armor b {
+  min-width: 1em;
+  text-align: center;
+}
+#armor small {
+  color: var(--paper);
+}
+.armor-track {
+  width: 60px;
+  height: 5px;
+  margin-top: 6px;
+  background: #536770;
+}
+.armor-track::before {
+  content: '';
+  display: block;
+  height: 100%;
+  background: var(--shield);
+  transform-origin: left;
+  transform: scaleX(var(--capacity));
+}
+@media (prefers-reduced-motion: no-preference) {
+  #armor {
+    animation: collect-armor 450ms ease-out;
+  }
+  @keyframes collect-armor {
+    from {
+      color: white;
+      filter: drop-shadow(0 0 6px #74ebff);
+    }
+    to {
+      color: var(--shield);
+      filter: drop-shadow(0 0 0 transparent);
+    }
+  }
+}
+@media (min-width: 1101px) {
+  #input-help {
+    max-width: calc(100vw - 870px);
+  }
+}
+@media (max-width: 1100px) {
+  #input-help {
+    top: 150px;
+    bottom: auto;
+  }
+}
+@media (max-width: 700px) {
+  #health,
+  #armor {
+    gap: 6px;
+  }
+  #health b {
+    font-size: 28px;
+  }
+  #health small {
+    font-size: 10px;
+    letter-spacing: 0.04em;
+  }
+  #armor {
+    padding-left: 8px;
+  }
+  #armor svg {
+    width: 20px;
+    height: 20px;
+  }
+  .armor-track {
+    width: 44px;
+  }
+}
+@media (max-width: 470px) {
+  #armor {
+    position: absolute;
+    bottom: calc(100% + 4px);
+    left: 0;
+    background: #0c181eeb;
+    border: 0;
+    border-radius: inherit;
+    margin: 0;
+    padding: 4px 10px;
+  }
+  #ammo {
+    gap: 4px;
+    padding-inline: 6px;
+  }
+  #ammo-track {
+    width: 52px;
+  }
+  #reload-status {
+    display: block;
+    max-width: 65px;
+    font-size: 10px;
+    letter-spacing: normal;
+  }
+}

@@ -1,0 +1,1764 @@
+import { version as currentVersion, protocol, localPort, previousPreview } from './build.js'
+import { walkBit } from './gait.js'
+import { interpolateBody, viewPosition } from './jump.js'
+import { remoteMotion } from './remote-motion.js'
+import { vitals } from './vitals.js'
+import { challengeSummary, saveResult } from './challenge.js'
+import { gearName, primaryId } from './gear-names.js'
+import { bindings, keyboardCode, mouseCode, wheelCode, label } from './bindings.js'
+import { bindMenu } from './bind-menu.js'
+import { makeScene, loadCenter } from './scene.js'
+import { scopeView, magnification } from './focus.js'
+import { preferences } from './preferences.js'
+import { eye, dt, validMap } from './arena.js'
+import {
+  cycleTicks,
+  equipped,
+  handgunCapacity,
+  snapshotTicks,
+  roomDefaults,
+  finishFraction,
+  isSniper,
+  sniperCapacity,
+  stepPlayer,
+  swingTicks,
+} from './duel.js'
+import { matchSound } from './match-sound.js'
+import { viewsFor, overview } from './views.js'
+import { maps } from './maps.js'
+import { shotBloom, shotPulse } from './balance.js'
+import { roundPicker } from './round-picker.js'
+import { primaryChoices } from './gear-names.js'
+import { characterPreview } from './watch.js'
+import { challengeReplay } from './replay.js'
+import { touchControls } from './touch.js'
+const $ = (id) => document.getElementById(id)
+const baseline = new URLSearchParams(location.search).has('blockout')
+const pilot = baseline
+  ? null
+  : await loadCenter().catch((err) => {
+      console.warn('Cover unavailable, using blockout.', err)
+      return null
+    })
+const query = new URLSearchParams(location.search)
+let mapId = validMap(query.get('map')) ? query.get('map') : 'spillway'
+let views = viewsFor(mapId)
+const loadoutKey = 'breakline.loadout'
+let favorite
+try {
+  favorite = JSON.parse(localStorage.getItem(loadoutKey))
+} catch {
+  /* Optional preference. */
+}
+let preview
+if (pilot && !query.has('classic')) {
+  try {
+    const api = await import('./loadout.js')
+    preview = {
+      ...api,
+      assets: await api.loadKit(),
+      name:
+        primaryId(query.get('look')) ||
+        (primaryChoices.includes(favorite?.style) ? favorite.style : 'Delta'),
+      suppressed:
+        query.has('end') || query.has('look')
+          ? query.get('end') === '1'
+          : favorite?.suppressed === true,
+    }
+  } catch (err) {
+    console.warn('Visual preview unavailable', err)
+  }
+}
+const version = preview ? currentVersion : pilot ? '0.2.0' : '0.1.0'
+$('world').dataset.build = version
+const online = location.pathname.startsWith('/friends/')
+const mac = /Mac/.test(navigator.platform)
+const launcherExtension = mac ? '.command' : /Win/.test(navigator.platform) ? '.cmd' : '.sh'
+const local = !online && ['localhost', '127.0.0.1'].includes(location.hostname)
+if (online) {
+  $('review')?.remove()
+  $('hear-steps')?.remove()
+  const share = document.createElement('button')
+  share.id = 'share-lobby'
+  share.type = 'button'
+  share.setAttribute('aria-live', 'polite')
+  share.textContent = 'Copy lobby link'
+  share.onclick = async () => {
+    const address = location.origin + location.pathname
+    try {
+      await navigator.clipboard.writeText(address)
+      share.textContent = 'Lobby link copied ✓'
+      setTimeout(() => (share.textContent = 'Copy lobby link'), 2000)
+    } catch {
+      window.prompt('Copy this lobby link so friends can create their own rooms.', address)
+    }
+  }
+  $('menu').querySelector('footer').append(share)
+}
+const world = $('world'),
+  menu = $('menu'),
+  panel = $('panel'),
+  freeCursor = $('free-cursor'),
+  ctx = $('aim').getContext('2d')
+// A local practice link can opt this tab out of capture. Room invitations
+// never contain a player's cursor preference.
+const cursorKey = 'breakline.freeCursor'
+if (query.has('free')) {
+  const url = new URL(location.href)
+  url.searchParams.delete('free')
+  history.replaceState({ freeCursor: true }, '', url)
+}
+freeCursor.checked = history.state?.freeCursor === true
+try {
+  if (!freeCursor.checked) freeCursor.checked = localStorage.getItem(cursorKey) === 'true'
+} catch {
+  // The checkbox still works for the current tab.
+}
+freeCursor.onchange = () => {
+  history.replaceState(history.state?.seat ? { seat: history.state.seat } : null, '', location.href)
+  try {
+    localStorage.setItem(cursorKey, String(freeCursor.checked))
+  } catch {
+    // Storage is optional.
+  }
+  display()
+}
+let scene
+try {
+  scene = makeScene(world, pilot, preview, mapId, (kind, pos, material = kind) => {
+    if (!replay.active) sound.impact?.(material, pos)
+  })
+} catch (e) {
+  $('sub').textContent =
+    'WebGL 2 is unavailable. Try a desktop browser with graphics acceleration enabled.'
+  throw e
+}
+const drawVitals = vitals()
+const sound = matchSound()
+const scope = scopeView()
+const controls = bindings()
+const hint = controls.hint
+const openBindings = bindMenu(controls, refreshHints)
+const prefs = preferences({
+  canvas: world,
+  runningSpread: () => state?.config?.bloom,
+  getPose: () => ({
+    ...scene.pose(),
+    ...scene.view?.status(),
+    equipped: gearName(world.dataset.look),
+  }),
+  version,
+  close: () => display(),
+})
+let socket,
+  room = location.hash.slice(1),
+  me = 0,
+  state,
+  connected = false,
+  dead = false,
+  retry,
+  retrySeatUntil = 0,
+  seatToken = history.state?.seat?.id === room ? history.state.seat.token : null
+try {
+  if (room && !seatToken) seatToken = sessionStorage.getItem(room)
+} catch {
+  // Storage can be blocked. The current tab can still join a room.
+}
+let startPractice = false,
+  challengeRequested = false
+const grenadeRule = $('grenades')
+grenadeRule.checked = query.has('grenades') && !room
+const utilities =
+  Array.isArray(favorite?.utilities) &&
+  favorite.utilities.length === 2 &&
+  favorite.utilities.every((k) => ['smoke', 'flash', 'molotov'].includes(k))
+    ? [...favorite.utilities]
+    : ['smoke', 'flash']
+let throwing = null
+const utilityAllowed = () =>
+  state ? (state.phase === 'countdown' ? state.config : state.next).grenades : grenadeRule.checked
+grenadeRule.onchange = () => {
+  if (state && me === 0) send({ type: 'settings', values: { grenades: grenadeRule.checked } })
+  else display()
+}
+function syncUtilities() {
+  if (
+    state &&
+    utilityAllowed() &&
+    connected &&
+    ['countdown', 'warmup', 'ready', 'match'].includes(state.phase)
+  )
+    send({ type: 'utilities', picks: utilities, epoch: state.epoch })
+}
+function saveLoadout() {
+  const { style, suppressed } = scene.view.status()
+  try {
+    localStorage.setItem(loadoutKey, JSON.stringify({ style, suppressed, utilities }))
+  } catch {
+    /* Optional. */
+  }
+}
+
+let readyAt = null,
+  clickToLook = false
+let dragMode = false,
+  active = false,
+  camera = null,
+  pose,
+  previousStep,
+  yaw = 0,
+  pitch = 0,
+  prior = null,
+  received = 0
+const remote = remoteMotion()
+const arrows = new Set()
+const held = new Set()
+// A direction can be held across the server acknowledgement for practice or a round.
+const startingKeys = new Set()
+const mouseButtons = new Map()
+let turning = 0
+let secondaryAt = -Infinity
+let viewRecoil = 0,
+  viewRecoilYaw = 0,
+  rivalKickAt = -500
+let keys = 0,
+  pressed = 0,
+  swingPressed = false,
+  down = false,
+  tap = false,
+  reloadPressed = false,
+  pending = [],
+  seq = 0,
+  kickAt = -500,
+  hitAt = -500,
+  hurtAt = -500,
+  point = null
+let lastFrame = performance.now(),
+  budget = 0,
+  dirty = true,
+  action,
+  warning = ''
+const send = (m) => {
+  if (socket?.readyState === 1) socket.send(JSON.stringify(m))
+}
+const text = (id, v) => {
+  if ($(id).textContent !== String(v)) $(id).textContent = v
+}
+const clear = () => {
+  touch.reset()
+  sound.cancelInspect()
+  scope.close(true)
+  held.clear()
+  mouseButtons.clear()
+  secondaryAt = -Infinity
+  keys = pressed = 0
+  arrows.clear()
+  down = tap = swingPressed = reloadPressed = false
+  throwing = null
+}
+function returnToMenu() {
+  unlock()
+  display()
+}
+const touch = touchControls({
+  world,
+  input: (id, start) => {
+    const code = 'Touch:' + id
+    if (start) press(code, id)
+    else release(code, id)
+  },
+  look,
+  exit: returnToMenu,
+  change: () => {
+    if (active || camera) unlock()
+    if (scene.view) showLook(false)
+    display()
+  },
+})
+const watch = characterPreview({ scene, sound, close: closeWatch })
+const replay = challengeReplay({ scene, world, close: closeReplay })
+function closeReplay() {
+  replay.hide()
+  display()
+  $('open-replay').focus({ preventScroll: true })
+}
+$('open-replay').onclick = () => {
+  if (!connected || !finishedFrame || !replay.available || picking) return
+  replay.open(me)
+  display()
+}
+function closeWatch() {
+  watch.hide()
+  dirty = true
+  display()
+  $('watch').focus({ preventScroll: true })
+}
+$('watch').onclick = () => {
+  if (!scene.view || (state && state.phase !== 'warmup')) return
+  unlock()
+  watch.open(mapId, scene.view.status().style)
+  display()
+}
+function setMap(id) {
+  if (id !== mapId) {
+    scene.setMap(id)
+    mapId = id
+    views = viewsFor(id)
+    dirty = true
+    camera = null
+  }
+  world.dataset.map = id
+  const name = maps[id].name
+  document.title = 'Breakline · ' + name
+  world.setAttribute('aria-label', name + ' game')
+  text('map-name', name)
+  text('map-number', 'Map  /  0' + (1 + Object.keys(maps).indexOf(id)))
+  for (const b of $('maps').children) b.setAttribute('aria-pressed', b.dataset.map === id)
+  bookmarks()
+}
+for (const b of $('maps').children)
+  b.onclick = () => {
+    if (state) send({ type: 'map', map: b.dataset.map, epoch: state.epoch })
+    else {
+      setMap(b.dataset.map)
+      const url = new URL(location.href)
+      url.searchParams.set('map', mapId)
+      history.replaceState(history.state, '', url)
+      display()
+    }
+  }
+let finishedFrame = null,
+  postMatchStyle = null
+let picking = false
+const picker = roundPicker({
+  choose: choosePrimary,
+  utility: (index, kind) => {
+    utilities[index] = kind
+    syncUtilities()
+    picker.update(pickerModel())
+    saveLoadout()
+  },
+  toggle: toggleSilencer,
+  confirm: () => closePicker(true),
+  hint: (key) => {
+    const index = primaryChoices.findIndex((name) => name.toLowerCase() === key)
+    return index === -1 ? hint(key) : String(index + 1)
+  },
+})
+function pickerModel() {
+  return {
+    ...scene.view.status(),
+    round: state?.round,
+    seconds: state?.phase === 'countdown' ? state.left : null,
+    grenades: utilityAllowed(),
+    utilities,
+    duration: state?.config.pickSeconds,
+    capacity: state?.config.capacity,
+    damage: state?.config.damage,
+    mapName: maps[mapId].name,
+  }
+}
+function canChoose() {
+  return (
+    scene.view &&
+    !dead &&
+    !watch.active &&
+    !replay.active &&
+    (!state
+      ? !room && !socket
+      : connected && ['warmup', 'ready', 'match', 'countdown'].includes(state.phase))
+  )
+}
+function openPicker() {
+  if (!canChoose() || picking || document.querySelector('dialog[open]')) return
+  picking = true
+  if (active && state.phase === 'warmup') clear()
+  if (state?.phase === 'warmup') syncUtilities()
+  if (active) {
+    dragMode = true
+    clickToLook = false
+    scope.close(true)
+    down = tap = swingPressed = reloadPressed = false
+    if (document.pointerLockElement) document.exitPointerLock()
+  }
+  display()
+  picker.show(pickerModel())
+}
+function closePicker(confirmed = false) {
+  if (!picking) return
+  picking = false
+  picker.hide()
+  if (active) {
+    world.focus({ preventScroll: true })
+    clickToLook = !touch.enabled && !freeCursor.checked && !confirmed
+    if (confirmed && !freeCursor.checked) captureMouse()
+  } else if (!camera) $('open-loadout').focus({ preventScroll: true })
+  display()
+}
+function choosePrimary(name) {
+  if (!canChoose() || !primaryChoices.includes(name)) return
+  equipSlot(0)
+  scene.view.select(name)
+  showLook()
+}
+function toggleSilencer() {
+  if (!scene.view) return
+  const { style, suppressed } = scene.view.status()
+  scene.view.select(style, !suppressed)
+  showLook()
+}
+$('open-loadout').onclick = openPicker
+function unlock(keepVote = false) {
+  replay.hide()
+  picking = false
+  picker.hide()
+  if (watch.active) {
+    watch.hide()
+    dirty = true
+  }
+  startPractice = false
+  if (!keepVote) readyAt = null
+  clickToLook = false
+  active = false
+  dragMode = false
+  camera = null
+  clear()
+  startingKeys.clear()
+  if (document.activeElement === world) world.blur()
+  if (document.pointerLockElement) document.exitPointerLock()
+}
+function display() {
+  const s = state,
+    phase = s?.phase,
+    waiting = phase === 'warmup'
+  const headshot = s?.players.some((p) => p.impact?.headshot)
+  const inLobby = phase === 'ready' || phase === 'match'
+  const voted = inLobby && s.ready[me]
+  const playing = !!s && (active || camera) && connected && !inLobby && phase !== 'paused'
+  menu.hidden = playing || watch.active || replay.active || picking
+  $('maps').hidden = !((!state && !socket && !room && !dead) || (connected && waiting && me === 0))
+  $('kit-actions').hidden = !canChoose()
+  $('watch').hidden = !!s && !waiting
+  const onStart = !s && !socket && !room && !dead
+  $('challenge').hidden = !onStart
+  $('record').hidden = !s?.challenge || phase !== 'match'
+  $('open-replay').hidden = !connected || !finishedFrame || !replay.available
+  $('utility-rule').hidden = $('kit-actions').hidden || phase === 'countdown' || !!s?.challenge
+  $('arena-label').hidden = $('maps').hidden
+  $('arena-heading').hidden = $('maps').hidden && $('utility-rule').hidden
+  menu.toggleAttribute('data-home', onStart)
+  menu.toggleAttribute('data-bot', !!s?.challenge)
+  menu.toggleAttribute('data-practice', !!s?.practice)
+  grenadeRule.disabled = !!s && me !== 0
+  if (s) grenadeRule.checked = !!s.next.grenades
+  text('utility-status', grenadeRule.checked ? '2 per player' : 'Off')
+  $('haze').hidden = !playing || picking || watch.active
+  if (picking) picker.update(pickerModel())
+  menu.toggleAttribute('data-waiting', connected && voted)
+  $('aim').hidden = $('hud').hidden = !playing || picking || watch.active
+  touch.show(!$('hud').hidden, !!camera, s?.practice)
+  menu.classList.toggle('room', !!s || !!room)
+  $('extras').hidden = !s || !connected || !!s.challenge
+  $('leave').hidden = !s || !connected
+  $('invite').hidden = !connected || !waiting || !!s?.practice || !!s?.challenge
+  $('action').disabled = false
+  let title = 'Breakline',
+    type = online ? 'Online 1v1   /   First to 5' : 'Private 1v1   /   First to 5',
+    sub = 'Choose an arena and invite a friend, or practice solo.',
+    button = 'Create room'
+  const canPractice = !dead && ((!socket && !room) || (waiting && connected))
+  $('practice').hidden = !canPractice
+  $('practice').lastElementChild.textContent = s?.practice ? 'End practice' : 'Practice solo'
+  const practiceKey = $('practice').querySelector('kbd')
+  let localText =
+    (practiceKey.hidden
+      ? 'Choose Practice solo to start.'
+      : 'Press ' + practiceKey.textContent + ' to practice solo.') +
+    (freeCursor.checked ? ' Slide the cursor to look around.' : ' Use the mouse to look around.')
+  action = () => connect(true)
+  text('look-keys', freeCursor.checked ? 'Free cursor' : 'Mouse')
+  if (dead) {
+    localText = ''
+    title = warning
+    type = 'Invitation closed'
+    sub =
+      warning === 'Room full'
+        ? 'Both seats are taken or reserved for reconnecting players.'
+        : 'The room is no longer available. Create a fresh invitation.'
+    action = home
+    button = 'Back to start'
+    if (warning === 'Seat busy') {
+      title = 'Seat in use'
+      sub =
+        'This player is still connected in another tab. Return there, or close it and reload here.'
+    }
+    if (warning === 'Older server') {
+      sub =
+        'This window is connected to the previous build. Open the current local game to start a new room.'
+      if (previousPreview(location)) {
+        button = 'Open updated game'
+        action = () => location.assign('http://127.0.0.1:' + localPort + '/')
+      }
+    }
+  } else if (!connected && (socket || room)) {
+    localText = ''
+    title = state || retrySeatUntil ? 'Reconnecting' : 'Connecting'
+    type = 'Private room'
+    sub = retrySeatUntil
+      ? 'Waiting for your previous connection to close. Your seat is reserved.'
+      : 'Waiting for the game server…'
+    button = 'Back to start'
+    action = home
+  } else if (s) {
+    type =
+      maps[mapId].name +
+      '   /   Player 0' +
+      (me + 1) +
+      (scene.view ? '  ' + scene.view.status().character : '') +
+      '   /   First to ' +
+      s.config.goal
+    title = 'In progress'
+    sub = 'The round keeps running while this menu is open.'
+    button = 'Resume'
+    action = enter
+    localText = warning || ''
+    if (waiting) {
+      title = 'Room open'
+      sub = local
+        ? 'Only this ' +
+          (mac ? 'Mac' : 'computer') +
+          ' can open this link. For friends, use Play Online' +
+          launcherExtension +
+          ' or Play on Wi-Fi' +
+          launcherExtension +
+          '.'
+        : online
+          ? 'Send this room link to one friend. They can join from any network.'
+          : 'Send the link to one friend on the same trusted Wi-Fi. Keep this window open.'
+      button = 'Explore map'
+      localText =
+        warning ||
+        (local
+          ? 'Open the link in another browser window to try both seats here.'
+          : online
+            ? 'Keep this tab open while you wait. Both players choose Ready up to start.'
+            : 'Explore the map while you wait. You can both ready up when your friend joins.')
+    }
+    if (s.practice) {
+      title = 'Practice'
+      type = maps[mapId].name + '   /   Solo'
+      sub = touch.enabled
+        ? 'Drag inside the ring to walk. Push farther to run. Swipe to look.'
+        : hint('target') +
+          (s.practice.mode === 'moving' ? ' stops the dummy.' : ' starts the dummy moving.') +
+          ' Hold ' +
+          hint('walk') +
+          ' to walk.'
+      button = 'Resume practice'
+      localText = warning || ''
+    }
+    if (phase === 'paused') {
+      title = 'Friend offline'
+      sub =
+        'Their seat is reserved for 60 seconds. They can rejoin in the original tab. Your score is saved.'
+      button = 'Waiting for friend'
+      $('action').disabled = true
+    }
+    if (phase === 'ready') {
+      title = voted ? 'You’re ready' : 'Two connected'
+      sub = voted
+        ? 'Waiting for your friend to choose Ready up. Movement starts after the countdown.'
+        : s.ready[1 - me]
+          ? 'Your friend is ready. Choose Ready up to start the countdown.'
+          : 'Both players must choose Ready up to start the countdown.'
+      button = voted ? 'Waiting for friend' : 'Ready up'
+      $('action').disabled = voted
+      localText = warning || ''
+    }
+    if (phase === 'match') {
+      title = s.winner === me ? 'You won' : 'Rival won'
+      sub =
+        (headshot ? 'Headshot · ' : '') +
+        'Final score  ' +
+        s.scores[me] +
+        ' – ' +
+        s.scores[1 - me] +
+        '. ' +
+        (!s.online[1 - me]
+          ? 'Your friend disconnected. Their seat is reserved for 60 seconds.'
+          : voted
+            ? 'Waiting for your friend to choose Rematch.'
+            : s.ready[1 - me]
+              ? 'Your friend wants a rematch.'
+              : 'Both players must agree to a rematch.')
+      button = !s.online[1 - me] ? 'Friend offline' : voted ? 'Waiting for rematch' : 'Rematch'
+      $('action').disabled = voted || !s.online[1 - me]
+    }
+  }
+  if (!s && preview && query.has('look') && !room && !socket) {
+    sub =
+      'Explore the arena or invite a friend to see both characters. Select Explore map after creating your room.'
+    localText =
+      hint('loadout') +
+      ' loadout · ' +
+      hint('knife') +
+      ' knife · ' +
+      hint('swap') +
+      ' swap · ' +
+      hint('reload') +
+      ' reload'
+    type = 'Visual preview  /  ' + gearName(scene.view.status().style)
+  }
+  if (!baseline && !query.has('classic') && !preview)
+    localText = 'Visual preview unavailable. Using the original models.'
+  if (s?.challenge && connected) {
+    type = maps[mapId].name + '   /   God Bot'
+    $('invite').hidden = true
+    $('leave').textContent = 'Main menu'
+    localText = ''
+    if (phase === 'ready') {
+      title = 'God Bot'
+      sub = 'One life. Take down the bot in 45 seconds. No grenades.'
+      button = 'Start challenge'
+    } else if (phase === 'match') {
+      const report = challengeSummary(s)
+      title = report.title
+      sub = report.line
+      button = 'Try again'
+      $('record').firstElementChild.textContent = report.record
+    } else if (phase === 'countdown') {
+      title = 'Get ready'
+      sub = 'The challenge starts in ' + s.left + ' seconds.'
+    } else {
+      title = 'God Bot'
+      sub = 'The clock keeps running while the menu is open.'
+    }
+  }
+  $('sub').hidden = onStart
+  $('local').hidden = !localText || (onStart && !!preview)
+  text('type', type)
+  text('title', title)
+  text('sub', sub)
+  text('local', localText)
+  $('action').firstElementChild.textContent = button
+  $('action').lastElementChild.hidden = $('action').disabled
+  if (!playing) return
+  const practice = s.practice && !camera ? s.practice : null
+  text('mine-label', practice ? 'Hits' : 'You')
+  text('other-label', practice ? 'Downs' : s.challenge ? 'God Bot' : 'Rival')
+  text('mine', practice ? practice.hits : s.scores[me])
+  text('theirs', practice ? practice.downs : s.scores[1 - me])
+  text('round', waiting ? 'Solo' : s.challenge ? 'One life' : 'Round ' + s.round)
+  text(
+    'time',
+    waiting
+      ? practice
+        ? 'PRACTICE'
+        : 'WARMUP'
+      : phase === 'live'
+        ? Math.floor(s.left / 60) + ':' + String(s.left % 60).padStart(2, '0')
+        : 'FT ' + s.config.goal,
+  )
+  text('hp', s.players[me].hp)
+  text(
+    'input-help',
+    clickToLook
+      ? 'Click to enable mouse look  ·  ' + moveKeys() + ' to move'
+      : active && freeCursor.checked
+        ? 'Free cursor  ·  ' + moveKeys() + ' move  ·  ' + lookKeys() + ' turn  ·  Esc menu'
+        : practice && dragMode
+          ? moveKeys() + ' move  ·  Right-drag or ' + lookKeys() + ' to turn'
+          : '',
+  )
+  $('bar').style.setProperty('--life', s.players[me].hp + '%')
+  text(
+    'notice',
+    camera
+      ? 'View ' + (views.indexOf(camera) + 1) + '  /  ' + camera.name
+      : practice
+        ? (practice.respawn ? 'Respawning' : 'Dummy  ' + practice.target.hp + ' HP') +
+          '   /   ' +
+          hint('target') +
+          ' ' +
+          (practice.mode === 'moving' ? 'Stop' : 'Move')
+        : !touch.enabled &&
+            dragMode &&
+            !freeCursor.checked &&
+            !clickToLook &&
+            ['warmup', 'live'].includes(phase)
+          ? isSniper(world.dataset.look)
+            ? controls.hints('zoom') + ' to toggle zoom'
+            : 'Hold right mouse to look  /  Esc for menu'
+          : waiting
+            ? 'Waiting for rival'
+            : phase === 'countdown'
+              ? 'Starts in ' + s.left
+              : phase === 'result'
+                ? (s.winner === -1 ? 'Draw' : s.winner === me ? 'Round won' : 'Round lost') +
+                  (headshot ? '   /   Headshot' : '') +
+                  '   /   ' +
+                  s.left
+                : '',
+  )
+}
+function home() {
+  dead = true
+  clearTimeout(retry)
+  send({ type: 'leave' })
+  socket?.close()
+  if (state?.challenge)
+    return location.replace(
+      location.pathname + '?map=' + mapId + (freeCursor.checked ? '&free' : ''),
+    )
+  location.replace(location.pathname)
+  if (!location.hash) location.reload()
+}
+function connect(create = false) {
+  clearTimeout(retry)
+  const endpoint = new URL('./play', location.href)
+  endpoint.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
+  socket = new WebSocket(endpoint.href)
+  display()
+  socket.onopen = () =>
+    send(
+      create
+        ? { type: 'create', map: mapId, challenge: challengeRequested }
+        : { type: 'join', id: room, token: seatToken },
+    )
+  let firstSnapshot = true
+  socket.onmessage = ({ data }) => {
+    const m = JSON.parse(data)
+    if (m.type === 'welcome') {
+      room = m.id
+      me = m.i
+      connected = true
+      if (create && !challengeRequested && grenadeRule.checked)
+        send({ type: 'settings', values: { grenades: true } })
+      pending = []
+      if (scene.view) {
+        scene.view.setSeat(me)
+        showLook()
+      }
+      retrySeatUntil = 0
+      seatToken = m.token
+      const entry = { ...history.state }
+      delete entry.seat
+      try {
+        sessionStorage.setItem(room, seatToken)
+      } catch {
+        // Restore a blocked-storage tab after reload without exposing its
+        // private reconnect token in an invitation or URL.
+        entry.seat = { id: room, token: seatToken }
+      }
+      history.replaceState(entry, '', location.pathname + '#' + room)
+      $('link').value = location.href
+    }
+    if (m.type === 'error') {
+      if (m.reason === 'Seat busy' && seatToken) {
+        // Give a previous transport one full heartbeat window to disappear.
+        retrySeatUntil ||= performance.now() + 13000
+        if (performance.now() < retrySeatUntil) return
+      }
+      warning = m.reason
+      dead = true
+      state = null
+      unlock()
+      display()
+    }
+    if (m.type === 'state') {
+      update(m, firstSnapshot)
+      firstSnapshot = false
+    }
+  }
+  socket.onclose = () => {
+    connected = false
+    replay.reset()
+    unlock()
+    display()
+    if (!dead) retry = setTimeout(() => connect(!room), retrySeatUntil ? 500 : 1200)
+  }
+}
+function update(m, firstSnapshot) {
+  if (
+    (firstSnapshot && m.protocol !== protocol) ||
+    !validMap(m.map) ||
+    (challengeRequested && !m.challenge)
+  ) {
+    dead = true
+    warning = 'Older server'
+    state = null
+    unlock()
+    socket.close()
+    display()
+    return
+  }
+  if (mapId !== m.map) setMap(m.map)
+  const p = m.players[me],
+    old = state,
+    arrived = performance.now()
+  replay.observe(m)
+  sound.update(m, old, me)
+  if (m.epoch !== old?.epoch) {
+    scope.close(true)
+    viewRecoil = viewRecoilYaw = 0
+    rivalKickAt = -500
+    kickAt = hurtAt = hitAt = -500
+    scene.view?.cancelGesture()
+    // A refreshed solo browser can return to a seat with hours of acknowledged input.
+    seq = p.seq
+    pending = []
+    if (scene.view) equipSlot(0)
+    yaw = p.yaw
+    pitch = p.pitch
+    prior = null
+    previousStep = null
+    // A practice reset can happen while exploring. Keep the current cursor
+    // and held directions, including any pressed before the room opened.
+    if (m.phase !== 'countdown' && !(startPractice && m.phase === 'warmup')) unlock()
+    warning = ''
+  } else {
+    // A confirmed pulse may already be one simulation tick old by the
+    // time it appears in a snapshot. Never restart it on later snapshots.
+    const rival = m.players[1 - me]
+    if (!m.practice && rival.shot > old.players[1 - me].shot)
+      rivalKickAt = arrived - (rival.shotAge ?? 0) * dt * 1000
+    prior = old.practice?.target ?? old.players[1 - me]
+    if (p.hp < old.players[me].hp || p.armor < old.players[me].armor) hurtAt = performance.now()
+    if (p.shot > old.players[me].shot) {
+      kickAt = arrived - (p.shotAge ?? 0) * dt * 1000
+      point = p.impact.point
+      if (p.impact.hit) hitAt = kickAt
+    }
+  }
+  if (
+    (m.phase === 'match' &&
+      (old?.phase !== 'match' || (old.online[1 - me] && !m.online[1 - me]))) ||
+    (m.phase === 'paused' && old?.phase !== 'paused')
+  )
+    unlock()
+  if (panel.open) {
+    if (old?.phase !== m.phase) panel.close()
+    else if (me && Object.keys(m.next).some((key) => m.next[key] !== old.next[key]))
+      fillRules(m.next)
+  }
+  received = performance.now()
+  remote.observe(m, me, arrived, firstSnapshot)
+  state = m
+  if (challengeRequested && m.challenge && m.phase === 'ready' && !old) {
+    challengeRequested = false
+    enter()
+  }
+  if (m.epoch !== old?.epoch || m.next.grenades !== old?.next.grenades) syncUtilities()
+  // Opening an editor while waiting for a vote does not cancel Ready.
+  // If it stays open through the countdown, enter once the player closes it.
+  if (readyAt !== null && (m.phase === 'countdown' || m.phase === 'live')) enter()
+  if (m.phase === 'countdown' && old?.epoch !== m.epoch && active) {
+    if (picking) picker.update(pickerModel())
+    else openPicker()
+  }
+  if (m.phase !== 'match') {
+    finishedFrame = null
+    if (postMatchStyle) {
+      scene.view.select(postMatchStyle.style, postMatchStyle.suppressed)
+      postMatchStyle = null
+      showLook(false)
+    }
+  }
+  if (m.challenge && !old && m.phase === 'match' && scene.view) {
+    postMatchStyle = scene.view.status()
+    scene.view.select(m.challenge.style, m.appearance[me]?.suppressed)
+    showLook(false)
+  }
+  if (m.phase === 'live' && old?.phase !== 'live') {
+    // At the deadline the room owns the final choice, even if a click arrived late.
+    const accepted = m.appearance[me] ?? { style: 'Delta', suppressed: false }
+    if (scene.view) {
+      scene.view.select(accepted.style, accepted.suppressed)
+      showLook(false)
+    }
+    closePicker()
+  }
+  if (equipped(p).reload || !['live', 'warmup'].includes(m.phase)) scope.close()
+  if (startPractice && m.phase === 'warmup' && !old) {
+    send({ type: 'practice', mode: 'still', epoch: m.epoch })
+  }
+  if (startPractice && m.practice) {
+    startPractice = false
+    camera = null
+    down = tap = swingPressed = reloadPressed = false
+    enter()
+  }
+  if (scene.view && (old?.phase !== m.phase || m.config.knifeBoost !== old?.config.knifeBoost))
+    showLook(false)
+  seq = Math.max(seq, p.seq)
+  pending = pending.filter((cmd) => cmd.seq > p.seq)
+  pose = { ...p }
+  for (const cmd of pending) {
+    pose.yaw = cmd.yaw
+    stepPlayer(pose, cmd.k, m.config, cmd.knife)
+  }
+  if (
+    // Reconnecting to a completed challenge can return the exact same snapshot.
+    firstSnapshot ||
+    old?.practice?.mode !== m.practice?.mode ||
+    old?.practice?.target.hp !== m.practice?.target.hp ||
+    old?.online.join() !== m.online.join() ||
+    old?.phase !== m.phase ||
+    old?.left !== m.left ||
+    old?.players[me].hp !== p.hp ||
+    old?.ready.join() !== m.ready.join() ||
+    m.next.grenades !== old?.next.grenades ||
+    m.config.goal !== old?.config.goal ||
+    old?.epoch !== m.epoch
+  )
+    display()
+}
+function enter() {
+  if (!connected || !state || active || document.querySelector('dialog[open]')) return
+  warning = ''
+  // Keep the menu and cursor available until the server confirms both votes.
+  if (state.phase === 'ready' || state.phase === 'match') {
+    readyAt = performance.now()
+    send({ type: 'ready', epoch: state.epoch })
+    return
+  }
+  // A tab change or another input can renew the browser's activation long
+  // after the vote. Only capture automatically for a fresh Ready click.
+  clickToLook =
+    !touch.enabled &&
+    !freeCursor.checked &&
+    readyAt !== null &&
+    (performance.now() - readyAt > 1000 ||
+      !document.hasFocus() ||
+      !navigator.userActivation?.isActive)
+  readyAt = null
+  dragMode = active = true
+  display()
+  world.focus({ preventScroll: true })
+  for (const code of startingKeys) press(code)
+  startingKeys.clear()
+  if (state.phase === 'countdown') openPicker()
+  else if (!freeCursor.checked && !clickToLook) captureMouse()
+}
+async function captureMouse() {
+  if (touch.enabled) return
+  try {
+    // Prefer direct mouse movement. Fall back to ordinary capture if the
+    // browser cannot supply it. The keyboard works throughout both attempts.
+    try {
+      await world.requestPointerLock({ unadjustedMovement: true })
+    } catch (err) {
+      if (err.name === 'NotSupportedError' && active) await world.requestPointerLock()
+    }
+  } catch {
+    // Right-drag and keyboard controls are already active.
+  }
+}
+document.addEventListener('pointerlockchange', () => {
+  if (document.pointerLockElement === world) {
+    if (!active || picking || freeCursor.checked || clickToLook) return document.exitPointerLock()
+    dragMode = false
+  } else if (active && !dragMode) {
+    unlock()
+  }
+  display()
+})
+function toggleScope() {
+  if (
+    !active ||
+    !scene.view ||
+    scene.view.knife ||
+    scene.view.sidearm ||
+    !isSniper(scene.view.status().style) ||
+    !['warmup', 'live'].includes(state.phase) ||
+    pose.reload ||
+    reloadPressed
+  )
+    return
+  sound.cancelInspect()
+  scene.view.cancelGesture()
+  scope.toggle()
+}
+$('action').onclick = () => action()
+$('leave').onclick = home
+function practice() {
+  if ($('practice').hidden) return
+  startPractice = !state?.practice
+  if (!state) return connect(true)
+  send({ type: 'practice', mode: startPractice ? 'still' : 'off', epoch: state.epoch })
+}
+$('practice').onclick = practice
+$('challenge').onclick = () => {
+  if (socket || room || state || picking) return
+  challengeRequested = true
+  connect(true)
+}
+$('save-result').onclick = () => {
+  if (state?.challenge && state.phase === 'match') saveResult(state, finishedFrame ?? world)
+}
+let copyReset
+$('copy').onclick = async () => {
+  const link = $('link')
+  clearTimeout(copyReset)
+  let copied = false
+  try {
+    await navigator.clipboard.writeText(link.value)
+    copied = true
+  } catch {
+    // A trusted Wi-Fi room can run in a browser without Clipboard API access.
+    link.focus()
+    link.select()
+    link.setSelectionRange(0, link.value.length)
+    try {
+      copied = !!document.execCommand?.('copy')
+    } catch {
+      // Leave the text selected for the native copy menu.
+    }
+  }
+  const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘C' : 'Ctrl+C'
+  text('copy', copied ? 'Copied ✓' : touch.enabled ? 'Link selected' : 'Press ' + shortcut)
+  if (!copied && touch.enabled) {
+    $('local').hidden = false
+    text('local', 'Touch and hold the selected link, then choose Copy.')
+  }
+  copyReset = setTimeout(
+    () => {
+      text('copy', 'Copy link')
+      if (!copied && touch.enabled && !$('invite').hidden) display()
+    },
+    copied ? 1800 : 5500,
+  )
+}
+$('link').onclick = () => $('link').select()
+function show(kind) {
+  if (kind === 'bindings') openBindings()
+  else prefs.open(kind)
+  unlock(true)
+  display()
+}
+$('keybinds').onclick = () => show('bindings')
+$('keybinds').disabled = false
+$('mouse').onclick = () => show('mouse')
+$('mouse').disabled = false
+$('settings').onclick = () => show('settings')
+$('settings').disabled = false
+$('note').onclick = () => show('feedback')
+function fillRules(rules) {
+  const fields = $('config').elements
+  for (const [k, v] of Object.entries(rules)) {
+    const input = fields[k]
+    if (input.type === 'checkbox') input.checked = v
+    else input.value = k === 'goal' ? Math.max(v, Number(input.min)) : v
+  }
+}
+$('restore-room').onclick = () => {
+  if (me) return
+  fillRules(roomDefaults)
+  text('hint', 'Default rules selected. Choose Apply rules to save.')
+}
+function roomSettings() {
+  if (!state || state.challenge || !connected) return
+  unlock(true)
+  display()
+  const minimum = state.phase === 'match' ? 1 : 1 + Math.max(...state.scores)
+  $('config').elements.goal.min = minimum
+  text(
+    'hint',
+    me
+      ? 'Only Player 01 can change room rules.'
+      : (['warmup', 'ready'].includes(state.phase)
+          ? 'Changes apply to both players right away.'
+          : state.phase === 'match'
+            ? 'Changes apply to the rematch.'
+            : 'Changes apply to both players next round.') +
+          (minimum > 1 ? ' Set wins to ' + minimum + ' or more.' : ''),
+  )
+  $('fields').disabled = !!me
+  $('fields').querySelector('button[type=submit]').hidden = !!me
+  $('restore-room').hidden = !!me
+  fillRules(state.next)
+  $('bookmarks').hidden = state.phase !== 'warmup'
+  panel.showModal()
+}
+$('dev').onclick = roomSettings
+$('done').onclick = () => panel.close()
+$('config').onsubmit = (e) => {
+  e.preventDefault()
+  if (me || !state || !connected) return
+  const values = Object.fromEntries([...new FormData(e.target)].map(([k, v]) => [k, Number(v)]))
+  values.grenades = $('config').elements.grenades.checked
+  send({ type: 'settings', values })
+  panel.close()
+  warning = ['warmup', 'ready'].includes(state.phase)
+    ? 'Room rules updated.'
+    : state.phase === 'match'
+      ? 'Rules saved for the rematch.'
+      : 'Rules saved for the next round.'
+  display()
+}
+function bookmarks() {
+  $('angles').replaceChildren()
+  views.forEach((v, i) => {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.textContent = i + 1 + '  ' + v.name
+    b.onclick = () => {
+      panel.close()
+      if (state.phase === 'warmup') {
+        camera = v
+        display()
+      }
+    }
+    $('angles').append(b)
+  })
+}
+setMap(mapId)
+function slot() {
+  return scene.view.knife ? 2 : scene.view.sidearm ? 1 : 0
+}
+function equipSlot(next, curved = scene.view.karambit) {
+  const prev = slot()
+  if (prev === next && (next !== 2 || scene.view.karambit === curved)) return
+  down = tap = swingPressed = reloadPressed = false
+  for (const code of controls.slots('fire')) held.delete(code)
+  held.delete('Touch:fire')
+  scope.close(true)
+  kickAt = -500
+  if (next === 2) scene.view.setKnife(true, performance.now(), curved)
+  else if (next === 1) scene.view.setSidearm(true)
+  else if (prev === 2) scene.view.setKnife(false, performance.now(), curved)
+  else scene.view.setSidearm(false)
+  if (active || camera) sound.play(next === 2 ? 'knife' : 'equip')
+  showLook(false)
+}
+function showLook(sync = true) {
+  const { style, suppressed, character, knife, karambit, sidearm } = scene.view.status()
+  world.dataset.character = character
+  if (sync) {
+    if (connected) send({ type: 'appearance', style, suppressed })
+    saveLoadout()
+  }
+  text('current-pick', gearName(style) + (suppressed ? ' · Silenced' : ''))
+  if (picking) picker.update(pickerModel())
+  world.dataset.look = knife ? (karambit ? 'Karambit' : 'Knife') : sidearm ? 'Cove' : style
+  world.dataset.primary = style
+  world.dataset.end = String(+(suppressed && !knife))
+  if (touch.enabled)
+    touch.gear(
+      gearName(world.dataset.look),
+      knife,
+      !sidearm && !knife && isSniper(style),
+      knife ? (karambit ? 'primary' : 'karambit') : sidearm ? 'knife' : 'handgun',
+    )
+  const heading = knife
+    ? world.dataset.look + '   /   +' + state.config.knifeBoost + '% run speed'
+    : gearName(world.dataset.look) +
+      '  /  ' +
+      (sidearm
+        ? 'Handgun'
+        : isSniper(style)
+          ? 'Bolt action'
+          : style === 'Surge'
+            ? '3-shot burst'
+            : style === 'Swift'
+              ? 'SMG'
+              : 'Auto') +
+      '  ·  ' +
+      hint('suppressor') +
+      ' Silencer ' +
+      (suppressed ? 'on' : 'off')
+  const action = knife
+    ? hint('swap') +
+      ' ' +
+      gearName(style) +
+      '   ·   ' +
+      hint('fire') +
+      ' Swing  ·  ' +
+      hint('karambit') +
+      ' Karambit'
+    : hint('reload') +
+      ' Reload' +
+      (!sidearm && isSniper(style) ? '   ·   ' + controls.hints('zoom') + ' 3× zoom' : '')
+  const tools =
+    hint('primary') + ' Primary   ' + hint('handgun') + ' Glock   ' + hint('knife') + ' Knife'
+  const pickHint = canChoose() ? '   ·   ' + hint('loadout') + ' Loadout' : ''
+  text(
+    'look',
+    heading + '\n' + tools + '\n' + action + '  ·  ' + hint('inspect') + ' Inspect' + pickHint,
+  )
+  $('look').hidden = false
+  if (active && dragMode) display()
+}
+function moveKeys() {
+  const codes = ['forward', 'left', 'back', 'right'].map(hint)
+  return codes.join(codes.every((k) => k.length === 1) ? '' : ' ')
+}
+function lookKeys() {
+  return ['lookLeft', 'lookUp', 'lookDown', 'lookRight'].map(hint).join(' ')
+}
+function refreshHints() {
+  text('move-keys', moveKeys())
+  text('feedback-key', hint('feedback'))
+  text('note', 'Feedback  ' + hint('feedback'))
+  for (const key of document.querySelectorAll('[data-hint]'))
+    key.textContent = hint(key.dataset.hint)
+  for (const [item, id] of [
+    ['practice', 'practice'],
+    ['mouse', 'sensitivity'],
+    ['keybinds', 'bindings'],
+    ['settings', 'crosshair'],
+  ]) {
+    const button = $(item)
+    const codes = controls.slots(id).filter((c) => c && !/^(Mouse|Wheel)/.test(c))
+    button.querySelector('kbd').textContent = label(codes[0])
+    button.querySelector('kbd').hidden = !codes.length
+    if (codes.length)
+      button.setAttribute(
+        'aria-keyshortcuts',
+        codes.map((c) => (/^(Key|Digit)/.test(c) ? label(c) : c)).join(' '),
+      )
+    else button.removeAttribute('aria-keyshortcuts')
+  }
+  if (scene.view) showLook(false)
+  display()
+}
+refreshHints()
+function primary() {
+  sound.cancelInspect()
+  if (!active || !['warmup', 'live'].includes(state.phase)) return
+  if (scene.view?.knife) {
+    if (scene.view.swing(performance.now())) {
+      swingPressed = true
+      sound.play('swing')
+    }
+    return
+  }
+  scene.view?.cancelGesture()
+  down = tap = true
+}
+
+const keyBits = { forward: 1, back: 2, left: 4, right: 8, jump: 16, walk: walkBit }
+const direction = (id) => (keyBits[id] && id !== 'jump') || id?.startsWith('look')
+const menus = { crosshair: 'settings', sensitivity: 'mouse', bindings: 'bindings' }
+
+function press(code, id = controls.action(code)) {
+  if (!id) return
+  if (id === 'loadout') return openPicker()
+  if (id === 'practice' && !$('practice').hidden) return practice()
+  if (menus[id]) return show(menus[id])
+  if (!state || !connected) return
+  if (id === 'feedback') return show('feedback')
+  if (!active && !camera) return
+  if (active && (keyBits[id] || id.startsWith('look') || id === 'fire')) {
+    held.add(code)
+    if (id === 'fire') return primary()
+    if (id.startsWith('look')) {
+      if (!arrows.size) turning = 0
+      arrows.add(id)
+      turn(0.004)
+      return
+    }
+    keys |= keyBits[id]
+    // Keep taps shorter than one simulation frame, including a wheel notch.
+    if (['live', 'warmup'].includes(state.phase)) pressed |= keyBits[id]
+    return
+  }
+  if (active && (id === 'utility1' || id === 'utility2')) {
+    const index = id === 'utility1' ? 0 : 1
+    if (
+      ['warmup', 'live'].includes(state.phase) &&
+      state.players[me].utilities[index] &&
+      throwing === null
+    ) {
+      scope.close()
+      scene.view?.cancelGesture()
+      throwing = index
+      sound.play('equip')
+    }
+    return
+  }
+  if (active && id === 'zoom') return toggleScope()
+  if (active && state.practice && id === 'target') {
+    const mode = state.practice.mode === 'moving' ? 'still' : 'moving'
+    send({ type: 'practice', epoch: state.epoch, mode })
+    return
+  }
+  if (id === 'reload' && !scene.view?.knife && active && ['warmup', 'live'].includes(state.phase)) {
+    // Send with the next input so a quick swap and reload are processed in order.
+    scope.close()
+    sound.cancelInspect()
+    reloadPressed = true
+    return
+  }
+  if (!scene.view) return
+  const { knife } = scene.view.status()
+  if (id === 'knife' || id === 'karambit') {
+    equipSlot(2, id === 'karambit')
+  } else if (id === 'primary' || id === 'handgun') {
+    equipSlot(id === 'primary' ? 0 : 1)
+  } else if (id === 'prevSlot' || id === 'nextSlot') {
+    equipSlot((slot() + (id === 'nextSlot' ? 1 : 2)) % 3)
+  } else if (id === 'swap') {
+    equipSlot(knife ? 0 : 2)
+  } else if (id === 'inspect') {
+    scope.close()
+    if (scene.view.inspect(performance.now()))
+      sound.play(
+        knife
+          ? scene.view.karambit
+            ? 'inspectSpin'
+            : 'inspectKnife'
+          : scene.view.sidearm
+            ? 'inspectHandgun'
+            : 'inspectGun',
+      )
+  } else if (!knife && id === 'suppressor') {
+    toggleSilencer()
+  } else if (!knife && id === 'reload' && camera) scene.view.reload(performance.now())
+}
+
+function release(code, id = controls.action(code)) {
+  if (!held.delete(code)) return
+  // Releasing one binding must not stop an alternate that is still held.
+  if (held.has('Touch:' + id) || controls.slots(id).some((other) => held.has(other))) return
+  if (id === 'fire') down = false
+  arrows.delete(id)
+  keys &= ~keyBits[id]
+}
+
+addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return
+  if (replay.active) return replay.keydown(e)
+  if (watch.active) {
+    if (e.key === 'Escape') closeWatch()
+    return
+  }
+  if (!active && e.target.matches?.('input:not([type=checkbox]), textarea, [contenteditable]'))
+    return
+  const code = keyboardCode(e)
+  const id = controls.action(code)
+  if (picking) {
+    const focused = e.target.closest?.('#round-picker button')
+    if (
+      code === 'Tab' ||
+      (focused &&
+        (code === 'Space' ||
+          (code === 'Enter' && !focused.matches('[data-pick][aria-pressed=true]'))))
+    )
+      return
+    e.preventDefault()
+    if (e.repeat) return
+    const card = /^(Digit|Numpad)[1-9]$/.test(code) && primaryChoices[Number(code.at(-1)) - 1]
+    if (card) picker.selectShortcut(card)
+    else if (id === 'suppressor') toggleSilencer()
+    else if (code === 'Escape') closePicker()
+    else if (code === 'Enter' || id === 'loadout') closePicker(true)
+    else if (active && direction(id)) press(code)
+    return
+  }
+  if ((startPractice || readyAt !== null) && !active && direction(id)) {
+    e.preventDefault()
+    startingKeys.add(code)
+    return
+  }
+  if (e.repeat) {
+    if (active && id) {
+      e.preventDefault()
+      // Focus changes can clear held keys. Recover directions only, never actions.
+      if (direction(id) && !held.has(code)) press(code)
+    }
+    return
+  }
+  if (code === 'Escape' && (active || camera || startPractice)) {
+    returnToMenu()
+    return
+  }
+  if (
+    code === 'Enter' &&
+    !active &&
+    !camera &&
+    (e.target === document.body || e.target === world || e.target === freeCursor) &&
+    !$('action').disabled
+  ) {
+    e.preventDefault()
+    action()
+    return
+  }
+  if (state && connected && e.shiftKey && (code === 'KeyG' || (!active && code === 'KeyD'))) {
+    roomSettings()
+    return
+  }
+  if (!id) return
+  // Space activates a focused button when navigating the menu with a keyboard.
+  if (!active && !camera && code === 'Space' && e.target.closest?.('button, a, input')) return
+  if (active || camera || menus[id] || id === 'practice') e.preventDefault()
+  press(code)
+})
+addEventListener('keyup', (e) => {
+  const code = keyboardCode(e)
+  startingKeys.delete(code)
+  release(code)
+})
+function turn(step) {
+  step /= scope.zoom
+  yaw += step * (Number(arrows.has('lookLeft')) - Number(arrows.has('lookRight')))
+  const vertical = Number(arrows.has('lookUp')) - Number(arrows.has('lookDown'))
+  pitch = Math.min(1.5, Math.max(-1.5, pitch + step * vertical * 0.62))
+}
+addEventListener('blur', () => {
+  startingKeys.clear()
+  clear()
+})
+function look(dx, dy) {
+  if (picking || !active || !['warmup', 'live', 'countdown'].includes(state.phase)) return
+  const next = prefs.look(yaw, pitch, dx / scope.zoom, dy / scope.zoom)
+  yaw = next.yaw
+  pitch = next.pitch
+}
+addEventListener('mousemove', (e) => {
+  if (touch.enabled && e.sourceCapabilities?.firesTouchEvents) return
+  // The first movement may arrive before the pointerlockchange callback.
+  if (
+    document.pointerLockElement !== world &&
+    !freeCursor.checked &&
+    !scope.active &&
+    !(e.buttons & 2)
+  )
+    return
+  look(e.movementX, e.movementY)
+})
+// Mouse capture sends button events to the canvas. Pair the release to the
+// original press even when Control is released before a Mac trackpad click.
+addEventListener('mousedown', (e) => {
+  if (touch.enabled && (e.sourceCapabilities?.firesTouchEvents || e.target.closest('[data-pad]')))
+    return
+  if (picking) {
+    if (e.button !== 0 && controls.action(mouseCode(e)) === 'suppressor') {
+      e.preventDefault()
+      toggleSilencer()
+    }
+    return
+  }
+  if (!active && !camera) return
+  e.preventDefault()
+  if (clickToLook && e.button === 0 && !e.ctrlKey) {
+    clickToLook = false
+    display()
+    captureMouse()
+    return
+  }
+  const code = mouseCode(e)
+  mouseButtons.set(e.button, code)
+  press(code)
+})
+addEventListener('mouseup', (e) => {
+  const code = mouseButtons.get(e.button)
+  if (!code) return
+  mouseButtons.delete(e.button)
+  if (code === 'Mouse2') secondaryAt = performance.now()
+  release(code)
+})
+// Capture ends on mouse-down. The release can land on the dialog beneath
+// it, where a side button would otherwise navigate away from the game.
+for (const type of ['mouseup', 'auxclick']) {
+  addEventListener(
+    type,
+    (e) => {
+      if (e.button >= 3 && (active || camera || document.querySelector('dialog[open]')))
+        e.preventDefault()
+    },
+    true,
+  )
+}
+world.onauxclick = (e) => e.preventDefault()
+world.oncontextmenu = (e) => {
+  e.preventDefault()
+  if (touch.enabled && (e.pointerType === 'touch' || e.sourceCapabilities?.firesTouchEvents)) return
+  // Some trackpads send only contextmenu. Never trigger the paired event twice.
+  if (
+    picking ||
+    (!active && !camera) ||
+    mouseButtons.has(2) ||
+    mouseButtons.get(0) === 'Mouse2' ||
+    performance.now() - secondaryAt <= 350
+  )
+    return
+  press('Mouse2')
+  release('Mouse2')
+}
+// Ignore trackpad inertia while preserving individual mouse wheel notches.
+let wheelAt = -Infinity,
+  wheelDir,
+  wheelFine = false
+addEventListener(
+  'wheel',
+  (e) => {
+    if ((!active && !picking) || !e.deltaY || e.ctrlKey) return
+    const code = wheelCode(e)
+    const action = controls.action(code)
+    if (!action) return
+    if (picking && action !== 'suppressor') return
+    e.preventDefault()
+    if (['nextSlot', 'prevSlot', 'suppressor'].includes(action)) {
+      const gap = e.timeStamp - wheelAt
+      if (gap > 120 || code !== wheelDir) wheelFine = e.deltaMode === 0 && Math.abs(e.deltaY) < 40
+      const drift = code === wheelDir && (gap < 28 || (wheelFine && gap < 120))
+      wheelDir = code
+      wheelAt = e.timeStamp
+      if (drift) return
+    }
+    if (picking) return toggleSilencer()
+    press(code)
+    release(code)
+  },
+  { passive: false },
+)
+function resize() {
+  $('aim').width = innerWidth
+  $('aim').height = innerHeight
+  dirty = true
+}
+addEventListener('resize', resize)
+resize()
+// Interpolate between server snapshots, keeping the lock until the server refills.
+function reloadProgress(p, now) {
+  if (!p.reload || !['warmup', 'live'].includes(state.phase)) return 1
+  const elapsed = Math.max(0, now - received) / (1000 * dt)
+  return Math.min(0.999, 1 - (p.reload - elapsed) / p.reloadTotal)
+}
+function cycleProgress(p, now) {
+  if (!p.cycle || !['warmup', 'live'].includes(state.phase)) return 1
+  const elapsed = Math.max(0, now - received) / (1000 * dt)
+  return Math.min(0.999, 1 - (p.cycle - elapsed) / cycleTicks)
+}
+function drawAmmo(p, progress, cycle) {
+  $('ammo').hidden = !!camera || !!scene.view?.knife
+  if ($('ammo').hidden) return
+  const loading = progress < 1
+  const sniper = isSniper(world.dataset.look)
+  const capacity = p.sidearm ? handgunCapacity : sniper ? sniperCapacity : state.config.capacity
+  const cycling = cycle < 1
+  $('ammo').dataset.cycling = String(cycling)
+  text('ammo-count', p.ammo + ' / ' + capacity)
+  text(
+    'reload-status',
+    loading
+      ? 'Reloading'
+      : cycling
+        ? 'Cycling'
+        : p.ammo <= 3 && p.ammo < capacity
+          ? touch.enabled
+            ? 'Reload'
+            : hint('reload') + ' Reload'
+          : 'Ammo',
+  )
+  $('ammo').dataset.reloading = String(loading)
+  $('ammo-track').style.setProperty(
+    '--fill',
+    loading ? progress : cycling ? cycle : p.ammo / capacity,
+  )
+}
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
+reduceMotion.addEventListener('change', () => {
+  dirty = true
+})
+let lobbyTime = 0,
+  lastPan = -Infinity
+function frame(now) {
+  requestAnimationFrame(frame)
+  const elapsed = Math.max(0, Math.min(0.1, (now - lastFrame) * 0.001))
+  budget = Math.min(budget + elapsed, 0.1)
+  lastFrame = now
+  if (replay.active) {
+    budget = 0
+    replay.render(elapsed)
+    return
+  }
+  if (watch.active) {
+    budget = 0
+    watch.render(elapsed)
+    return
+  }
+  if (!state) {
+    if (document.hidden) return
+    const pan =
+      !reduceMotion.matches &&
+      menu.hasAttribute('data-home') &&
+      !picking &&
+      !document.querySelector('dialog[open]')
+    if (dirty || (pan && now - lastPan >= 1000 / 24 - 1)) {
+      if (dirty || !pan) lobbyTime = 0
+      else lobbyTime += Math.min(0.1, (now - lastPan) * 0.001)
+      scene.render(overview(mapId, lobbyTime), null, now, 0, null, true)
+      dirty = false
+      lastPan = now
+    }
+    return
+  }
+  scope.step(elapsed)
+  while (budget >= dt) {
+    budget -= dt
+    if (!active || !connected || !['live', 'warmup'].includes(state.phase)) continue
+    if (arrows.size) {
+      // Short taps make fine corrections. A held arrow accelerates into a turn.
+      turning = Math.min(1, turning + dt / 0.36)
+      turn(dt * (0.16 + 1.65 * turning * turning))
+    }
+    const knife = !!scene.view?.knife
+    const cmd = {
+      type: 'move',
+      epoch: state.epoch,
+      seq: ++seq,
+      yaw,
+      pitch,
+      k: keys | pressed,
+      knife,
+      sidearm: !!scene.view?.sidearm,
+      scoped: scope.active && scope.zoom === magnification,
+      fire: !knife && (down || tap),
+    }
+    if (throwing !== null) {
+      cmd.throwSlot = throwing
+      throwing = null
+    }
+    if (knife && scene.view.karambit) cmd.karambit = true
+    if (swingPressed) cmd.swing = true
+    if (reloadPressed) cmd.reload = true
+    send(cmd)
+    tap = swingPressed = reloadPressed = false
+    pressed = 0
+    keys &= ~16
+    pending.push(cmd)
+    if (pending.length > 24) pending.shift()
+    pose.yaw = yaw
+    previousStep = { x: pose.x, y: pose.y, z: pose.z }
+    stepPlayer(pose, cmd.k, state.config, cmd.knife)
+  }
+  let rival = null
+  if (state.online[1 - me] || (state.practice && !camera)) {
+    rival = state.practice
+      ? { ...state.practice.target, knife: true }
+      : {
+          ...equipped(state.players[1 - me]),
+          kick: shotPulse(state.players[1 - me].lastStyle, now - rivalKickAt),
+          seat: 1 - me,
+          appearance: state.appearance?.[1 - me],
+        }
+    rival.cycleProgress = cycleProgress(rival, now)
+    const sinceFrame = Math.max(0, now - received) / (1000 * dt)
+    rival.swingProgress = rival.swing ? Math.min(1, 1 - (rival.swing - sinceFrame) / swingTicks) : 1
+    rival.reloadProgress = reloadProgress(rival, now)
+    rival.reloadTail = finishFraction(state.config, rival.reloadTotal)
+    if (!state.practice && !state.challenge) remote.apply(rival, now)
+    else if (prior && rival.hp > 0 && prior.hp > 0 && prior.seat === rival.seat) {
+      const t = Math.max(0, Math.min(1, (now - received) / (snapshotTicks * dt * 1000)))
+      interpolateBody(rival, prior, rival, t)
+    }
+  }
+  const kick = shotPulse(pose.lastStyle, now - kickAt)
+  const selected = equipped(pose, !!scene.view?.sidearm)
+  const progress = reloadProgress(selected, now)
+  const reloadTail = finishFraction(state.config, selected.reloadTotal)
+  const cycle = cycleProgress(selected, now)
+  viewRecoil += (pose.recoil - viewRecoil) * (1 - Math.exp(-elapsed * 55))
+  viewRecoilYaw += ((pose.recoilYaw ?? 0) - viewRecoilYaw) * (1 - Math.exp(-elapsed * 55))
+  drawAmmo(selected, progress, cycle)
+  const position = viewPosition(active ? previousStep : null, pose, budget / dt)
+  const veil = scene.render(
+    camera || {
+      ...pose,
+      x: position.x,
+      y: position.y + eye,
+      z: position.z,
+      zoom: scope.zoom,
+      yaw: yaw + viewRecoilYaw,
+      pitch: Math.min(1.5, pitch + viewRecoil),
+      reloadProgress: progress,
+      reloadTail,
+      cycleProgress: cycle,
+    },
+    rival,
+    now,
+    kick,
+    kick ? point : null,
+    false,
+    state,
+    elapsed,
+  )
+  if (state.challenge && state.phase === 'match' && !finishedFrame) {
+    finishedFrame = document.createElement('canvas')
+    finishedFrame.width = world.width
+    finishedFrame.height = world.height
+    finishedFrame.getContext('2d').drawImage(world, 0, 0)
+    $('open-replay').hidden = !connected || !replay.available
+    if (postMatchStyle) {
+      scene.view.select(postMatchStyle.style, postMatchStyle.suppressed)
+      postMatchStyle = null
+      showLook(false)
+    }
+  }
+  const haze = $('haze')
+  haze.style.opacity = Math.max(veil.smoke, veil.flash).toFixed(3)
+  haze.style.background = veil.flash > veil.smoke ? '#f8f4dd' : '#9ba7ae'
+  const pack = pose.utilities
+  if (touch.enabled) touch.inventory(pack, scope.active, !!pose.reload || reloadPressed)
+  $('utilities').hidden = !!camera || !pack.length
+  if (pack.length)
+    text(
+      'utilities',
+      pack
+        .map((kind, i) => hint(i ? 'utility2' : 'utility1') + ' ' + (kind ?? 'Used'))
+        .join('    ·    '),
+    )
+  ctx.clearRect(0, 0, innerWidth, innerHeight)
+  const bloom = camera
+    ? 0
+    : scene.view?.knife
+      ? pose.bloom
+      : shotBloom(world.dataset.look, scope.active && scope.zoom === magnification, pose.bloom)
+  $('aim').dataset.bloom = String(bloom)
+  prefs.draw(ctx, innerWidth, innerHeight, bloom, scope.zoom)
+  if (now - hitAt < 170) {
+    ctx.save()
+    ctx.translate(innerWidth / 2, innerHeight / 2)
+    ctx.strokeStyle = '#fff'
+    ctx.lineWidth = 3
+    for (let i = 0; i < 4; i++) {
+      ctx.rotate(Math.PI / 2)
+      ctx.beginPath()
+      ctx.moveTo(9, 9)
+      ctx.lineTo(15, 15)
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
+  drawVitals(pose, state.config, now - hurtAt)
+}
+// Pasting a different invitation on the same origin changes only the
+// fragment. Start a fresh room connection instead of keeping the old seat.
+addEventListener('hashchange', () => {
+  if (location.hash.slice(1) !== room) location.reload()
+})
+if (room) connect()
+else {
+  display()
+  if (query.has('challenge')) $('challenge').focus()
+  else if (query.has('watch') && scene.view) $('watch').click()
+  else if (query.has('loadout')) openPicker()
+  else if (query.has('practice')) {
+    $('practice').focus()
+    history.replaceState(history.state, '', location.pathname)
+  }
+}
+requestAnimationFrame(frame)
+// A direct link for local review. Keep editor state out of room invitations.
+if ((query.has('crosshair') || query.has('mouse') || query.has('keybinds')) && !room) {
+  const url = new URL(location.href)
+  url.searchParams.delete('crosshair')
+  url.searchParams.delete('mouse')
+  url.searchParams.delete('keybinds')
+  history.replaceState(null, '', url)
+  requestAnimationFrame(() =>
+    show(query.has('keybinds') ? 'bindings' : query.has('mouse') ? 'mouse' : 'settings'),
+  )
+}

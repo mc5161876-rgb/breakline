@@ -1,0 +1,154 @@
+/* Use the same three images as the arena buttons. The wordmark and status
+   are visible even before an image or the game's styles have arrived. */
+@font-face {
+  font-family: Startup;
+  src: url('./800-italic.woff2');
+  font-weight: 800;
+  font-style: italic;
+  font-display: swap;
+}
+#startup {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  background: #08171f;
+  color: #faf8ed;
+  text-align: center;
+  font:
+    500 16px/1.45 system-ui,
+    sans-serif;
+  isolation: isolate;
+}
+.startup-maps {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+}
+.startup-maps i {
+  position: absolute;
+  inset: 0;
+  opacity: 0.46;
+  background: no-repeat center / cover;
+}
+.startup-maps i:nth-child(1) {
+  right: 60%;
+  background-image: url('./arena-spillway.png');
+  clip-path: polygon(0 0, 100% 0, 62% 100%, 0 100%);
+}
+.startup-maps i:nth-child(2) {
+  inset-inline: 25%;
+  background-image: url('./arena-mercato.png');
+  clip-path: polygon(30.4% 0, 100% 0, 69.6% 100%, 0 100%);
+}
+.startup-maps i:nth-child(3) {
+  left: 60%;
+  background-image: url('./arena-highline.png');
+  clip-path: polygon(38% 0, 100% 0, 100% 100%, 0 100%);
+}
+.startup-maps::after {
+  content: '';
+  display: block;
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#07161e82, #07161ea8 38%, #06141de8 78%, #05111a);
+}
+.startup-copy {
+  position: relative;
+  padding: 24px 0;
+  width: min(82vw, 70vh, 560px);
+}
+#startup p {
+  margin: 0;
+}
+#startup-context {
+  color: #d3fb52;
+  font:
+    700 clamp(11px, 1.9vmin, 14px) ui-monospace,
+    Menlo,
+    monospace;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+#startup-name {
+  margin: 0.15em auto 0.25em;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.18em;
+  text-transform: uppercase;
+  font:
+    italic 800 min(12.8vw, 13vh, 106px)/1 Startup,
+    sans-serif;
+  letter-spacing: -0.035em;
+}
+#startup-name i {
+  flex: none;
+  display: inline-block;
+  width: 0.8em;
+  height: 0.7em;
+  transform: skew(-19deg);
+  background: repeating-linear-gradient(90deg, #d3fb52 0 0.2em, transparent 0.2em 0.3em);
+}
+.startup-track {
+  position: relative;
+  margin: 0 auto clamp(18px, 3.5vh, 32px);
+  height: 2px;
+  background: #fff3;
+  overflow: hidden;
+}
+.startup-track::after {
+  content: '';
+  display: block;
+  width: 32%;
+  height: 100%;
+  background: #d3fb52;
+  animation: startup-scan 1.65s ease-in-out infinite;
+}
+@keyframes startup-scan {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(315%);
+  }
+}
+#startup-status {
+  font-weight: 650;
+  font-size: clamp(16px, 2.4vmin, 20px);
+}
+#startup #startup-note {
+  font-size: clamp(13px, 1.9vmin, 15px);
+  color: #c5d3d8;
+  margin-top: 6px;
+}
+#startup-retry {
+  min-width: 144px;
+  padding: 13px 24px;
+  margin-top: 22px;
+  background: #d3fb52;
+  font: 700 16px system-ui;
+  border-radius: 4px;
+  border: none;
+  color: #112027;
+  cursor: pointer;
+}
+#startup-retry:hover {
+  background: #e3ff8c;
+}
+#startup-retry:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 4px;
+}
+html[data-starting='failed'] .startup-track::after {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .startup-track::after {
+    animation: none;
+    width: 100%;
+  }
+}

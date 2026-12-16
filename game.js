@@ -1,0 +1,571 @@
+import { protocol } from './public/build.js'
+import { advanceStride, walkBit } from './public/gait.js'
+import { primaryChoices } from './public/gear-names.js'
+import { throwUtility, advanceUtility } from './public/utility.js'
+import { maps, armorSpots } from './public/maps.js'
+import { applyKick, recoverKick, damageFor, shotBloom } from './public/balance.js'
+import { dt, spawn, trace, validMap } from './public/arena.js'
+import {
+  burstRecoveryTicks,
+  burstSize,
+  cycleTicks,
+  equipped,
+  handgunCapacity,
+  roomDefaults as defaults,
+  finishFraction,
+  isSniper,
+  reloadTicks,
+  shotDirection,
+  shotTicks,
+  sniperCapacity,
+  stepPlayer,
+  swingTicks,
+} from './public/duel.js'
+
+// Ember/Delta/Surge/Swift and Ridge/Quarry each share a counter. Swapping never creates rounds.
+const counters = (config, sniper) => ({
+  ammo: sniper ? sniperCapacity : config.capacity,
+  stowed: sniper ? config.capacity : sniperCapacity,
+  burst: 0,
+  reload: 0,
+  reloadTotal: 0,
+  reloadSniper: false,
+})
+const player = (i, config, style, map) => ({
+  ...spawn(i, map),
+  hp: 100,
+  armor: 0,
+  utilities: [],
+  regenWait: 0,
+  knife: false,
+  sidearm: false,
+  handgunAmmo: handgunCapacity,
+  handgunReload: 0,
+  handgunTotal: 0,
+  handgunCool: 0,
+  karambit: false,
+  swing: 0,
+  cycle: 0,
+  recoil: 0,
+  recoilYaw: 0,
+  recoilHold: 0,
+  seq: 0,
+  shot: 0,
+  shotAge: 0,
+  impact: null,
+  ...counters(config, isSniper(style)),
+  bloom: 0,
+})
+const dummy = (i, map) => ({
+  ...spawn(1 - i, map),
+  x: (i ? 1 : -1) * maps[map].spawnX,
+  z: (i ? -1 : 1) * maps[map].dummyZ,
+  hp: 100,
+})
+const ticksPerSecond = Math.round(1 / dt)
+const defaultUtilities = () => ['smoke', 'flash']
+export class Game {
+  online = [false, false]
+  appearance = [null, null]
+  ready = [false, false]
+  scores = [0, 0]
+  config = { ...defaults }
+  constructor(map) {
+    this.map = validMap(map) ? map : 'spillway'
+    this.armorSpot = armorSpots[this.map]
+    this.players = [0, 1].map((i) => player(i, this.config, null, this.map))
+  }
+  picks = [defaultUtilities(), defaultUtilities()]
+  effects = []
+  practice = null
+  held = [false, false]
+  random = Math.random
+  next = { ...defaults }
+  phase = 'warmup'
+  ticks = 0
+  winner = -1
+  round = 1
+  epoch = 0
+  queues = [[], []]
+  cool = [0, 0]
+  regenCredit = [0, 0]
+  connect(i, otherReserved = false) {
+    this.online[i] = true
+    if (otherReserved && this.phase === 'warmup') this.reset('paused')
+    if (this.online.every(Boolean) && (this.phase === 'paused' || this.phase === 'warmup'))
+      this.reset('ready')
+  }
+  disconnect(i) {
+    this.online[i] = false
+    this.stopBurst(i)
+    this.ready = [false, false]
+    // Keep a finished scoreboard, but discard votes sent before a departure.
+    if (this.phase === 'match') this.epoch++
+    if (['live', 'countdown', 'ready', 'result'].includes(this.phase)) {
+      if (this.phase === 'result') this.round++
+      this.reset('paused')
+    }
+  }
+  leave(i) {
+    this.picks[i] = defaultUtilities()
+    this.appearance[i] = null
+    this.online[i] = false
+    this.scores = [0, 0]
+    this.round = 1
+    this.reset('warmup')
+  }
+  // A rule edit can arrive before a point is awarded. Recheck at the
+  // round boundary so a score can never meet the new goal retroactively.
+  checkGoal() {
+    this.next.goal = Math.max(this.next.goal, 1 + Math.max(...this.scores))
+  }
+  reset(phase) {
+    this.checkGoal()
+    this.epoch++
+    this.config = { ...this.next }
+    this.effects = []
+    this.armorSpot = armorSpots[this.map]
+    this.players = this.appearance.map((gear, i) => player(i, this.config, gear?.style, this.map))
+    this.refreshUtilities()
+    this.practice = null
+    this.held = [false, false]
+    this.queues = [[], []]
+    this.cool = [0, 0]
+    this.regenCredit = [0, 0]
+    this.phase = phase
+    this.ready = [false, false]
+    this.winner = -1
+    this.ticks = phase === 'countdown' ? this.config.pickSeconds * 60 : 0
+  }
+  takeArmor() {
+    if (!this.armorSpot) return
+    const { x, y, z } = this.armorSpot
+    let winner = -1,
+      best = 0.88
+    for (const [i, p] of this.players.entries()) {
+      if (!this.online[i] || !p.hp || Math.abs(p.y - y) > 0.55) continue
+      const distance = Math.hypot(p.x - x, p.z - z)
+      if (distance < best - 1e-6) {
+        winner = i
+        best = distance
+      } else if (Math.abs(distance - best) < 1e-6) winner = -1
+    }
+    if (winner !== -1) {
+      this.players[winner].armor = this.config.damage * 2
+      this.armorSpot = null
+    }
+  }
+  refreshUtilities() {
+    this.players.forEach((p, i) => {
+      p.utilities = this.config.grenades ? [...this.picks[i]] : []
+    })
+  }
+  hitDummy(amount) {
+    const practice = this.practice
+    if (!practice || !practice.target.hp) return
+    practice.target.hp = Math.max(0, practice.target.hp - amount)
+    practice.hits++
+    if (!practice.target.hp) {
+      practice.downs++
+      practice.respawn = 60
+    }
+  }
+  damage(i, amount, protectedHit = false) {
+    const p = this.players[i]
+    if (this.phase !== 'live' || !p?.hp || !Number.isFinite(amount)) return 0
+    if (amount <= 0) return 0
+    // Armor is a separate, finite pool. Health recovery never restores it.
+    const absorbed = protectedHit ? Math.min(p.armor, Math.round(amount)) : 0
+    p.armor -= absorbed
+    const lost = Math.min(p.hp, Math.round(amount) - absorbed)
+    p.hp -= lost
+    p.regenWait = p.hp && this.config.regen ? 6 * ticksPerSecond : 0
+    this.regenCredit[i] = 0
+    return lost
+  }
+  stepHealth(p, i) {
+    const rate = this.config.regen
+    if (p.regenWait) {
+      p.regenWait--
+    } else if (p.hp > 0 && p.hp < 100 && rate) {
+      // Carry partial points in integer units even when the rate doesn't divide 60.
+      this.regenCredit[i] += rate
+      if (this.regenCredit[i] >= ticksPerSecond) {
+        p.hp++
+        this.regenCredit[i] -= ticksPerSecond
+      }
+    }
+  }
+  setPractice(i, mode) {
+    if (this.phase !== 'warmup' || !this.online[i] || this.online[1 - i]) return
+    if (mode === 'off') {
+      this.practice = null
+      return
+    }
+    if (mode !== 'still' && mode !== 'moving') return
+    if (!this.practice) {
+      this.reset('warmup')
+      this.practice = { owner: i, hits: 0, downs: 0 }
+    }
+    Object.assign(this.practice, { mode, target: dummy(i, this.map), respawn: 0, time: 0 })
+  }
+  stepPractice() {
+    const practice = this.practice
+    if (!practice || !this.online[practice.owner]) return
+    if (practice.respawn) {
+      if (--practice.respawn === 0) {
+        practice.target = dummy(practice.owner, this.map)
+        practice.time = 0
+      }
+      return
+    }
+    if (practice.mode !== 'moving') return
+    // A clear strip in front of either spawn, mirrored for the remaining seat.
+    const t = ++practice.time / 60
+    const target = practice.target
+    const { x, z } = target
+    target.x = (practice.owner ? 1 : -1) * maps[this.map].spawnX + 1.45 * Math.sin(t * 1.65)
+    target.vx = 1.45 * 1.65 * Math.cos(t * 1.65)
+    target.walk = true
+    advanceStride(target, x, z)
+  }
+  stopBurst(i) {
+    if (!this.players[i].burst) return
+    this.players[i].burst = 0
+    this.cool[i] = burstRecoveryTicks
+  }
+  startReload(i) {
+    this.stopBurst(i)
+    // Capture the duration once. A switch during the animation cannot shorten the timer.
+    const p = this.players[i]
+    if (p.sidearm) {
+      p.handgunReload = p.handgunTotal = reloadTicks(this.config, 'Cove')
+      return
+    }
+    p.reloadSniper = isSniper(this.appearance[i]?.style)
+    p.reloadTotal = reloadTicks(this.config, this.appearance[i]?.style)
+    p.cycle = 0
+    p.reload = p.reloadTotal
+  }
+  requestReload(i) {
+    const p = this.players[i]
+    const slot = equipped(p)
+    const limit = p.sidearm
+      ? handgunCapacity
+      : isSniper(this.appearance[i]?.style)
+        ? sniperCapacity
+        : this.config.capacity
+    if (!p.knife && !slot.reload && (slot.ammo < limit || this.phase === 'warmup'))
+      this.startReload(i)
+  }
+  input(i, m) {
+    if (m.type === 'map') {
+      if (
+        i !== 0 ||
+        !this.online[0] ||
+        this.online[1] ||
+        this.phase !== 'warmup' ||
+        m.epoch !== this.epoch ||
+        !validMap(m.map) ||
+        this.map === m.map
+      )
+        return
+      const mode = this.practice?.mode
+      this.map = m.map
+      if (mode) {
+        this.practice = null
+        this.setPractice(i, mode)
+      } else this.reset('warmup')
+      return
+    }
+    if (m.type === 'utilities') {
+      if (
+        !this.online[i] ||
+        !(this.phase === 'countdown' ? this.config : this.next).grenades ||
+        m.epoch !== this.epoch ||
+        !['ready', 'match', 'countdown', 'warmup'].includes(this.phase) ||
+        !Array.isArray(m.picks) ||
+        m.picks.length !== 2 ||
+        !m.picks.every((kind) => ['smoke', 'flash', 'molotov'].includes(kind))
+      )
+        return
+      this.picks[i] = [...m.picks]
+      if (this.config.grenades) this.players[i].utilities = [...m.picks]
+      return
+    }
+    if (m.type === 'appearance') {
+      // Both the selected primary and its counter stay fixed during play.
+      // The silencer can change in play and is sampled when a shot is accepted.
+      if (
+        ['live', 'result'].includes(this.phase) &&
+        m.style !== (this.appearance[i]?.style ?? 'Delta')
+      )
+        return
+      if (primaryChoices.includes(m.style)) {
+        if (this.appearance[i]?.style !== m.style) this.stopBurst(i)
+        if (isSniper(this.appearance[i]?.style) !== isSniper(m.style)) {
+          const p = this.players[i]
+          const previous = p.ammo
+          p.ammo = p.stowed
+          p.stowed = previous
+        }
+        this.appearance[i] = { style: m.style, suppressed: m.suppressed === true }
+      }
+      return
+    }
+    if (m.type === 'settings' && i === 0) {
+      if (typeof m.values?.grenades === 'boolean') this.next.grenades = m.values.grenades
+      for (const [k, min, max, step] of [
+        ['goal', 1, 15, 1],
+        ['pickSeconds', 3, 12, 1],
+        ['seconds', 30, 180, 5],
+        ['speed', 3, 8, 0.1],
+        ['knifeBoost', 0, 40, 5],
+        ['damage', 10, 100, 1],
+        ['regen', 0, 30, 1],
+        ['delay', 100, 500, 10],
+        ['bloom', 0, 20, 1],
+        ['settle', 50, 300, 10],
+        ['capacity', 3, 30, 1],
+        ['reloadMs', 500, 3500, 10],
+      ]) {
+        const n = m.values?.[k]
+        if (Number.isFinite(n))
+          this.next[k] = +Math.max(min, Math.min(max, Math.round(n / step) * step)).toFixed(1)
+      }
+      if (this.phase !== 'match') this.checkGoal()
+      if (['warmup', 'ready'].includes(this.phase)) {
+        if (
+          this.config.capacity !== this.next.capacity ||
+          this.config.reloadMs !== this.next.reloadMs
+        )
+          this.players.forEach((p, seat) =>
+            Object.assign(p, counters(this.next, isSniper(this.appearance[seat]?.style))),
+          )
+        const newUtilities = this.config.grenades !== this.next.grenades
+        this.config = { ...this.next }
+        if (newUtilities) {
+          this.effects = []
+          this.refreshUtilities()
+        }
+      }
+    }
+    if (
+      m.type === 'ready' &&
+      (m.epoch === undefined || m.epoch === this.epoch) &&
+      ['ready', 'match'].includes(this.phase) &&
+      this.online.every(Boolean)
+    ) {
+      this.ready[i] = true
+      if (this.ready.every(Boolean)) {
+        if (this.phase === 'match') {
+          this.round = 1
+          this.scores = [0, 0]
+        }
+        this.reset('countdown')
+      }
+    }
+    if (!this.online[i] || m.epoch !== this.epoch || !['warmup', 'live'].includes(this.phase))
+      return
+    if (m.type === 'practice') return this.setPractice(i, m.mode)
+    if (m.type === 'reload') return this.requestReload(i)
+    if (m.type !== 'move') return
+    if (
+      !Number.isSafeInteger(m.seq) ||
+      !Number.isFinite(m.yaw) ||
+      !Number.isFinite(m.pitch) ||
+      Math.abs(m.yaw) > 10000
+    )
+      return
+    const q = this.queues[i]
+    if (m.seq <= (q.at(-1)?.seq ?? this.players[i].seq)) return
+    if (q.length >= 8) q.shift()
+    q.push({
+      seq: m.seq,
+      k: m.k & (31 | walkBit),
+      yaw: m.yaw,
+      pitch: Math.max(-1.5, Math.min(1.5, m.pitch)),
+      knife: m.knife === true,
+      sidearm: m.knife !== true && m.sidearm === true,
+      karambit: m.knife === true && m.karambit === true,
+      swing: m.knife === true && m.swing === true,
+      reload: m.reload === true,
+      throwSlot: m.throwSlot === 0 || m.throwSlot === 1 ? m.throwSlot : null,
+      fire: m.fire === true,
+      scoped: m.scoped === true,
+    })
+  }
+  finish(i) {
+    this.effects = []
+    this.stopBurst(0)
+    this.stopBurst(1)
+    this.winner = i
+    if (i >= 0) this.scores[i]++
+    this.phase = i >= 0 && this.scores[i] >= this.config.goal ? 'match' : 'result'
+    this.ticks = 150
+    this.ready = [false, false]
+  }
+  tick() {
+    if (['paused', 'ready', 'match'].includes(this.phase)) return
+    if (this.phase === 'countdown') {
+      if (--this.ticks === 0) {
+        this.phase = 'live'
+        this.ticks = this.config.seconds * 60
+      }
+      return
+    }
+    if (this.phase === 'result') {
+      if (--this.ticks === 0) {
+        this.round++
+        this.reset('countdown')
+      }
+      return
+    }
+    const previousHP = this.players.map((p) => p.hp)
+    this.stepPractice()
+    const commands = this.queues.map((q) => q.shift())
+    this.players.forEach((p, i) => {
+      const m = commands[i]
+      if (this.cool[i] > 0) this.cool[i]--
+      if (p.shot && p.shotAge < 60) p.shotAge++
+      recoverKick(p)
+      if (p.cycle > 0) p.cycle--
+      if (p.handgunCool > 0) p.handgunCool--
+      if (p.handgunReload && --p.handgunReload === 0) {
+        p.handgunTotal = 0
+        p.handgunAmmo = handgunCapacity
+      }
+      if (p.swing > 0) p.swing--
+      if (p.reload > 0 && --p.reload === 0) {
+        const current = p.reloadSniper === isSniper(this.appearance[i]?.style)
+        p[current ? 'ammo' : 'stowed'] = p.reloadSniper ? sniperCapacity : this.config.capacity
+        p.reloadTotal = 0
+      }
+      if (m) {
+        if (m.knife || m.sidearm) this.stopBurst(i)
+        if (!m.knife || p.karambit !== m.karambit) p.swing = 0
+        p.sidearm = m.sidearm
+        p.karambit = m.karambit
+        if (m.swing && !p.swing) p.swing = swingTicks
+        p.seq = m.seq
+        p.yaw = m.yaw
+        p.pitch = m.pitch
+      }
+      if (this.online[i]) {
+        stepPlayer(p, m?.k ?? 0, this.config, m?.knife)
+        if (m?.reload) this.requestReload(i)
+        if (
+          this.config.grenades &&
+          m &&
+          m.throwSlot !== null &&
+          p.utilities[m.throwSlot] &&
+          this.effects.filter((e) => e.owner === i).length < 2
+        ) {
+          this.stopBurst(i)
+          throwUtility(this, i, p.utilities[m.throwSlot])
+          p.utilities[m.throwSlot] = null
+          m.fire = false
+        }
+      }
+    })
+    this.takeArmor()
+    const previousArmor = this.players.map((p) => p.armor)
+    this.players.forEach((p, i) => {
+      const m = commands[i]
+      if (!this.online[i] || (!m && !p.burst)) return
+      // Keep the edge across gaps in network input. A held press during a cycle
+      // or reload must never turn into an automatic shot when the timer expires.
+      const fresh = m?.fire && !this.held[i]
+      if (m) this.held[i] = m.fire
+      const style = p.sidearm ? 'Cove' : (this.appearance[i]?.style ?? 'Delta')
+      const sniper = isSniper(style)
+      const surge = style === 'Surge'
+      const ammo = p.sidearm ? 'handgunAmmo' : 'ammo'
+      const cooling = p.sidearm ? p.handgunCool : this.cool[i]
+      if (p.knife || cooling || equipped(p).reload || !p[ammo]) return
+      // Once accepted, a tap runs on the simulation clock with the latest aim.
+      const startingBurst = surge && !p.burst
+      if (!p.burst && (!m?.fire || ((sniper || surge || p.sidearm) && !fresh))) return
+      if (startingBurst) p.burst = Math.min(burstSize, p.ammo)
+      if (surge) p.burst--
+      if (p.sidearm) p.handgunCool = shotTicks(this.config, style)
+      else if (surge && !p.burst) this.cool[i] = burstRecoveryTicks
+      else this.cool[i] = shotTicks(this.config, style)
+      p.shot++
+      p.shotAge = 0
+      if (p.lastStyle !== style) p._kickBeat = 0
+      p.lastStyle = style
+      p.lastSuppressed = this.appearance[i]?.suppressed === true
+      if (--p[ammo] === 0) this.startReload(i)
+      else if (sniper) p.cycle = cycleTicks
+      const practice = this.practice
+      const other = equipped(this.players[1 - i])
+      const target =
+        this.phase === 'live'
+          ? {
+              ...other,
+              reloadProgress: other.reload ? 1 - other.reload / other.reloadTotal : 1,
+              reloadTail: finishFraction(this.config, other.reloadTotal),
+            }
+          : practice?.target.hp > 0
+            ? practice.target
+            : null
+      const bloom = shotBloom(style, m?.scoped, p.bloom)
+      p.impact = trace(p, target, shotDirection({ ...p, bloom }, this.random))
+      // Apply after tracing so the first shot always starts at the current aim.
+      applyKick(p, style, startingBurst ? 0 : undefined)
+      if (p.impact.hit) {
+        const amount = p.impact.headshot
+          ? 100
+          : damageFor(
+              style,
+              this.config.damage,
+              p.impact.distance,
+              p.lastSuppressed,
+              p.impact.legshot,
+            )
+        if (practice) this.hitDummy(amount)
+        else {
+          const torso = !p.impact.headshot && !p.impact.legshot
+          this.damage(1 - i, amount, torso)
+          if (sniper && torso) this.players[1 - i].armor = 0
+        }
+      }
+    })
+    if (this.effects.length)
+      advanceUtility(this, (victim, amount) => {
+        if (victim === 'dummy') this.hitDummy(amount)
+        else this.damage(victim, amount)
+      })
+    if (this.phase === 'live') {
+      // Resolve both hits first so damage cancels healing due on the same tick.
+      this.players.forEach((p, i) => {
+        if (p.hp === previousHP[i] && p.armor >= previousArmor[i]) this.stepHealth(p, i)
+      })
+      const [a, b] = this.players
+      if (--this.ticks === 0 || !a.hp || !b.hp)
+        this.finish(a.hp === b.hp ? -1 : a.hp > b.hp ? 0 : 1)
+    }
+  }
+  state() {
+    const { players, ready, scores, config, next, phase, winner, round, epoch, ticks } = this
+    return {
+      protocol,
+      map: this.map,
+      armorSpot: this.armorSpot,
+      effects: this.effects,
+      appearance: this.appearance,
+      practice: this.practice,
+      players,
+      ready,
+      scores,
+      config,
+      next,
+      phase,
+      winner,
+      round,
+      epoch,
+      left: Math.ceil(ticks / 60),
+    }
+  }
+}

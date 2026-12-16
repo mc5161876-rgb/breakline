@@ -1,0 +1,269 @@
+import { champion } from './champion.js'
+import { impactFX } from './impact-fx.js'
+import { utilityFX } from './utility-fx.js'
+import { armorMarker } from './armor-marker.js'
+import * as T from './three.js'
+import { maps } from './maps.js'
+import { buildLandscape } from './landscape.js'
+import { fov } from './views.js'
+import { verticalField, magnification } from './focus.js'
+
+const unit = new T.BoxGeometry()
+const mats = new Map()
+function mat(color) {
+  if (color.isMaterial) return color
+  if (!mats.has(color)) mats.set(color, new T.MeshStandardMaterial({ color, roughness: 0.86 }))
+  return mats.get(color)
+}
+function block(parent, x, y, z, w, h, d, color, geo = unit) {
+  const o = new T.Mesh(geo, mat(color))
+  o.position.set(x, y, z)
+  o.scale.set(w, h, d)
+  o.castShadow = true
+  o.receiveShadow = true
+  parent.add(o)
+  return o
+}
+export async function loadCenter() {
+  const { GLTFLoader } = await import('./GLTFLoader.js')
+  const model = (await new GLTFLoader().loadAsync('./center.glb')).scene
+  model.traverse((m) => {
+    if (!m.isMesh) return
+    m.castShadow = m.receiveShadow = true
+    m.material.map.anisotropy = 4
+  })
+  return model
+}
+function avatar(scene) {
+  const body = new T.Group()
+  scene.add(body)
+  const dark = 0x23323a,
+    red = 0xe83f26
+  const legs = []
+  for (const s of [-1, 1]) {
+    legs.push(block(body, s * 0.17, 0.43, 0, 0.25, 0.85, 0.3, dark))
+    block(body, s * 0.322, 1.23, -0.15, 0.19, 0.24, 0.48, red)
+  }
+  block(body, 0, 1.09, 0, 0.54, 0.67, 0.4, red)
+  block(body, 0, 1.38, 0, 0.52, 0.08, 0.42, 0xffebbf)
+  block(body, 0, 1.64, 0, 0.4, 0.4, 0.42, dark, new T.SphereGeometry(0.54, 12, 10))
+  block(body, 0, 1.65, -0.163, 0.37, 0.135, 0.14, 0xffb339)
+  block(body, 0, 1.2, -0.37, 0.22, 0.22, 0.54, dark)
+  return (p) => {
+    body.visible = !!p && p.hp > 0
+    if (!body.visible) return
+    body.position.set(p.x, p.y, p.z)
+    body.rotation.y = p.yaw
+    body.rotation.x = -0.11 * Math.sin(Math.PI * (p.reloadProgress ?? 1))
+    legs[0].rotation.x =
+      Math.min(0.42, Math.hypot(p.vx, p.vz) * 0.09) * Math.sin(performance.now() * 0.014)
+    legs[1].rotation.x = -legs[0].rotation.x
+  }
+}
+// A deliberately abstract first-person pulse projector, rendered on a separate depth layer.
+function projector(scene) {
+  const g = new T.Group()
+  scene.add(g)
+  const ink = 0x233039,
+    ivory = 0xddd8c9,
+    amber = 0xf67339
+  const pod = (x, y, z, w, h, d, c) => block(g, x, y, z, w, h, d, c)
+  const light = new T.MeshBasicMaterial({ color: 0xcaff6b })
+  pod(0, 0, 0, 0.135, 0.14, 0.49, ink)
+  pod(0, 0.062, -0.025, 0.11, 0.033, 0.36, ivory)
+  pod(0, 0.086, -0.06, 0.04, 0.014, 0.32, ink)
+  pod(0, 0.094, -0.06, 0.012, 0.003, 0.26, light)
+  pod(0, -0.012, 0.16, 0.16, 0.155, 0.23, ivory)
+  pod(0, 0.013, 0.28, 0.13, 0.11, 0.02, ink)
+  pod(0, 0.018, 0.292, 0.071, 0.016, 0.005, light)
+  for (let j = 0; j < 5; j++) pod(-0.07, 0.006, -0.06 - j * 0.032, 0.012, 0.062, 0.013, amber)
+  pod(0, 0, -0.235, 0.15, 0.16, 0.047, amber)
+  pod(0, 0, -0.28, 0.11, 0.12, 0.06, ink)
+  pod(-0.06, -0.084, -0.126, 0.105, 0.124, 0.15, 0x36434a).rotation.z = 0.4
+  const arm = pod(-0.22, -0.18, 0.025, 0.16, 0.16, 0.44, 0x425861)
+  arm.rotation.set(0.36, -0.78, 0.23)
+  const flash = pod(0, 0, -0.34, 0.1, 0.1, 0.07, light)
+  return (now, kick, v, progress = 1) => {
+    const tilt = Math.sin(Math.PI * progress)
+    flash.visible = kick > 0.66
+    g.position.set(
+      0.265 + Math.cos(now * 0.01) * v * 0.006,
+      -0.224 + Math.sin(now * 0.02) * v * 0.005 + kick * 0.012,
+      -0.637 + kick * 0.036,
+    )
+    g.scale.setScalar(0.78)
+    g.rotation.set(0.08 + kick * 0.064 + 0.19 * tilt, 0.18, -0.045 - 0.42 * tilt)
+  }
+}
+export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onImpact) {
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
+  renderer.setPixelRatio(Math.min(1.5, devicePixelRatio))
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = T.PCFShadowMap
+  renderer.shadowMap.autoUpdate = false
+  renderer.shadowMap.needsUpdate = true
+  renderer.autoClear = false
+  renderer.info.autoReset = false
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(fov, 1, 0.04, 170)
+  scene.background = new T.Color(0xb4d8ed)
+  scene.fog = new T.FogExp2(0xd4e4ef, 0.017)
+  const hemi = new T.HemisphereLight(0xe2efff, 0xe1cab5, 1.65)
+  scene.add(hemi)
+  const sun = new T.DirectionalLight(0xfff1d9, 2.3)
+  sun.position.set(-14, 21, 9)
+  sun.castShadow = true
+  sun.shadow.mapSize.set(2048, 2048)
+  Object.assign(sun.shadow.camera, {
+    left: -23,
+    right: 23,
+    top: 23,
+    bottom: -23,
+    near: 0.2,
+    far: 65,
+  })
+  sun.shadow.normalBias = 0.015
+  sun.shadow.bias = -0.00018
+  scene.add(sun)
+  const terrain = new T.Group()
+  scene.add(terrain)
+  // Fixed finite palette of deterministic surfaces shared by all arenas in
+  // this renderer. Map-specific signs, skies and light volumes remain local.
+  const finishes = new Map()
+  function keep(type, paint) {
+    if (!finishes.has(type)) {
+      const map = paint()
+      map.userData.sharedSurface = true
+      finishes.set(type, map)
+    }
+    return finishes.get(type)
+  }
+  let clearMap, releasePrevious
+  function setMap(id) {
+    if (id === mapId && clearMap) return
+    releasePrevious?.()
+    releasePrevious = clearMap?.(true)
+    mapId = id
+    clearMap = buildLandscape(terrain, maps[id], pilot, sun, hemi, keep)
+    renderer.shadowMap.needsUpdate = true
+  }
+  setMap(mapId)
+  const fronts = new Map()
+  for (const name of preview?.looks ?? []) {
+    const body = preview.assets.props.getObjectByName(name + '_Body')
+    if (body) fronts.set(name, new T.Box3().setFromObject(body).min.z)
+  }
+  const glint = new T.Mesh(
+    new T.OctahedronGeometry(1),
+    new T.MeshBasicMaterial({
+      color: 0xffdd92,
+      transparent: true,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+    }),
+  )
+  glint.visible = false
+  scene.add(glint)
+  function flash(other) {
+    glint.visible = false
+    if (
+      !(other?.kick > 0.48) ||
+      other.knife ||
+      other.sidearm ||
+      (other.lastSuppressed ?? other.appearance?.suppressed) ||
+      !other.hp
+    )
+      return
+    const name = other.appearance?.style ?? 'Delta'
+    const prop = scene.getObjectByName('RivalLooks')?.getObjectByName(name)
+    if (!prop || !fronts.has(name)) return
+    prop.localToWorld(glint.position.set(0, 0.04, fronts.get(name) - 0.16))
+    prop.getWorldQuaternion(glint.quaternion)
+    glint.scale.set(0.065, 0.058, 0.13).multiplyScalar(other.kick)
+    glint.material.opacity = other.kick
+    glint.visible = true
+  }
+  const drawUtility = utilityFX(scene)
+  const markArmor = armorMarker(scene)
+  const opponent = preview ? preview.actor(scene, preview.assets) : avatar(scene)
+  const foreground = new T.Scene(),
+    handcam = new T.PerspectiveCamera(preview ? 57 : 65, 1, 0.01, preview ? 35 : 4)
+  const view = preview?.firstPerson(
+    foreground,
+    renderer,
+    preview.assets,
+    preview.name,
+    preview.suppressed,
+  )
+  const hand = view ? view.draw : projector(foreground)
+  if (!view) {
+    foreground.add(new T.HemisphereLight(0xffffff, 0xb9ccd3, 2), sun.clone())
+    foreground.children.at(-1).castShadow = false
+  }
+  const drawImpacts = impactFX(scene, onImpact)
+  function resize() {
+    renderer.setSize(innerWidth, innerHeight, false)
+    for (const c of [camera, handcam]) {
+      c.aspect = innerWidth / innerHeight
+      c.updateProjectionMatrix()
+    }
+  }
+  resize()
+  addEventListener('resize', resize)
+  let last,
+    crowned = false
+  return {
+    view,
+    setMap,
+    surface: (player) => drawImpacts.surface(player, mapId),
+    stats: () => ({ ...renderer.info.render, textures: renderer.info.memory.textures }),
+    pose: () => ({ ...last, map: mapId, fov: camera.fov, aspect: camera.aspect }),
+    render(p, other, now, kick, point, home = false, match = null, elapsed = 0) {
+      renderer.info.reset()
+      clearMap.update(now)
+      last = { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch }
+      camera.position.set(p.x, p.y, p.z)
+      camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ')
+      const zoom = p.zoom ?? 1
+      const lens = home ? (p.fov ?? 54) : verticalField(zoom)
+      if (camera.fov !== lens) {
+        camera.fov = lens
+        camera.updateProjectionMatrix()
+      }
+      // Refresh the world shadow only as the visible character changes.
+      if (other?.kick) other = { ...other, pitch: other.pitch + other.kick * 0.085 }
+      if (!!match?.challenge !== crowned && preview?.assets?.flint) {
+        crowned = !!match?.challenge
+        champion(preview.assets.flint, crowned)
+        renderer.shadowMap.needsUpdate = true
+      }
+      if (opponent(other, now)) renderer.shadowMap.needsUpdate = true
+      flash(other)
+      markArmor(match?.armorSpot, now)
+      const veil = drawUtility(match?.effects ?? [], p, p.seat ?? 0, elapsed)
+      drawImpacts(match, elapsed, p.seat ?? 0)
+      renderer.clear()
+      renderer.render(scene, camera)
+      releasePrevious?.()
+      releasePrevious = undefined
+      if (!home && zoom < magnification) {
+        handcam.position.y = (zoom - 1) * 2.6
+        view?.light?.(mapId, camera, sun, hemi, now)
+        hand(
+          now,
+          kick,
+          Math.min(1, Math.hypot(p.vx || 0, p.vz || 0) / 5),
+          p.reloadProgress,
+          p.reloadTail,
+          p.gait,
+          p.cycleProgress,
+          p,
+        )
+        renderer.clearDepth()
+        if (view) renderer.shadowMap.needsUpdate = true
+        renderer.render(foreground, handcam)
+      }
+      return veil
+    },
+  }
+}

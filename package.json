@@ -1,0 +1,32 @@
+{
+  "name": "breakline",
+  "version": "0.6.3-preview",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js",
+    "playtest": "node test/play.js",
+    "playtest:wifi": "node test/play.js --wifi",
+    "lan": "node server.js --lan",
+    "online": "node online.js",
+    "stop:online": "node online.js --stop",
+    "review:online": "node test/online-ui.js",
+    "review:camera": "node test/camera-ui.js",
+    "review:invite": "node test/invite-ui.js",
+    "review:wifi": "node test/wifi-ui.js",
+    "review:challenge": "node test/challenge-ui.js"
+  },
+  "dependencies": {
+    "@fontsource/barlow-condensed": "5.3.1",
+    "three": "0.187.0",
+    "ws": "8.23.2"
+  },
+  "devDependencies": {
+    "playwright": "1.64.0"
+  },
+  "engines": {
+    "node": ">=26.0.0"
+  },
+  "description": "One-on-one browser matches, solo practice and the God Bot challenge."
+}

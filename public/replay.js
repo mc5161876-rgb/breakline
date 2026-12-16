@@ -1,0 +1,585 @@
+import { dt, eye } from './arena.js'
+import { interpolateBody } from './jump.js'
+import { shotPulse } from './balance.js'
+import { cycleTicks, equipped, finishFraction, swingTicks } from './duel.js'
+import { maps } from './maps.js'
+import { replaySound } from './replay-sound.js'
+
+const tickMs = dt * 1000
+const historyTicks = Math.round(4 / dt)
+const time = (ticks) => (ticks * dt).toFixed(2)
+
+// Equipment and health stay on their snapshots. A confirmed pulse can
+// start between snapshots, even when seeking backwards through the clip.
+function pose(a, b, tick, seat, config) {
+  const p = { ...equipped(a.players[seat]), seat, appearance: a.appearance[seat] }
+  const next = b.players[seat]
+  const since = tick - a.tick
+  const t = since / (b.tick - a.tick || 1)
+  interpolateBody(p, p, next, t)
+  const progress = (left, total) => (left ? Math.min(0.999, 1 - (left - since) / total) : 1)
+  p.reloadProgress = progress(p.reload, p.reloadTotal)
+  p.reloadTail = finishFraction(config, p.reloadTotal)
+  p.cycleProgress = progress(p.cycle, cycleTicks)
+  p.swingProgress = progress(p.swing, swingTicks)
+  const between = b.shots[seat] > a.tick && b.shots[seat] <= tick
+  if (between) {
+    p.shot = next.shot
+    p.lastStyle = next.lastStyle
+    p.lastSuppressed = next.lastSuppressed
+    p.impact = next.impact
+  }
+  const ageMs = (tick - (between ? b : a).shots[seat]) * tickMs
+  p.kick = shotPulse(p.lastStyle, ageMs)
+  p.hitMarker = p.impact?.hit && ageMs < 170
+  return p
+}
+
+function reticle(canvas, hit) {
+  const g = canvas.getContext('2d')
+  g.clearRect(0, 0, 48, 48)
+  g.save()
+  g.translate(24, 24)
+  g.beginPath()
+  for (let i = 0; i < 4; i++) {
+    g.moveTo(3, 0)
+    g.lineTo(9, 0)
+    if (hit) {
+      g.moveTo(8, 8)
+      g.lineTo(14, 14)
+    }
+    g.rotate(Math.PI / 2)
+  }
+  g.strokeStyle = '#061217c9'
+  g.lineWidth = 4
+  g.stroke()
+  g.strokeStyle = '#fffef2'
+  g.lineWidth = 2
+  g.stroke()
+  g.restore()
+}
+
+function clipType(withSound = false, odd = false, compatibility = false) {
+  if (!HTMLCanvasElement.prototype.captureStream || !window.MediaRecorder?.isTypeSupported) return
+  const types = withSound
+    ? [
+        'video/mp4;codecs=avc1.42E028,mp4a.40.2',
+        'video/webm;codecs=vp9,opus',
+        'video/webm;codecs=vp8,opus',
+        'video/mp4',
+        'video/webm',
+      ]
+    : [
+        'video/mp4;codecs=avc1.42E028',
+        'video/mp4',
+        'video/webm;codecs=vp9',
+        'video/webm;codecs=vp8',
+        'video/webm',
+      ]
+  // Chrome's AVC encoder crops odd dimensions to even. VP9 and VP8
+  // preserve the entire drawing buffer when either edge is odd.
+  const supported = (type) => MediaRecorder.isTypeSupported(type)
+  if (odd) {
+    const exact = types.find((type) => type.startsWith('video/webm') && supported(type))
+    if (exact) return exact
+  }
+  // High profile, level 4.2 permits a full 1080p60 stream.
+  if (!compatibility)
+    types.unshift('video/mp4;codecs=avc1.64002A' + (withSound ? ',mp4a.40.2' : ''))
+  return types.find(supported)
+}
+
+// Only the arena canvas, replay sight, public title and local game mix are recorded.
+// It never requests access to a display, microphone, or camera.
+function recordClip(world, sight, map, seat, speed, audioTrack, complete, compatibility) {
+  const canvas = document.createElement('canvas')
+  // Use the drawing buffer's actual pixels, including device density.
+  // Fit either orientation without enlarging a smaller source.
+  const scale = Math.min(
+    1,
+    1920 / Math.max(world.width, world.height),
+    1080 / Math.min(world.width, world.height),
+  )
+  const fit = (px) =>
+    scale === 1 ? px : Math.min(px, Math.max(2, 2 * Math.round((px * scale) / 2)))
+  const w = (canvas.width = fit(world.width))
+  const h = (canvas.height = fit(world.height))
+  const mimeType = clipType(!!audioTrack, w % 2 || h % 2, compatibility)
+  if (!mimeType) throw Error('No compatible clip encoder')
+  const g = canvas.getContext('2d', { alpha: false })
+  const label =
+    (seat === 1 ? 'GOD BOT POV' : 'YOUR POV') +
+    '   /   ' +
+    maps[map].name.toUpperCase() +
+    '   /   ' +
+    speed +
+    '×'
+  const size = Math.max(10, Math.min(w / 26, h / 38, 24))
+  function draw() {
+    g.drawImage(world, 0, 0, w, h)
+    const d = (48 * w) / innerWidth
+    g.drawImage(sight, (w - d) / 2, (h - d) / 2, d, d)
+    g.font = '700 ' + size + 'px Barlow, sans-serif'
+    g.fillStyle = '#071720db'
+    g.fillRect(size, size, g.measureText(label).width + size * 1.6, size * 2)
+    g.fillStyle = '#d3fb52'
+    g.fillRect(size, size, size * 0.2, size * 2)
+    g.fillStyle = '#faf8ed'
+    g.fillText(label, size * 1.9, size * 2.34)
+  }
+  draw()
+  const stream = canvas.captureStream(compatibility ? 30 : 60)
+  const release = () => stream.getTracks().forEach((track) => track.stop())
+  const chunks = []
+  let recorder, timer, heldFrame
+  try {
+    if (audioTrack) stream.addTrack(audioTrack)
+    recorder = new MediaRecorder(stream, {
+      mimeType,
+      videoBitsPerSecond: compatibility
+        ? 8_000_000
+        : Math.max(8_000_000, Math.round((16_000_000 * w * h) / (1920 * 1080))),
+      // A replay lasts under 8.5 s even at half speed. Keep it in one
+      // MP4 fragment where possible. Apple playback can insert an extra
+      // frame at each fragment boundary, drifting away from the audio.
+      ...(!compatibility && mimeType.startsWith('video/mp4')
+        ? { videoKeyFrameIntervalDuration: 10_000 }
+        : {}),
+      ...(audioTrack ? { audioBitsPerSecond: 192000 } : {}),
+    })
+    recorder.ondataavailable = (e) => {
+      if (e.data.size) chunks.push(e.data)
+    }
+    recorder.onerror = () => {
+      cancel()
+      complete(false)
+    }
+    recorder.onstop = () => {
+      release()
+      if (!chunks.length) return complete(false)
+      const file = new Blob(chunks, { type: recorder.mimeType })
+      const a = document.createElement('a')
+      a.download =
+        (seat === 1 ? 'Breakline-God-Bot-' : 'Breakline-Your-POV-') +
+        map +
+        '-replay.' +
+        (file.type.startsWith('video/mp4') ? 'mp4' : 'webm')
+      a.href = URL.createObjectURL(file)
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000)
+      complete(true)
+    }
+    recorder.start()
+  } catch (e) {
+    release()
+    throw e
+  }
+  function cancel() {
+    clearTimeout(timer)
+    cancelAnimationFrame(heldFrame)
+    recorder.onstop = recorder.ondataavailable = recorder.onerror = null
+    if (recorder.state !== 'inactive') recorder.stop()
+    release()
+  }
+  return {
+    draw,
+    cancel,
+    // Leave room for the final contact and its decay. The canvas
+    // stream emits changes only, so keep presenting the held picture.
+    finish() {
+      function hold() {
+        draw()
+        heldFrame = requestAnimationFrame(hold)
+      }
+      heldFrame = requestAnimationFrame(hold)
+      timer = setTimeout(() => {
+        cancelAnimationFrame(heldFrame)
+        if (recorder.state === 'recording') recorder.stop()
+      }, 420)
+    },
+  }
+}
+
+export function challengeReplay({ scene, world, close }) {
+  const root = document.createElement('section')
+  root.id = 'replay-view'
+  root.hidden = true
+  root.setAttribute('aria-label', 'God Bot replay')
+  root.innerHTML = `
+    <header>
+      <div class="replay-title">
+        <div class="eyebrow">Replay <span>/</span> <span id="replay-map"></span></div>
+        <div id="replay-perspective" role="group" aria-label="Replay point of view">
+          <button id="replay-bot" aria-pressed="true">God Bot POV</button>
+          <button id="replay-you" aria-pressed="false">Your POV</button>
+        </div>
+      </div>
+      <button id="replay-close" aria-keyshortcuts="Escape">Back <kbd>Esc</kbd></button>
+    </header>
+    <canvas id="replay-sight" aria-hidden="true" width="48" height="48"></canvas>
+    <footer>
+      <div id="replay-status" role="status"></div>
+      <div class="replay-controls">
+        <button id="replay-play" aria-keyshortcuts="Space">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M5 3h5v18H5zM14 3h5v18h-5z"/>
+            <path d="M6 3l15 9-15 9z"/>
+            <path d="M4 4v6h6M4 10a8 8 0 1 1 .5 5" stroke="currentColor" fill="none" stroke-width="2.5"/>
+          </svg>
+        </button>
+        <div class="replay-track">
+          <div class="replay-caption">
+            <span id="replay-state"></span>
+            <span id="replay-clock"></span>
+          </div>
+          <input type="range" min="0" step="any" aria-label="Replay position" id="replay-seek"/>
+        </div>
+        <button id="replay-speed" title="Toggle half speed" aria-label="Half speed"></button>
+        <button id="replay-save" hidden>
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M10 1v12M5 8l5 5 5-5M2 13v4h16v-4"/>
+          </svg>
+          <span>Save silent clip</span>
+        </button>
+      </div>
+    </footer>`
+  document.body.append(root)
+  const get = (id) => root.querySelector('#replay-' + id)
+  const play = get('play'),
+    seek = get('seek'),
+    speed = get('speed'),
+    save = get('save')
+  const sight = get('sight'),
+    status = get('status'),
+    clock = get('clock'),
+    caption = get('state')
+  const buttons = [get('you'), get('bot')]
+  const frames = []
+  const view = scene.view
+  let round, saved, start, length, position, rate, playing, recording, recordStart
+  let sound, audioCodec, preparing, pov
+  let epoch = 0,
+    dirty = false
+
+  function controls() {
+    const done = position >= length
+    const action = playing ? 'Pause' : done ? 'Play again' : 'Play'
+    play.setAttribute('aria-label', action)
+    play.title = action + ' (Space)'
+    caption.textContent = recording
+      ? 'Saving clip'
+      : done
+        ? 'Play again'
+        : playing
+          ? rate === 0.5
+            ? 'Slow motion'
+            : 'Playing'
+          : 'Paused'
+    speed.textContent = rate + '×'
+    speed.setAttribute('aria-pressed', rate === 0.5)
+    play.disabled = seek.disabled = speed.disabled = !!recording
+    buttons.forEach((button, id) => {
+      button.disabled = !!recording
+      button.setAttribute('aria-pressed', id === pov)
+    })
+    save.disabled = preparing
+    save.querySelector('span').textContent = recording
+      ? 'Cancel'
+      : preparing || (audioCodec && sound.canRecord())
+        ? 'Save clip'
+        : 'Save silent clip'
+  }
+
+  // A seek can skip several slot changes. Use the recorded item and
+  // appearance even when the menu selection has changed since the match.
+  function foreground(player, now) {
+    const { style, suppressed } = player.appearance
+    const current = view.status()
+    if (current.style !== style || current.suppressed !== suppressed) view.select(style, suppressed)
+    const knife = !!player.knife
+    if (current.knife !== knife || (knife && current.karambit !== !!player.karambit))
+      view.setKnife(knife, -1000, !!player.karambit)
+    if (view.sidearm !== !!player.sidearm) view.setSidearm(!!player.sidearm, -1000)
+    if (knife) {
+      view.cancelGesture()
+      if (player.swingProgress < 1) view.swing(now - player.swingProgress * swingTicks * tickMs)
+    }
+  }
+  function draw(delta) {
+    const tick = start + position
+    let index = frames.length - 1
+    while (index > 0 && frames[index].tick > tick) index--
+    const a = frames[index],
+      b = frames[index + 1] ?? a
+    const players = [pose(a, b, tick, 0, round.config), pose(a, b, tick, 1, round.config)]
+    const player = players[pov],
+      other = players[1 - pov]
+    const previous = frames[index - 1] ?? a
+    // The simulation traces the hit before updating recoil and health. Show
+    // that instant, with the target still visible instead of an empty arena.
+    if (!other.hp) other.hp = previous.players[other.seat].hp
+    const t = (tick - a.tick) / (b.tick - a.tick || 1)
+    const lag = (key) => (previous.players[pov][key] ?? 0) * (1 - t) + (player[key] ?? 0) * t
+    const camera = {
+      ...player,
+      y: player.y + eye,
+      yaw: player.yaw + lag('recoilYaw'),
+      pitch: Math.min(1.5, player.pitch + lag('recoil')),
+    }
+    foreground(player, tick * tickMs)
+    scene.render(
+      camera,
+      other,
+      tick * tickMs,
+      player.kick,
+      player.impact?.point,
+      false,
+      {
+        epoch,
+        challenge: true,
+        map: round.map,
+        armorSpot: a.armorSpot,
+        players,
+      },
+      delta,
+    )
+    reticle(sight, player.hitMarker)
+    seek.value = position
+    const elapsed = time(position)
+    clock.textContent = elapsed + ' / ' + time(length) + ' s'
+    seek.setAttribute('aria-valuetext', elapsed + ' of ' + time(length) + ' seconds')
+    dirty = false
+    recording?.draw()
+  }
+
+  function move(target, resume = false) {
+    // A separate epoch clears transient effects on seeks and on return to live play.
+    epoch--
+    sound.stop()
+    playing = resume
+    position = Math.max(0, Math.min(length, target))
+    draw(0)
+    if (playing && !preparing) sound.play(position * dt, rate)
+    controls()
+  }
+
+  function render(elapsed) {
+    sound.sync()
+    if (!playing || preparing) {
+      if (dirty) draw(0)
+      return
+    }
+    // The output clock keeps the scene and sound together through slow
+    // frames and speed changes. A silent recording uses wall time instead.
+    const seconds = sound.position()
+    const next =
+      seconds !== undefined
+        ? seconds / dt
+        : recording
+          ? ((performance.now() - recordStart) * rate) / tickMs
+          : position + (elapsed * rate) / dt
+    const before = position
+    position = Math.min(length, Math.max(position, next))
+    // A 144 Hz clock can sum to 19.999999999999996 at tick 20. Keep
+    // exact boundaries on that frame without rounding fractional poses.
+    const nearest = Math.round(position)
+    if (Math.abs(position - nearest) < 1e-8) position = nearest
+    draw((position - before) * dt)
+    if (position >= length) {
+      playing = false
+      sound.finish()
+      recording?.finish()
+      controls()
+    }
+  }
+
+  function toggle() {
+    if (recording) return
+    if (position >= length) return move(0, true)
+    playing = !playing
+    if (playing && !preparing) sound.play(position * dt, rate)
+    else sound.stop()
+    controls()
+  }
+
+  function finish(message) {
+    sound.stop()
+    sound.release()
+    recording = null
+    playing = false
+    status.textContent = message
+    controls()
+  }
+  function cancel() {
+    if (!recording) return
+    recording.cancel()
+    finish('Clip canceled')
+  }
+  function saveClip(withSound, compatibility = false) {
+    move(0)
+    status.textContent = ''
+    const track = withSound ? sound.track() : null
+    function complete(ok) {
+      if (!ok && (!compatibility || track)) {
+        // A supported format can still exceed the hardware's capabilities.
+        // Retry at 30 fps before falling back to a silent clip.
+        sound.release()
+        recording = null
+        return saveClip(!compatibility && !!track, true)
+      }
+      finish(
+        ok
+          ? track
+            ? 'Clip ready · Check downloads'
+            : 'Silent clip ready · Check downloads'
+          : 'Clip unavailable in this browser',
+      )
+    }
+    try {
+      recording = recordClip(world, sight, round.map, pov, rate, track, complete, compatibility)
+      recordStart = performance.now()
+      sound.play(0, rate)
+      playing = true
+      controls()
+    } catch {
+      complete(false)
+    }
+  }
+  save.onclick = () => (recording ? cancel() : saveClip(!!audioCodec))
+  function changeView(seat) {
+    if (!saved || recording || pov === seat) return
+    const seconds = playing ? sound.position() : undefined
+    const at = seconds === undefined ? position : Math.min(length, Math.max(position, seconds / dt))
+    pov = seat
+    status.textContent = ''
+    sound.listen(pov)
+    view.cancelGesture()
+    view.setSeat(pov)
+    move(at, playing && at < length)
+  }
+  buttons.forEach((button, id) => (button.onclick = () => changeView(id)))
+  play.onclick = toggle
+  speed.onclick = () => {
+    rate = rate === 1 ? 0.5 : 1
+    if (playing) sound.speed(rate)
+    controls()
+  }
+  seek.oninput = () => move(seek.valueAsNumber)
+  get('close').onclick = close
+  addEventListener('resize', () => {
+    if (root.hidden) return
+    cancel()
+    dirty = true
+  })
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && !root.hidden) {
+      cancel()
+      sound.stop()
+      playing = false
+      controls()
+    }
+  })
+
+  function keydown(e) {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      if (!e.repeat) close()
+    } else if (e.code === 'Space' && (!e.target.closest?.('button') || e.target === play)) {
+      e.preventDefault()
+      if (!e.repeat) toggle()
+    } else if (!recording && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      e.preventDefault()
+      move(position + (e.key === 'ArrowLeft' ? -1 : 1))
+    }
+  }
+
+  function open(seat) {
+    if (saved || !length) return
+    saved = { ...view.status(), seat }
+    pov = 1
+    sound.listen(pov)
+    view.cancelGesture()
+    view.setSeat(pov)
+    get('map').textContent = maps[round.map].name
+    audioCodec = clipType(true)
+    save.hidden = !clipType()
+    status.textContent = ''
+    seek.max = length
+    root.hidden = false
+    rate = 0.5
+    const session = saved
+    preparing = true
+    sound.open().then(() => {
+      if (saved !== session) return
+      preparing = false
+      if (playing) sound.play(position * dt, rate)
+      controls()
+    })
+    move(0, !matchMedia('(prefers-reduced-motion: reduce)').matches)
+    play.focus({ preventScroll: true })
+  }
+  function hide() {
+    if (!saved) return
+    cancel()
+    sound.close()
+    playing = false
+    root.hidden = true
+    view.setSeat(saved.seat)
+    view.select(saved.style, saved.suppressed)
+    // Explicitly restore false as well. The human replay can end in a
+    // different slot from the player's post-match menu.
+    if (view.knife || saved.knife) view.setKnife(saved.knife, -1000, saved.karambit)
+    view.setSidearm(saved.sidearm, -1000)
+    saved = null
+  }
+  function reset() {
+    hide()
+    sound = null
+    frames.length = 0
+    round = null
+    length = 0
+  }
+  function observe(state) {
+    if (!view || !state.challenge || (state.phase !== 'live' && state.phase !== 'match')) {
+      if (round) reset()
+      return
+    }
+    const { epoch, map, config, players, appearance, armorSpot } = state
+    if (round && (round.epoch !== epoch || round.map !== map)) reset()
+    if (length || (!round && state.phase === 'match')) return
+    round ??= { epoch, map, config }
+    const tick = state.challenge.ticks
+    const prev = frames.at(-1)
+    if (!prev || tick > prev.tick) {
+      const events = players.map((p, i) =>
+        prev && p.shot > prev.players[i].shot ? tick - (p.shotAge ?? 0) : null,
+      )
+      const shots = events.map((at, i) => at ?? prev?.shots[i] ?? -Infinity)
+      // Capture the material while this arena is loaded. Both replay seats
+      // hear the same point, with their own pan, cover and distance.
+      const surfaces = players.map((p, i) => (events[i] === null ? null : scene.surface(p)))
+      frames.push({ tick, players, appearance, armorSpot, shots, surfaces })
+      // Keep the snapshot just before the cut for a fractional opening frame.
+      while (frames.length > 1 && frames[1].tick < tick - historyTicks) frames.shift()
+    }
+    if (state.phase === 'match') {
+      start = Math.max(frames[0].tick, tick - historyTicks)
+      length = tick - start
+      if (length) sound = replaySound(frames.slice(), start, round.map)
+    }
+  }
+  return {
+    get active() {
+      return !root.hidden
+    },
+    get available() {
+      return length > 0
+    },
+    observe,
+    open,
+    hide,
+    reset,
+    render,
+    keydown,
+  }
+}

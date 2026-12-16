@@ -1,0 +1,214 @@
+import { spatial, movementSounds } from './contacts.js'
+export { spatial, movementSounds } from './contacts.js'
+import { createSound } from './sound.js'
+import { cycleTicks, equipped } from './duel.js'
+import { maps } from './maps.js'
+import { eye, trace, validMap } from './arena.js'
+import { ease } from './gait.js'
+
+const bridge = maps.mercato.boxes.find((b) => b.material === 'bridge')
+export function acousticSpace(map, listener) {
+  if (
+    map === 'mercato' &&
+    listener.y < bridge.y &&
+    Math.abs(listener.x - bridge.x) < bridge.w / 2 &&
+    Math.abs(listener.z - bridge.z) < bridge.d / 2
+  )
+    return 'arcade'
+  return map
+}
+
+const impactRange = { stone: 15, steel: 16, wood: 14, tile: 15, gravel: 12, snow: 9 }
+// A surface contact comes from the object itself. Trace to that exact
+// point rather than hearing it at the player who created the event.
+export function playImpact(play, map, listener, material, point, at = 0) {
+  if (!listener || !Object.hasOwn(impactRange, material) || !point) return
+  const ear = { ...listener, y: (listener.y ?? 0) + eye }
+  const location = spatial(ear, point)
+  const d = location.distance
+  const reach = impactRange[material]
+  if (!(d < reach)) return
+  // Allow for the trim sitting slightly behind a nominal collision face.
+  const blocked =
+    d > 0.32 &&
+    validMap(map) &&
+    trace({ ...listener, map }, null, [
+      (point.x - ear.x) / d,
+      (point.y - ear.y) / d,
+      (point.z - ear.z) / d,
+    ]).distance <
+      d - 0.29
+  const falloff = 1 - ease(0.22, 1, d / (reach * (blocked ? 0.71 : 1)))
+  if (falloff <= 0) return
+  play(
+    'impact-' + material,
+    {
+      space: acousticSpace(map, listener),
+      pan: location.pan,
+      distance: d,
+      gain: location.gain * (blocked ? 0.3 : 0.87) * falloff,
+      cutoff: blocked ? 1850 : Infinity,
+    },
+    at,
+  )
+}
+
+// Active fields remain stationary and ordered. Match each once, so a
+// second activation in the same spot is audible even with identical slots.
+function activations(current, previous) {
+  if (!current?.length) return []
+  const old = previous?.filter((e) => e.active) ?? []
+  return current.filter((e) => {
+    if (!e.active) return false
+    const index = old.findIndex(
+      (p) =>
+        p.kind === e.kind &&
+        p.owner === e.owner &&
+        p.x === e.x &&
+        p.y === e.y &&
+        p.z === e.z &&
+        p.age <= e.age,
+    )
+    if (index < 0) return true
+    old.splice(index, 1)
+    return false
+  })
+}
+
+export function matchSound() {
+  const sound = createSound()
+  const hud = document.getElementById('hud')
+  let activeMap
+  function refreshAmbience() {
+    const audible = hud && !hud.hidden && !document.hidden && document.hasFocus()
+    sound.setAmbience(audible ? activeMap : null)
+  }
+  if (hud) {
+    // Closing a menu or losing the connection can change the view between snapshots.
+    new MutationObserver(refreshAmbience).observe(hud, {
+      attributes: true,
+      attributeFilter: ['hidden'],
+    })
+    document.addEventListener('visibilitychange', refreshAmbience)
+    addEventListener('focus', refreshAmbience)
+    addEventListener('blur', () => sound.setAmbience(null))
+  }
+  const slider = document.querySelector('#volume')
+  const button = document.querySelector('#mute')
+  const output = document.querySelector('#level')
+  let lastVolume = 70
+  const key = 'breakline.sound'
+  function volume(save) {
+    const value = Number(slider.value)
+    if (value) lastVolume = value
+    sound.setVolume(value / 100)
+    button.setAttribute('aria-pressed', String(!value))
+    button.setAttribute('aria-label', value ? 'Mute sound effects' : 'Unmute sound effects')
+    output.value = value ? value + '%' : 'Muted'
+    if (save) {
+      try {
+        localStorage.setItem(key, JSON.stringify([value, lastVolume]))
+      } catch {
+        /* Tab-only volume when storage is blocked. */
+      }
+    }
+  }
+  try {
+    const [level, last] = JSON.parse(localStorage.getItem(key) || '[]')
+    if (Number.isFinite(level)) slider.value = level
+    if (last > 0 && last <= 100) lastVolume = last
+  } catch {
+    /* Use the default. */
+  }
+  volume(false)
+  slider.oninput = () => volume(true)
+  slider.onchange = () => sound.play('equip')
+  button.onclick = () => {
+    slider.value = Number(slider.value) ? 0 : lastVolume
+    volume(true)
+    sound.play('equip')
+  }
+  for (const event of ['pointerdown', 'keydown']) {
+    addEventListener(event, () => sound.unlock(), { capture: true })
+  }
+
+  const movement = movementSounds(sound.play)
+  // The renderer knows which visible surface carried the contact. Reuse
+  // that exact material and world coordinate instead of repeating its raycast.
+  let listener, space, arena
+  function impact(material, point) {
+    if (!document.hidden) playImpact(sound.play, arena, listener, material, point)
+  }
+  // Compare server snapshots so repeated frames and rejected inputs stay silent.
+  function update(m, old, me) {
+    arena = m.map
+    listener = m.players[me]
+    space = acousticSpace(m.map, listener)
+    const playingMap = m.phase === 'live' || m.phase === 'warmup' ? space : null
+    const selected = m.appearance?.[me],
+      prior = old?.appearance?.[me]
+    if (
+      playingMap &&
+      (playingMap !== activeMap ||
+        selected?.style !== prior?.style ||
+        selected?.suppressed !== prior?.suppressed)
+    )
+      sound.prepare(playingMap, selected)
+    if (activeMap !== playingMap) {
+      activeMap = playingMap
+      refreshAmbience()
+    }
+    if (!old || m.epoch !== old.epoch || document.hidden) {
+      movement.reset()
+      return
+    }
+    for (const field of activations(m.effects, old.effects))
+      sound.play(field.kind, { ...spatial(listener, field), space })
+    for (const [i, raw] of m.players.entries()) {
+      const p = equipped(raw)
+      if (!m.online[i]) continue
+      const prev = equipped(old.players[i], p.sidearm)
+      const local = i === me
+      const appearance = m.appearance?.[i]
+      const location = {
+        space,
+        style: p.sidearm ? 'Cove' : appearance?.style,
+        ...(local ? {} : spatial(listener, p)),
+      }
+      movement(i, p, prev, location, m.map)
+      if (p.shot !== prev.shot) {
+        sound.play('shot', {
+          ...location,
+          style: p.lastStyle ?? location.style,
+          suppressed: p.lastSuppressed ?? appearance?.suppressed,
+        })
+        if (local && p.impact?.hit) sound.play(p.impact.headshot ? 'headshot' : 'hit')
+      }
+      if (p.reload && !prev.reload) sound.play('reload', location)
+      if (prev.reload && !p.reload && !p.knife) sound.play('ready', location)
+      if (prev.cycle > cycleTicks * 0.66 && p.cycle > 0 && p.cycle <= cycleTicks * 0.66 && !p.knife)
+        sound.play('cycle', location)
+      if (local && (p.hp < prev.hp || p.armor < prev.armor)) sound.play('hurt')
+      if (local && p.armor > prev.armor) sound.play('armor')
+      if (!local && p.swing > prev.swing) sound.play('swing', location)
+    }
+    if (m.practice) {
+      const target = m.practice.target
+      movement(2, target, old.practice?.target, { space, ...spatial(listener, target) }, m.map)
+    }
+    if (m.phase !== old.phase) {
+      if (m.phase === 'live') sound.play('start')
+      if (['result', 'match'].includes(m.phase) && m.winner !== -1)
+        sound.play(m.winner === me ? 'win' : 'loss')
+    }
+  }
+  return {
+    update,
+    impact,
+    play: sound.play,
+    cancelInspect: sound.cancelInspect,
+    stopPreview: sound.stopPreview,
+    audible: sound.audible,
+    unlock: sound.unlock,
+  }
+}

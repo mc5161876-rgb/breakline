@@ -1,0 +1,771 @@
+/* The map remains live and unobscured on the right. Keep controls close to
+   the left edge, and keep the audio controls available in every lobby. */
+#menu {
+  --measure: clamp(435px, 39vw, 625px);
+  --gutter: clamp(26px, 5.4vw, 128px);
+  padding: clamp(16px, 3.2vh, 38px) var(--gutter);
+  background:
+    linear-gradient(
+      90deg,
+      #051219fa 0%,
+      #06131be6 15%,
+      #07151dc4 32%,
+      #08141d2e 62%,
+      transparent 86%
+    ),
+    linear-gradient(0deg, #041017eb, transparent 22%, transparent 73%, #071420cc);
+}
+#menu nav {
+  justify-content: flex-start;
+  gap: clamp(20px, 2.4vw, 42px);
+  min-height: 48px;
+  border-bottom: 1px solid #f5fff72e;
+  padding-bottom: 12px;
+}
+#menu nav .brand i {
+  margin: 0 3px;
+}
+#menu .play-label,
+#menu #kit-actions button {
+  padding: 12px 0;
+  font:
+    700 21px/1 Barlow,
+    sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+#menu .play-label {
+  position: relative;
+  color: var(--bright);
+}
+#menu .play-label:after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -13px;
+  border-bottom: 3px solid currentColor;
+}
+#menu #kit-actions {
+  gap: clamp(17px, 2.4vw, 42px);
+  margin: 0;
+  flex-wrap: nowrap;
+}
+#menu #kit-actions button:before,
+#menu #kit-actions svg,
+#menu #kit-actions kbd {
+  display: none;
+}
+#current-pick {
+  font: 700 12px Barlow;
+  letter-spacing: 0.07em;
+  color: #e4eeecd6;
+  max-width: 12ch;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#menu .tools {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 1.8vw, 31px);
+}
+#menu .tools button,
+#menu #review {
+  padding: 9px 0;
+  font: 600 13px/1.3 system-ui;
+  background: none;
+  border: 0;
+  text-shadow: 0 1px 6px #04121e;
+  gap: 7px;
+}
+#menu .tools button:hover,
+#menu #review:hover {
+  color: var(--bright);
+}
+#menu .tools kbd {
+  display: none;
+}
+#menu article {
+  width: min(100%, var(--measure));
+  margin-block: auto;
+  padding: 24px 0;
+}
+#menu:not(.room) h1 {
+  font-size: clamp(74px, min(10.7vw, 16vh), 174px);
+  margin: 8px 0 clamp(15px, 3.1vh, 39px) -0.035em;
+  line-height: 0.96;
+}
+#menu #type {
+  font-size: 12px;
+  letter-spacing: 0.12em;
+}
+#arena-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 9px;
+  min-height: 24px;
+}
+#arena-label {
+  font: 700 16px Barlow;
+  letter-spacing: 0.115em;
+  text-transform: uppercase;
+}
+#menu #utility-rule {
+  margin: 0;
+  gap: 7px;
+  padding: 0;
+  font-size: 13px;
+}
+#menu #utility-status {
+  font:
+    650 10px ui-monospace,
+    monospace;
+  padding: 0;
+  border: none;
+  background: none;
+}
+#menu #grenades {
+  width: 15px;
+  height: 15px;
+}
+#menu #maps {
+  gap: clamp(7px, 0.75vw, 14px);
+  margin: 0 0 clamp(16px, 2.8vh, 34px);
+  max-width: 100%;
+}
+#menu #maps button {
+  border: 1px solid #d5e8ec63;
+  padding: 12px 13px;
+  border-radius: 4px;
+  height: clamp(94px, 14.2vh, 155px);
+  font-size: clamp(23px, 2vw, 32px);
+  text-shadow: 0 1px 4px #04121a;
+}
+#menu #maps button:before {
+  background: linear-gradient(0deg, #051018fb, #08161da6 34%, #07101605 78%);
+}
+#menu #maps button[aria-pressed='true'] {
+  border-color: var(--bright);
+  box-shadow: inset 0 0 0 1px var(--bright);
+}
+#menu #maps button:after {
+  text-shadow: none;
+}
+#menu #maps button:hover {
+  border-color: #fff;
+}
+#menu #maps small {
+  font: 550 12px/1.2 system-ui;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #e0e9ed;
+}
+#menu .actions {
+  gap: 10px;
+}
+#menu[data-home] .actions {
+  display: grid;
+  grid-template-columns: 1.23fr 1fr;
+}
+#menu .actions button {
+  min-width: 0;
+  min-height: clamp(48px, 7.25vh, 66px);
+  gap: 10px;
+  padding: 10px clamp(14px, 1.5vw, 28px);
+  border-radius: 4px;
+}
+#menu .actions #practice {
+  background: #11232cba;
+  border-color: #ebffff75;
+}
+#menu .actions #practice:hover {
+  background: #2d4550;
+}
+#menu .actions #action {
+  font-weight: 750;
+}
+#menu.room article {
+  width: min(100%, 580px);
+}
+#menu.room #maps button {
+  height: clamp(66px, 10vh, 108px);
+  padding-block: 8px;
+}
+#menu.room .actions #action {
+  min-width: 165px;
+}
+#menu.room #local {
+  max-width: 490px;
+  color: #deebf0;
+  font: 500 13px/1.5 system-ui;
+}
+#challenge {
+  margin-top: clamp(15px, 2.8vh, 31px);
+  width: 100%;
+  border: 0;
+  border-top: 1px solid #f1faf930;
+  justify-content: start;
+  background: transparent;
+  gap: 13px;
+  padding: clamp(12px, 2.2vh, 22px) 0 6px;
+  border-radius: 0;
+  font: 700 22px/1 Barlow;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+#challenge svg {
+  color: #ffcb74;
+}
+#challenge b {
+  margin-left: auto;
+  font: 500 22px system-ui;
+}
+#challenge small {
+  font: 550 13px system-ui;
+  letter-spacing: 0.01em;
+  color: #e2e9ef;
+  text-transform: none;
+  margin-left: 8px;
+  vertical-align: 2px;
+}
+#challenge:hover,
+#challenge:focus-visible {
+  color: #ffcb74;
+}
+#record {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin-top: 22px;
+  font-size: 15px;
+}
+#record span {
+  white-space: pre;
+}
+#save-result {
+  padding: 10px 12px;
+}
+#menu footer {
+  justify-content: flex-start;
+  gap: 22px;
+}
+#menu #audio {
+  margin: 0;
+  gap: 11px;
+}
+#menu #level {
+  min-width: 4ch;
+}
+#menu #cursor-option {
+  border-left: 1px solid #ffffff4d;
+  padding-left: 18px;
+}
+#menu .map {
+  margin-left: auto;
+  text-shadow: 0 2px 10px #001;
+}
+#menu #review {
+  margin: 0;
+  color: #d9e6ed;
+}
+#menu #keys {
+  display: flex;
+  gap: 16px;
+  opacity: 0.82;
+}
+#menu #keys div:nth-child(n + 3) {
+  display: none;
+}
+#menu #keys kbd {
+  padding: 3px 5px;
+}
+@media (max-width: 1010px) {
+  #menu nav {
+    gap: 17px;
+    flex-wrap: nowrap;
+  }
+  #menu #kit-actions {
+    gap: 16px;
+  }
+  #menu .tools {
+    gap: 14px;
+  }
+  #menu .tools button {
+    font-size: 12px;
+  }
+  #menu .tools button svg,
+  #menu #current-pick {
+    display: none;
+  }
+  #menu #keys {
+    display: none;
+  }
+  #menu .map {
+    display: block;
+  }
+}
+@media (max-height: 760px) {
+  #menu {
+    padding-block: 15px;
+  }
+  #menu nav {
+    padding-bottom: 8px;
+  }
+  #menu .play-label:after {
+    bottom: -9px;
+  }
+  #menu article {
+    padding-block: 14px;
+  }
+  #menu.room #maps {
+    margin-bottom: 12px;
+  }
+  #menu.room .actions button {
+    min-height: 44px;
+  }
+}
+@media (max-width: 750px) {
+  #menu {
+    padding-inline: 5vw;
+    --measure: 470px;
+  }
+  #menu nav {
+    flex-wrap: wrap;
+    gap: 2px 21px;
+    padding-bottom: 4px;
+  }
+  #menu .tools {
+    width: 100%;
+    gap: 22px;
+  }
+  #menu .tools button {
+    flex: none;
+  }
+  #menu .play-label:after {
+    bottom: 1px;
+  }
+  #menu #review {
+    display: none;
+  }
+  #menu .map {
+    font-size: 24px;
+  }
+  #menu #maps button {
+    padding: 8px;
+    font-size: 21px;
+  }
+  #menu #maps small {
+    font-size: 10px;
+  }
+  #menu #type {
+    font-size: 11px;
+  }
+  #menu .actions button {
+    font-size: 15px;
+    padding-inline: 10px;
+  }
+  #menu #volume {
+    width: 69px;
+  }
+  #menu #audio {
+    gap: 8px;
+  }
+}
+@media (max-width: 520px) {
+  #menu {
+    background:
+      linear-gradient(90deg, #06141ded, #05151ca1), linear-gradient(0deg, #06131b9c, transparent);
+  }
+  #menu nav,
+  #menu .tools {
+    gap: 3px 14px;
+  }
+  #menu .map {
+    display: none;
+  }
+  #menu #maps {
+    gap: 6px;
+  }
+  #menu #maps button {
+    font-size: 19px;
+    padding: 8px;
+  }
+  #menu #maps small {
+    font-size: 9px;
+  }
+  #menu .actions button {
+    gap: 6px;
+    font-size: 14px;
+  }
+  #menu #kit-actions button,
+  #menu .play-label {
+    font-size: 18px;
+  }
+  #menu:not(.room) h1 {
+    font-size: 20vw;
+  }
+  #menu #record {
+    flex-wrap: wrap;
+  }
+  #challenge small {
+    font-size: 12px;
+  }
+  #menu #cursor-option {
+    padding-left: 10px;
+  }
+}
+@media (max-height: 620px) {
+  #menu {
+    padding-block: 8px;
+  }
+  #menu footer {
+    display: flex;
+    padding: 0;
+  }
+  #menu:not(.room) h1 {
+    font-size: clamp(46px, 13vh, 79px);
+    margin-block: 4px 12px;
+  }
+  #menu #maps button {
+    height: 74px;
+    padding-block: 8px;
+  }
+  #menu #maps {
+    margin-bottom: 12px;
+  }
+  #menu #challenge {
+    margin-top: 12px;
+    padding: 8px 0;
+  }
+  #menu .actions button {
+    min-height: 42px;
+    padding-block: 8px;
+  }
+  #menu .map {
+    display: none;
+  }
+  #menu.room #local:not([hidden]) {
+    display: block;
+  }
+  #menu #keys {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #menu * {
+    transition: none !important;
+  }
+}
+#menu nav {
+  display: flex;
+}
+
+/* Let short screens scroll without the second navigation row overlapping the title. */
+#menu > nav,
+#menu > article,
+#menu > footer {
+  flex-shrink: 0;
+}
+#menu.room #extras button {
+  font-weight: 570;
+  text-decoration: none;
+  color: #dbe9ee;
+  padding-block: 7px;
+}
+#menu.room #extras button:hover {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+#menu.room #extras {
+  margin-top: 12px;
+}
+#menu[data-practice] #extras {
+  display: none;
+}
+#menu #keys div:nth-child(2) {
+  display: flex;
+}
+#menu #review {
+  order: 2;
+  font-size: 12px;
+}
+#menu footer .map {
+  order: 3;
+}
+#menu:not([data-home]) #keys {
+  display: none;
+}
+@media (max-height: 440px) and (min-width: 540px) {
+  #menu {
+    padding-block: 7px;
+  }
+  #menu nav {
+    flex-wrap: nowrap;
+    gap: 14px;
+    min-height: 35px;
+  }
+  #menu nav .tools {
+    width: auto;
+    gap: 13px;
+  }
+  #menu nav .tools button {
+    font-size: 11px;
+  }
+  #menu #kit-actions {
+    gap: 13px;
+  }
+  #menu #kit-actions button,
+  #menu .play-label {
+    font-size: 17px;
+    padding-block: 7px;
+  }
+  #menu article {
+    padding-block: 9px;
+  }
+  #menu #arena-heading {
+    min-height: 19px;
+    margin-bottom: 6px;
+  }
+  #menu #maps button {
+    height: 64px;
+  }
+  #menu #maps {
+    margin-bottom: 8px;
+  }
+  #menu #challenge {
+    margin-top: 8px;
+    padding-block: 6px;
+    font-size: 19px;
+  }
+  #menu #type {
+    font-size: 10px;
+  }
+  #menu:not(.room) h1 {
+    margin-block: 3px 8px;
+    font-size: 42px;
+  }
+}
+@media (max-height: 440px) and (max-width: 615px) {
+  #menu nav .brand {
+    display: none;
+  }
+}
+
+/* Keep the sound check beside the main volume controls. */
+#menu #hear-steps {
+  order: 1;
+  font:
+    650 12px system-ui,
+    sans-serif;
+  text-decoration: none;
+  color: #d9e6ed;
+  white-space: nowrap;
+}
+#menu #hear-steps:hover {
+  color: var(--bright);
+  text-decoration: underline;
+}
+#menu:not([data-home]) #hear-steps {
+  display: none;
+}
+@media (max-width: 1160px) {
+  #menu #review {
+    display: none;
+  }
+}
+@media (max-width: 940px) {
+  #menu #hear-steps {
+    display: none;
+  }
+}
+
+/* Keep the invitation and its scope together, even on short laptop screens. */
+#menu.room #sub {
+  max-width: 550px;
+  text-wrap: pretty;
+}
+#menu.room #invite {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: 9px;
+}
+#menu.room #link {
+  width: 100%;
+  min-width: 0;
+  font-size: 13px;
+  text-overflow: ellipsis;
+}
+#menu.room #copy {
+  min-width: 116px;
+  padding-inline: 12px;
+}
+#menu.room #copy:focus-visible,
+#menu.room #link:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+#menu.room #sub,
+#menu.room #local {
+  text-shadow:
+    0 1px 5px #03121b,
+    0 1px 14px #03121b;
+}
+#panel {
+  width: min(700px, 95vw);
+  padding: clamp(15px, 2vw, 24px);
+  max-height: 94dvh;
+  border-color: #73919b70;
+  background: linear-gradient(150deg, #182b33, #0d181f 80%);
+  box-shadow: 0 15px 90px #03101788;
+  overscroll-behavior: contain;
+}
+#panel .heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+#panel h2 {
+  font:
+    italic 800 36px/1 Barlow,
+    sans-serif;
+}
+#panel h3 {
+  font-size: 16px;
+  color: var(--bright);
+  letter-spacing: 0.06em;
+  margin: 14px 0 8px;
+}
+#panel p {
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 6px 0;
+  max-width: none;
+}
+#fields {
+  min-width: 0;
+}
+#panel .rule-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 30px;
+}
+#panel .rule-grid label {
+  gap: 8px;
+  margin-bottom: 0;
+  font-size: 13px;
+  color: #f2f8f9;
+}
+#panel .rule-grid input[type='number'] {
+  width: 82px;
+  padding: 7px 6px 7px 10px;
+  background: #07151c;
+  font:
+    650 14px/1.2 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+#panel .rule-grid input:disabled {
+  opacity: 1;
+  color: #e3edf1;
+}
+#panel .rule-grid input:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 1px;
+}
+#panel .rule-grid input[type='checkbox'] {
+  margin-right: 32px;
+}
+#panel .rule-actions {
+  margin-top: 16px;
+  display: flex;
+  gap: 8px;
+}
+#panel .rule-actions:has([hidden]) {
+  display: none;
+}
+#panel .primary {
+  padding-inline: 24px;
+}
+#panel #bookmarks {
+  margin-top: 16px;
+  border-top: 1px solid #d2efff38;
+}
+#panel #angles {
+  gap: 6px;
+}
+#panel #angles button {
+  padding: 6px 9px;
+}
+@media (max-width: 620px) {
+  #panel .rule-grid {
+    grid-template-columns: 1fr;
+  }
+  #panel h2 {
+    font-size: 30px;
+  }
+  #panel button {
+    padding-inline: 10px;
+  }
+  #panel .rule-actions {
+    flex-wrap: wrap;
+  }
+}
+@media (max-height: 440px) and (min-width: 540px) {
+  #menu.room article {
+    padding-block: 5px;
+  }
+  #menu.room #arena-heading {
+    margin-bottom: 3px;
+  }
+  #menu.room h1 {
+    font-size: 34px;
+    margin-block: 2px 4px;
+  }
+  #menu.room #sub {
+    font-size: 13px;
+    margin-bottom: 6px;
+  }
+  #menu.room #invite,
+  #menu.room #maps {
+    margin-bottom: 6px;
+  }
+  #menu.room #maps button {
+    height: 52px;
+    padding-block: 5px;
+  }
+  #menu.room #link,
+  #menu.room #copy {
+    padding-block: 8px;
+  }
+  #menu.room .actions {
+    gap: 7px;
+  }
+  #menu.room .actions button {
+    padding-inline: 10px;
+    min-height: 40px;
+  }
+}
+
+#share-lobby {
+  order: 2;
+  background: #08181d70;
+  border-color: #b9c8cd66;
+  font-size: 13px;
+  padding: 8px 12px;
+  white-space: nowrap;
+}
+#share-lobby:hover {
+  background: #233641;
+}
+#menu:not([data-home]) #share-lobby {
+  display: none;
+}
+@media (max-width: 920px) {
+  #menu:has(#share-lobby) #keys {
+    display: none;
+  }
+}

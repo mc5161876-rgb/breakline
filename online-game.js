@@ -1,0 +1,115 @@
+import { randomBytes } from 'node:crypto'
+import { once } from 'node:events'
+import { readFile, readdir } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { promisify } from 'node:util'
+import { gzip } from 'node:zlib'
+import { Game } from './game.js'
+import { rooms } from './rooms.js'
+import { gameLibraries, types } from './server.js'
+
+const zip = promisify(gzip)
+// Build one fixed set of game files per session. Requests only look up a key
+// in this table and never resolve a user-supplied path on the host computer.
+async function gameFiles() {
+  const source = gameLibraries()
+  const files = await readdir(new URL('public/', import.meta.url), { withFileTypes: true })
+  for (const file of files) {
+    const name = file.name
+    if (!file.isFile() || name.startsWith('listen')) continue
+    if (
+      /^[a-z0-9-]+\.(js|css|glb|png)$/.test(name) ||
+      /^ambience-(mercato|spillway|highline)\.m4a$/.test(name) ||
+      name === 'footsteps.wav'
+    )
+      source.set('/' + name, 'public/' + name)
+  }
+  source.set('/', 'public/index.html')
+  const resources = new Map()
+  await Promise.all(
+    [...source].map(async ([path, filename]) => {
+      const ext = filename.split('.').at(-1)
+      let bytes = await readFile(new URL(filename, import.meta.url))
+      if (path === '/GLTFLoader.js') {
+        // The library normally lives under loaders/. Its two relative utility
+        // imports must stay inside the invitation path.
+        bytes = Buffer.from(bytes.toString().replaceAll("'../utils/", "'./utils/"))
+      }
+      if (path === '/') {
+        const html = bytes.toString().replace(/<a id="(?:review|hear-steps)"[^>]*>[^<]*<\/a>/g, '')
+        const hints = [
+          'props',
+          'rival',
+          'flint',
+          'hands',
+          'flint-hands',
+          'surge',
+          'swift',
+          'cove',
+          'center',
+        ]
+          .map((name) => '<link rel="preload" as="fetch" crossorigin href="./' + name + '.glb">')
+          .join('\n')
+        bytes = Buffer.from(html.replace('</head>', hints + '\n</head>'))
+      }
+      const compressed = ['js', 'css', 'html', 'glb', 'wav'].includes(ext)
+        ? await zip(bytes, { level: 5 })
+        : null
+      resources.set(path, {
+        bytes,
+        compressed: compressed?.length < bytes.length ? compressed : null,
+        type: types[ext],
+      })
+    }),
+  )
+  return resources
+}
+
+// The tunnel connects only to this independent loopback server. A new
+// random route and an empty set of rooms are created on every launch.
+export async function startOnlineGame() {
+  const prefix = '/friends/' + randomBytes(21).toString('base64url')
+  const resources = await gameFiles()
+  const server = createServer((req, res) => {
+    const path = req.url.split('?')[0]
+    const method = req.method
+    res.setHeader('Referrer-Policy', 'no-referrer')
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive')
+    res.setHeader('X-Frame-Options', 'DENY')
+    res.setHeader('Cache-Control', 'no-store')
+    if (path === prefix && (method === 'GET' || method === 'HEAD')) {
+      res.writeHead(307, { Location: prefix + '/' })
+      return res.end()
+    }
+    const relative = path.startsWith(prefix + '/') ? path.slice(prefix.length) : null
+    const file = resources.get(relative)
+    if (!file || !(method === 'GET' || method === 'HEAD')) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' })
+      return res.end('This invitation is unavailable. Open the full link from your host.')
+    }
+    const compressed = file.compressed && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '')
+    const data = compressed ? file.compressed : file.bytes
+    if (relative !== '/') res.setHeader('Cache-Control', 'private, max-age=3600, immutable')
+    if (compressed) res.setHeader('Content-Encoding', 'gzip')
+    res.writeHead(200, {
+      'Content-Type': file.type,
+      'Content-Length': data.length,
+      Vary: 'Accept-Encoding',
+    })
+    res.end(method === 'HEAD' ? undefined : data)
+  })
+  const closeRooms = rooms(server, Game, 60000, prefix + '/play')
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  return {
+    server,
+    prefix: prefix + '/',
+    origin: 'http://127.0.0.1:' + server.address().port,
+    stop() {
+      closeRooms()
+      server.close()
+      server.closeAllConnections()
+    },
+  }
+}

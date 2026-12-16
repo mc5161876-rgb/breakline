@@ -1,0 +1,71 @@
+// Early returns in milliseconds, followed by a diffuse stereo decay.
+// The covered passage in Mercato rings differently from the open square.
+const spaces = {
+  spillway: { taps: [32, 54, 84, 115], gain: 0.16, decay: 0.48, color: 3100, wash: 0.24 },
+  mercato: { taps: [18, 29, 43, 67], gain: 0.19, decay: 0.57, color: 3900, wash: 0.29 },
+  arcade: { taps: [9, 16, 25, 34], gain: 0.23, decay: 0.71, color: 3250, wash: 0.39 },
+  highline: { taps: [79, 119, 184, 249], gain: 0.14, decay: 0.82, color: 1920, wash: 0.19 },
+}
+
+function response(ctx, space) {
+  const { taps, gain, decay, color, wash } = spaces[space]
+  const rate = ctx.sampleRate
+  const start = Math.round(taps[1] * 0.001 * rate)
+  const ir = ctx.createBuffer(2, start + Math.ceil(rate * decay), rate)
+  const fall = Math.exp(-6.91 / (rate * decay))
+  const air = 1 - Math.exp((-2 * Math.PI * color) / rate)
+  const bass = 1 - Math.exp((-2 * Math.PI * 155) / rate)
+  let seed = color
+  function random() {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+  for (let side = 0; side < 2; side++) {
+    const data = ir.getChannelData(side)
+    for (let i = 0; i < taps.length; i++) {
+      const close = i % 2 === side
+      const ms = taps[i] + (close ? 0 : 2.5 + random() * 4)
+      data[Math.round(ms * 0.001 * rate)] = gain * (close ? 1 : 0.72) * 0.83 ** i
+    }
+    // Constant decay energy across sample rates. Independent noise in each
+    // ear spreads the tail without smearing the direct sound's position.
+    let level = wash * Math.sqrt(3 * (1 - fall * fall))
+    let smooth = 0,
+      low = 0
+    for (let i = 0; i < data.length; i++) {
+      if (i >= start) {
+        data[i] += level * (random() * 2 - 1)
+        level *= fall
+      }
+      smooth += air * (data[i] - smooth)
+      low += bass * (smooth - low)
+      data[i] = smooth - low
+    }
+  }
+  return ir
+}
+
+// One shared return per acoustic space, created only when a cue uses it.
+// Everything routes through the same limiter and master volume as the dry path.
+export function reflections(context, mix) {
+  const rooms = new Map()
+  function prepare(space) {
+    if (!Object.hasOwn(spaces, space) || !context.createConvolver) return
+    if (!rooms.has(space)) {
+      const room = context.createConvolver()
+      room.normalize = false
+      room.buffer = response(context, space)
+      room.connect(mix)
+      rooms.set(space, room)
+    }
+    return rooms.get(space)
+  }
+  function send(signal, space, amount) {
+    const room = prepare(space)
+    if (!room || !amount) return
+    const wet = context.createGain()
+    wet.gain.value = amount
+    signal.connect(wet).connect(room)
+  }
+  return { prepare, send }
+}

@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en" data-starting>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Breakline · Spillway</title>
+    <link rel="icon" href="data:," />
+    <style>
+      html[data-starting] {
+        background: #08171f;
+        color: #faf8ed;
+        color-scheme: dark;
+      }
+      html[data-starting] #world:not([data-build]) ~ *,
+      html[data-starting='failed'] #world ~ * {
+        visibility: hidden;
+      }
+    </style>
+    <script type="importmap">
+      { "imports": { "three": "./three.js" } }
+    </script>
+    <link rel="stylesheet" href="./startup.css" />
+    <link rel="preload" as="font" href="./800-italic.woff2" crossorigin />
+    <link rel="modulepreload" href="./build.js" />
+    <link rel="preload" as="style" href="./style.css" />
+    <link rel="preload" as="style" href="./preferences.css" />
+    <link rel="preload" as="style" href="./bind-menu.css" />
+    <link rel="preload" as="style" href="./arena-menu.css" />
+    <link rel="preload" as="style" href="./round-picker.css" />
+    <link rel="preload" as="style" href="./watch.css" />
+    <link rel="preload" as="style" href="./vitals.css" />
+    <link rel="preload" as="style" href="./match-hud.css" />
+    <link rel="preload" as="style" href="./lobby.css" />
+    <link rel="preload" as="style" href="./replay.css" />
+    <link rel="preload" as="style" href="./touch.css" />
+  </head>
+  <body>
+    <section id="startup" aria-labelledby="startup-name">
+      <div class="startup-maps" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="startup-copy">
+        <p id="startup-context">Private 1v1</p>
+        <div id="startup-name"><i aria-hidden="true"></i>Breakline</div>
+        <div class="startup-track" aria-hidden="true"></div>
+        <p id="startup-status" role="status">Starting game…</p>
+        <p id="startup-note">The first load can take a moment.</p>
+        <button type="button" id="startup-retry" hidden>Try again</button>
+        <noscript>Enable JavaScript to play Breakline.</noscript>
+      </div>
+    </section>
+    <canvas id="world" tabindex="-1" aria-label="Spillway game"></canvas>
+    <div id="haze" aria-hidden="true" hidden></div>
+    <canvas id="aim"></canvas>
+    <div id="hud" hidden>
+      <div id="score">
+        <div><span id="mine-label">YOU</span> <b id="mine">0</b></div>
+        <section><small id="round"></small><strong id="time"></strong></section>
+        <div><b id="theirs">0</b> <span id="other-label">RIVAL</span></div>
+      </div>
+      <div id="notice"></div>
+      <button id="touch-target" type="button" data-pad="target" hidden></button>
+      <div id="input-help" role="status"></div>
+      <div id="health">
+        <span>✚</span> <b id="hp">100</b>
+        <div>
+          <small id="life-state">HEALTH</small>
+          <div id="bar"></div>
+        </div>
+      </div>
+      <div id="ammo" hidden>
+        <b id="ammo-count"></b>
+        <div>
+          <small id="reload-status">Ammo</small>
+          <div id="ammo-track"></div>
+        </div>
+      </div>
+      <div id="shortcuts">
+        <span>ESC</span> MENU &nbsp; <span id="feedback-key">F</span> FEEDBACK
+      </div>
+      <div hidden id="look"></div>
+      <div id="utilities" hidden></div>
+      <div id="damage"></div>
+    </div>
+    <div id="touch-controls" role="group" aria-label="Touch controls" hidden>
+      <button type="button" id="touch-menu" data-pad="menu">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" /></svg>
+        Menu
+      </button>
+      <button type="button" id="touch-swap" data-pad="nextSlot" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h17l-4-4M21 17H4l4 4" /></svg>
+        <span></span>
+      </button>
+      <button type="button" id="touch-u1" data-pad="utility1" hidden></button>
+      <button type="button" id="touch-u2" data-pad="utility2" hidden></button>
+      <div
+        role="group"
+        id="touch-stick"
+        data-pad="move"
+        data-gait="Move"
+        aria-label="Move stick. Drag a little to walk or farther to run."
+      >
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <path d="M44 12l6-5 6 5M88 44l5 6-5 6M44 88l6 5 6-5M12 44l-5 6 5 6" />
+          <circle cx="50" cy="50" r="29" stroke-dasharray="2 5" />
+        </svg>
+        <span></span>
+      </div>
+      <div id="touch-tip" aria-hidden="true">Drag to look</div>
+      <button type="button" id="touch-fire" data-pad="fire">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path d="M12 1v6m0 10v6M1 12h6m10 0h6" />
+        </svg>
+        <span>Fire</span>
+      </button>
+      <button type="button" id="touch-jump" data-pad="jump">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11l7-7 7 7M12 4v15M5 21h14" /></svg>
+        Jump
+      </button>
+      <button type="button" id="touch-extra" data-pad="reload">Reload</button>
+      <button type="button" id="touch-zoom" data-pad="zoom" hidden>Zoom</button>
+    </div>
+    <main id="menu">
+      <nav>
+        <div class="brand" aria-label="Breakline"><i></i></div>
+        <span class="play-label">Play</span>
+        <div id="kit-actions" hidden>
+          <button id="open-loadout">
+            <kbd data-hint="loadout">B</kbd> Loadout <span id="current-pick"></span>
+          </button>
+          <button id="watch">
+            <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+              <path fill="currentColor" d="M3 1v14l11-7Z" />
+            </svg>
+            Character
+          </button>
+        </div>
+        <div class="tools">
+          <button id="keybinds" aria-keyshortcuts="K" disabled>
+            <svg
+              aria-hidden="true"
+              width="20"
+              height="18"
+              viewBox="0 0 24 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+            >
+              <rect x="1" y="3" width="22" height="14" rx="2" />
+              <path
+                d="M4 7h2m1.5 0h2m1.5 0h2m1.5 0h2m1.5 0h2M4 10h2m1.5 0h2m1.5 0h2m1.5 0h2m1.5 0h2M7 13h10"
+              /></svg
+            >Keybinds <kbd>K</kbd>
+          </button>
+          <button id="mouse" aria-keyshortcuts="M" disabled>
+            <svg
+              aria-hidden="true"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <rect x="5" y="2" width="14" height="20" rx="7" />
+              <path d="M12 6v5" stroke-linecap="round" />
+            </svg>
+            Sensitivity <kbd>M</kbd>
+          </button>
+          <button id="settings" aria-keyshortcuts="C" disabled>
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <circle cx="12" cy="12" r="7" />
+              <path d="M12 0v8m0 8v8M0 12h8m8 0h8" /></svg
+            >Crosshair <kbd>C</kbd>
+          </button>
+        </div>
+      </nav>
+      <article>
+        <div id="type" class="eyebrow">Private 1v1 &nbsp; / &nbsp; First to 5</div>
+        <h1 id="title">BREAKLINE</h1>
+        <p id="sub">Loading the arena…</p>
+        <div id="arena-heading">
+          <span id="arena-label">Arena</span>
+          <label id="utility-rule" hidden
+            ><input type="checkbox" id="grenades" /> Grenades <small id="utility-status"></small
+          ></label>
+        </div>
+        <div id="maps" role="group" aria-label="Arena" hidden>
+          <button data-map="spillway">
+            <img src="./arena-spillway.png" alt="" /><span>Spillway<small>Balanced</small></span>
+          </button>
+          <button data-map="mercato">
+            <img src="./arena-mercato.png" alt="" /><span>Mercato<small>Close quarters</small></span>
+          </button>
+          <button data-map="highline">
+            <img src="./arena-highline.png" alt="" /><span>Highline<small>Long lanes</small></span>
+          </button>
+        </div>
+        <div id="invite" hidden>
+          <input id="link" aria-label="Invitation link" readonly /><button
+            id="copy"
+            aria-live="polite"
+          >
+            Copy link
+          </button>
+        </div>
+        <div class="actions">
+          <button id="action" disabled><span>Loading</span><b>⟶</b></button
+          ><button id="practice" aria-keyshortcuts="P" hidden>
+            <kbd>P</kbd> <span>Practice solo</span>
+          </button>
+          <button id="leave" hidden>Leave room</button>
+        </div>
+        <button id="challenge" hidden>
+          <svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="m2 6 5.7 4.3L12 3l4.3 7.3L22 6l-2.5 11h-15zM5 20h14"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linejoin="round"
+            />
+          </svg>
+          <span>God Bot <small>One life · 45 seconds</small></span
+          ><b aria-hidden="true">→</b>
+        </button>
+        <div id="record" hidden>
+          <span></span>
+          <button id="open-replay" type="button" hidden>
+            <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16">
+              <path d="M3 1.5 14 8 3 14.5Z" fill="currentColor" />
+            </svg>
+            Watch replay
+          </button>
+          <button id="save-result" type="button">Save result ↓</button>
+        </div>
+        <div id="extras" hidden>
+          <button id="dev">Room settings</button><button id="note">Feedback &nbsp; F</button>
+        </div>
+        <small id="local"></small>
+      </article>
+      <footer>
+        <div id="audio">
+          <button id="mute" type="button" aria-pressed="false" aria-label="Mute sound effects">
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 9h4l5-4v14l-5-4H3z" />
+              <path class="wave" d="M16 8q4 4 0 8M19 5q7 7 0 14" />
+              <path class="slash" d="m16 9 6 6m0-6-6 6" />
+            </svg>
+            <span>Sound</span>
+          </button>
+          <input
+            type="range"
+            id="volume"
+            aria-label="Effects volume"
+            min="0"
+            max="100"
+            value="70"
+          />
+          <output id="level" for="volume">70%</output>
+          <label id="cursor-option"><input id="free-cursor" type="checkbox" />Free cursor</label>
+        </div>
+
+        <div id="keys" aria-label="Game controls">
+          <div><kbd id="move-keys">WASD</kbd> Move</div>
+          <div><kbd data-hint="walk">Shift</kbd> Walk</div>
+          <div><kbd id="look-keys">Mouse</kbd> Look</div>
+          <div><kbd data-hint="fire">Left click</kbd> Fire / Swing</div>
+          <div><kbd data-hint="zoom">Right click</kbd> Sniper zoom</div>
+          <div><kbd data-hint="primary">1</kbd> Primary</div>
+          <div><kbd data-hint="handgun">2</kbd> Glock</div>
+          <div><kbd data-hint="knife">3</kbd> Knife</div>
+          <div><kbd data-hint="karambit">6</kbd> Karambit</div>
+          <div><kbd data-hint="inspect">I</kbd> Inspect</div>
+        </div>
+        <div class="map">
+          <small id="map-number">Map &nbsp; / &nbsp; 01</small><span id="map-name">Spillway</span>
+        </div>
+      </footer>
+    </main>
+    <dialog id="bind-panel" class="bind-dialog" aria-labelledby="bind-title">
+      <header>
+        <div>
+          <div class="eyebrow">Mouse &amp; keyboard</div>
+          <h2 id="bind-title">Keybinds</h2>
+        </div>
+        <button type="button" data-close aria-label="Close keybinds">Esc ×</button>
+      </header>
+      <p>Choose a slot, then press a key, click a mouse button or scroll the wheel.</p>
+      <div class="bind-tabs" role="group" aria-label="Control groups"></div>
+      <div class="bind-head" aria-hidden="true">
+        <span>Action</span><span>Primary</span><span>Alternate</span>
+      </div>
+      <div class="bind-list"></div>
+      <footer>
+        <div role="status" data-bind-save></div>
+        <div class="bind-buttons">
+          <button data-defaults>Restore defaults</button>
+          <button data-undo>Undo</button>
+          <button data-close class="bind-main">Back to menu</button>
+        </div>
+      </footer>
+    </dialog>
+    <dialog
+      id="bind-capture"
+      class="bind-dialog"
+      aria-labelledby="bind-what"
+      aria-describedby="bind-prompt"
+    >
+      <div class="eyebrow" data-channel></div>
+      <h2 id="bind-what" tabindex="-1" autofocus></h2>
+      <p id="bind-prompt" data-prompt role="status"></p>
+      <div class="bind-buttons">
+        <button data-clear>Clear slot</button>
+        <button data-cancel>Cancel</button>
+        <button data-accept class="bind-main" hidden></button>
+      </div>
+    </dialog>
+    <dialog id="panel" aria-labelledby="rules-title" aria-describedby="hint">
+      <form id="config">
+        <div class="heading">
+          <h2 id="rules-title">Room settings</h2>
+          <button type="button" id="done">Close ×</button>
+        </div>
+        <p id="hint" role="status"></p>
+        <fieldset id="fields">
+          <h3>Match</h3>
+          <div class="rule-grid">
+            <label>Wins needed <input type="number" required min="1" max="15" name="goal" /></label>
+            <label
+              >Round length (s)
+              <input type="number" required min="30" max="180" step="5" name="seconds"
+            /></label>
+            <label
+              >Loadout time (s) <input type="number" required min="3" max="12" name="pickSeconds"
+            /></label>
+            <label>Grenades <input type="checkbox" name="grenades" /></label>
+          </div>
+          <h3>Movement and health</h3>
+          <div class="rule-grid">
+            <label
+              >Run speed (m/s) <input type="number" required min="3" max="8" step=".1" name="speed"
+            /></label>
+            <label
+              >Knife speed bonus (%)
+              <input type="number" required min="0" max="40" step="5" name="knifeBoost"
+            /></label>
+            <label
+              >Health recovery (HP/s)
+              <input type="number" required min="0" max="30" step="1" name="regen"
+            /></label>
+            <label
+              >Running spread (°) <input type="number" required min="0" max="20" name="bloom"
+            /></label>
+          </div>
+          <h3>Loadout</h3>
+          <div class="rule-grid">
+            <label
+              >Rifle body damage <input type="number" required min="10" max="100" name="damage"
+            /></label>
+            <label
+              >Rifle capacity <input type="number" required min="3" max="30" name="capacity"
+            /></label>
+            <label
+              >AK interval (ms)
+              <input type="number" required min="100" max="500" step="10" name="delay"
+            /></label>
+            <label
+              >Time to settle (ms)
+              <input type="number" required min="50" max="300" step="10" name="settle"
+            /></label>
+            <label
+              >Base reload (ms)
+              <input type="number" required min="500" max="3500" step="10" name="reloadMs"
+            /></label>
+          </div>
+          <div class="rule-actions">
+            <button class="primary" type="submit">Apply rules</button>
+            <button type="button" id="restore-room">Restore defaults</button>
+          </div>
+        </fieldset>
+        <div id="bookmarks">
+          <h3>Saved viewpoints</h3>
+          <p>Explore the arena while you wait. Press Esc to return.</p>
+          <div id="angles"></div>
+        </div>
+      </form>
+    </dialog>
+    <script type="module">
+      const startup = document.getElementById('startup')
+      const status = document.getElementById('startup-status')
+      const note = document.getElementById('startup-note')
+      let resources
+      const context = document.getElementById('startup-context')
+      if (location.hash) context.textContent = 'Room invitation'
+      else if (location.pathname.startsWith('/friends/')) context.textContent = 'Online 1v1'
+      try {
+        // Paint the welcome screen while the game's styles download in parallel.
+        const styles = Array.from(document.querySelectorAll('link[as="style"]'), (link) =>
+          new Promise((resolve, reject) => {
+            link.onload = resolve
+            link.onerror = reject
+            link.rel = 'stylesheet'
+          }),
+        )
+        const [{ latestPreview }] = await Promise.all([import('./build.js'), ...styles])
+        const next = await latestPreview(location)
+        if (next) location.replace(next)
+        else {
+          status.textContent = 'Loading arena…'
+          // Report only completed model files. The full size varies by build.
+          if (window.PerformanceObserver?.supportedEntryTypes?.includes('resource')) {
+            let bytes = 0
+            resources = new PerformanceObserver((entries) => {
+              for (const entry of entries.getEntries()) {
+                if (!entry.name.endsWith('.glb') || !entry.decodedBodySize) continue
+                if (!bytes) status.textContent = 'Loading players and gear…'
+                bytes += entry.decodedBodySize
+                note.textContent = (bytes / 1e6).toFixed(1) + ' MB of models loaded'
+              }
+            })
+            // The online host can begin preloading before this module runs.
+            resources.observe({ type: 'resource', buffered: true })
+          }
+          await import('./client.js')
+          // The client has queued its first frame. Reveal it after the scene draws.
+          requestAnimationFrame(() => {
+            startup.remove()
+            document.documentElement.removeAttribute('data-starting')
+          })
+        }
+      } catch {
+        document.documentElement.dataset.starting = 'failed'
+        status.textContent = 'Couldn’t start the game.'
+        const help = document.getElementById('sub').textContent
+        note.textContent = help.includes('WebGL')
+          ? help
+          : 'Check your connection and try again.'
+        const retry = document.getElementById('startup-retry')
+        retry.hidden = false
+        retry.onclick = () => location.reload()
+        retry.focus()
+      } finally {
+        resources?.disconnect()
+      }
+    </script>
+  </body>
+</html>
