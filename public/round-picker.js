@@ -1,9 +1,9 @@
 import { gearName, primaryChoices } from './gear-names.js'
 import { damageFor, quietRange, smgRange } from './balance.js'
-import { burstSize, duelDefaults, isSniper, sniperCapacity } from './duel.js'
+import { burstSize, duelDefaults, isSniper, sniperCapacity, spasCapacity, spasPellets } from './duel.js'
 
 const hitReference = 'Body hits assume 100 HP and no armor.'
-const categories = { Swift: 'SMG', Surge: burstSize + '-shot burst' }
+const categories = { Spas: 'Shotgun', Swift: 'SMG', Surge: burstSize + '-shot burst' }
 
 // A room can change damage. Compare the actual endpoints of both curves
 // before rounding to whole hits, including when only the far count changes.
@@ -34,7 +34,7 @@ function card(name) {
       </span>
       <span class="pick-art">
         <img src="./pick-${key}.png" alt="" fetchpriority="low" draggable="false" />
-        <img src="./pick-${key}-quiet.png" alt="" fetchpriority="low" draggable="false" />
+        ${name === 'Spas' ? '' : `<img src="./pick-${key}-quiet.png" alt="" fetchpriority="low" draggable="false" />`}
       </span>
       <strong>${gearName(name)}</strong>
       <span class="pick-stats"><span></span><span title="${hitReference}"></span></span>
@@ -198,15 +198,32 @@ export function roundPicker({ choose, toggle, confirm, hint, utility }) {
       last.suppressed !== suppressed ||
       last.style !== style
     ) {
+      silencer.hidden = style === 'Spas'
+      find('#pick-hit-reference').textContent = style === 'Spas'
+        ? 'Reload one shell at a time. Fire to interrupt.'
+        : hitReference
       for (const button of cards) {
         const name = button.dataset.pick
-        const info = bodyStats(name, damage, suppressed)
         const [count, body] = button.querySelector('.pick-stats').children
+        if (name === 'Spas') {
+          count.textContent = spasCapacity + ' shells'
+          body.textContent = spasPellets + ' pellets'
+          button.title = body.title = 'Pump action · Best at close range'
+          button.removeAttribute('aria-describedby')
+          if (style === name) {
+            find('#pick-comparison').textContent = 'SPAS-12 · Pump action · Close range'
+            range.textContent = ''
+            range.hidden = true
+          }
+          continue
+        }
+        const info = bodyStats(name, damage, suppressed)
         count.textContent = (isSniper(name) ? sniperCapacity : capacity) + ' rounds'
         const label = info.hits === '1' ? ' body hit' : ' body hits'
         body.textContent = info.hits + (info.varies ? ' hits' : label)
         button.title = body.title = [hitReference, info.range].filter(Boolean).join(' ')
-        button.setAttribute(
+        if (style === 'Spas') button.removeAttribute('aria-describedby')
+        else button.setAttribute(
           'aria-describedby',
           'pick-hit-reference' + (name === style && info.range ? ' pick-range-reference' : ''),
         )

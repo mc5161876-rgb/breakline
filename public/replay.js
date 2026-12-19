@@ -1,7 +1,7 @@
 import { dt, eye } from './arena.js'
 import { interpolateBody } from './jump.js'
 import { shotPulse } from './balance.js'
-import { cycleTicks, equipped, finishFraction, swingTicks } from './duel.js'
+import { cycleTicks, spasCycleTicks, equipped, finishFraction, swingTicks } from './duel.js'
 import { maps } from './maps.js'
 import { replaySound } from './replay-sound.js'
 
@@ -20,7 +20,7 @@ function pose(a, b, tick, seat, config) {
   const progress = (left, total) => (left ? Math.min(0.999, 1 - (left - since) / total) : 1)
   p.reloadProgress = progress(p.reload, p.reloadTotal)
   p.reloadTail = finishFraction(config, p.reloadTotal)
-  p.cycleProgress = progress(p.cycle, cycleTicks)
+  p.cycleProgress = progress(p.cycle, p.appearance?.style === 'Spas' ? spasCycleTicks : cycleTicks)
   p.swingProgress = progress(p.swing, swingTicks)
   const between = b.shots[seat] > a.tick && b.shots[seat] <= tick
   if (between) {

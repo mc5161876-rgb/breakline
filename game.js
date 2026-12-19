@@ -25,16 +25,24 @@ import {
   shotDirection,
   shotTicks,
   sniperCapacity,
+  spasCapacity,
+  spasCycleTicks,
+  spasDirections,
   stepPlayer,
   swingTicks,
 } from './public/duel.js'
 
 // Ember/Delta/Surge/Swift and Ridge/Quarry each share a counter. Swapping never creates rounds.
-const magazine = (config, style) =>
-  style === 'Deagle' ? deagleCapacity : isSniper(style) ? sniperCapacity : config.capacity
+function magazine(config, style) {
+  if (style === 'Spas') return spasCapacity
+  if (style === 'Deagle') return deagleCapacity
+  return isSniper(style) ? sniperCapacity : config.capacity
+}
 const counters = (config, style) => ({
   ammo: magazine(config, style),
   stowed: isSniper(style) ? config.capacity : sniperCapacity,
+  // When the shotgun is selected, the rifle magazine occupies its spare slot.
+  shellAmmo: style === 'Spas' ? config.capacity : spasCapacity,
   burst: 0,
   reload: 0,
   reloadTotal: 0,
@@ -351,6 +359,10 @@ export class Game {
     this.players[i].burst = 0
     this.cool[i] = burstRecoveryTicks
   }
+  stopShells(p) {
+    p.reload = p.reloadTotal = 0
+    delete p.queueShell
+  }
   startReload(i) {
     this.stopBurst(i)
     // Capture the duration once. A switch during the animation cannot shorten the timer.
@@ -358,6 +370,14 @@ export class Game {
     if (p.sidearm) {
       p.handgunReload = p.handgunTotal = reloadTicks(this.config, 'Cove')
       return
+    }
+    if (this.appearance[i]?.style === 'Spas') {
+      if (p.ammo >= spasCapacity) return this.stopShells(p)
+      if (p.cycle) {
+        p.queueShell = true
+        return
+      }
+      delete p.queueShell
     }
     p.reloadSniper = isSniper(this.appearance[i]?.style)
     p.reloadTotal = reloadTicks(this.config, this.appearance[i]?.style)
@@ -437,14 +457,23 @@ export class Game {
       )
         return
       if (primaryChoices.includes(m.style)) {
-        if (this.appearance[i]?.style !== m.style) this.stopBurst(i)
-        if (isSniper(this.appearance[i]?.style) !== isSniper(m.style)) {
+        const old = this.appearance[i]?.style
+        if (old !== m.style) {
+          this.stopBurst(i)
           const p = this.players[i]
-          const previous = p.ammo
-          p.ammo = p.stowed
-          p.stowed = previous
+          if (old === 'Spas' || m.style === 'Spas') {
+            this.stopShells(p)
+            p.cycle = 0
+          }
+          // Route each transition through the rifle counter.
+          if (old === 'Spas') [p.ammo, p.shellAmmo] = [p.shellAmmo, p.ammo]
+          if (isSniper(old) !== isSniper(m.style)) [p.ammo, p.stowed] = [p.stowed, p.ammo]
+          if (m.style === 'Spas') [p.ammo, p.shellAmmo] = [p.shellAmmo, p.ammo]
         }
-        this.appearance[i] = { style: m.style, suppressed: m.suppressed === true }
+        this.appearance[i] = {
+          style: m.style,
+          suppressed: m.style !== 'Spas' && m.suppressed === true,
+        }
       }
       return
     }
@@ -544,9 +573,29 @@ export class Game {
     this.ticks = 150
     this.ready = this.online.map(() => false)
   }
+  // Resolve one trigger pull for accuracy stats, with independent stops for
+  // each pellet. Use the closest enemy contact for the primary hit marker.
+  resolveShot(i, direction, previousHP) {
+    if (this.players[i].lastStyle !== 'Spas') return this.resolveRay(i, direction, previousHP)
+    const contacts = spasDirections(direction, this.random).map((ray) =>
+      this.resolveRay(i, ray, previousHP),
+    )
+    let primary = contacts[0]
+    for (const c of contacts)
+      if (c.impact.hit && (!primary.impact.hit || c.impact.distance < primary.impact.distance))
+        primary = c
+    const pellets = contacts
+      .filter((c) => c !== primary)
+      .map(({ impact }) => ({
+        ...impact,
+        point: impact.point.map((v) => Math.round(v * 1000) / 1000),
+        distance: Math.round(impact.distance * 1000) / 1000,
+      }))
+    return { ...primary, impact: { ...primary.impact, pellets }, contacts }
+  }
   // Evaluate the entire ray against the same set of living players for each
   // shot in this tick. A teammate can shield an opponent but takes no damage.
-  resolveShot(i, direction, previousHP) {
+  resolveRay(i, direction, previousHP) {
     const p = this.players[i]
     if (this.phase !== 'live') {
       const dummy = this.practice?.target
@@ -584,6 +633,13 @@ export class Game {
     return { impact, victim }
   }
   tick() {
+    // Only retransmit the secondary marks for five snapshots, including
+    // when the last shot ended the match and the action is frozen.
+    for (const p of this.players) {
+      if (!p.shot || p.shotAge >= 60) continue
+      if (p.impact?.pellets || this.phase === 'live' || this.phase === 'warmup') p.shotAge++
+      if (p.shotAge === 10 && p.impact?.pellets) delete p.impact.pellets
+    }
     if (['paused', 'ready', 'match'].includes(this.phase)) return
     if (this.phase === 'countdown') {
       if (--this.ticks === 0) {
@@ -605,13 +661,10 @@ export class Game {
     const commands = this.queues.map((q) => q.shift())
     this.players.forEach((p, i) => {
       const m = commands[i]
-      if (!p.hp) {
-        if (p.shot && p.shotAge < 60) p.shotAge++
-        return
-      }
+      if (!p.hp) return
+      const shotgun = this.appearance[i]?.style === 'Spas'
       if (this.cool[i] > 0) this.cool[i]--
       if (p.throwRecovery > 0) p.throwRecovery--
-      if (p.shot && p.shotAge < 60) p.shotAge++
       recoverKick(p)
       if (p.cycle > 0) p.cycle--
       if (p.handgunCool > 0) p.handgunCool--
@@ -621,10 +674,15 @@ export class Game {
       }
       if (p.swing > 0) p.swing--
       if (p.reload > 0 && --p.reload === 0) {
-        const current = p.reloadSniper === isSniper(this.appearance[i]?.style)
-        if (current) p.ammo = magazine(this.config, this.appearance[i]?.style)
-        else p.stowed = p.reloadSniper ? sniperCapacity : this.config.capacity
-        p.reloadTotal = 0
+        if (shotgun) {
+          if (++p.ammo < spasCapacity) p.reload = p.reloadTotal
+          else p.reloadTotal = 0
+        } else {
+          const current = p.reloadSniper === isSniper(this.appearance[i]?.style)
+          if (current) p.ammo = magazine(this.config, this.appearance[i]?.style)
+          else p.stowed = p.reloadSniper ? sniperCapacity : this.config.capacity
+          p.reloadTotal = 0
+        }
       }
       if (m) {
         // Derive the visible item from this seat's inventory. A slot change
@@ -647,7 +705,10 @@ export class Game {
       }
       if (this.online[i]) {
         stepPlayer(p, m?.k ?? 0, this.config, m?.knife)
-        if (m?.reload) this.requestReload(i)
+        const stowed = p.sidearm || p.knife || p.utility || p.throwRecovery || m?.throwSlot != null
+        if (shotgun && stowed) this.stopShells(p)
+        if (m?.reload || (shotgun && !stowed && !p.cycle && (p.queueShell || !p.ammo)))
+          this.requestReload(i)
         if (
           this.config.grenades &&
           m &&
@@ -677,12 +738,15 @@ export class Game {
       const surge = style === 'Surge'
       const ammo = p.sidearm ? 'handgunAmmo' : 'ammo'
       const cooling = p.sidearm ? p.handgunCool : this.cool[i]
-      if (p.knife || cooling || equipped(p).reload || !p[ammo]) return
+      const shotgun = style === 'Spas'
+      if (p.knife || cooling || !p[ammo]) return
+      if (shotgun && fresh && p.reload) this.stopShells(p)
+      if (equipped(p).reload) return
       // Once accepted, a tap runs on the simulation clock with the latest aim.
       const startingBurst = surge && !p.burst
       if (
         !p.burst &&
-        (!m?.fire || ((sniper || surge || p.sidearm || style === 'Deagle') && !fresh))
+        (!m?.fire || ((shotgun || sniper || surge || p.sidearm || style === 'Deagle') && !fresh))
       )
         return
       if (startingBurst) p.burst = Math.min(burstSize, p.ammo)
@@ -694,40 +758,49 @@ export class Game {
       p.shotAge = 0
       if (p.lastStyle !== style) p._kickBeat = 0
       p.lastStyle = style
-      p.lastSuppressed = this.appearance[i]?.suppressed === true
-      if (--p[ammo] === 0) this.startReload(i)
+      p.lastSuppressed = !shotgun && this.appearance[i]?.suppressed === true
+      p[ammo]--
+      if (shotgun) p.cycle = spasCycleTicks
+      else if (!p[ammo]) this.startReload(i)
       else if (sniper) p.cycle = cycleTicks
       const practice = this.practice
-      const bloom = shotBloom(style, m?.scoped, p.bloom)
+      // The pellet pattern adds its intrinsic spread around this center ray.
+      const bloom = shotgun ? p.bloom : shotBloom(style, m?.scoped, p.bloom)
       const direction = shotDirection({ ...p, bloom }, this.random)
-      const { impact, victim } = this.resolveShot(i, direction, previousHP)
-      p.impact = impact
+      const shot = this.resolveShot(i, direction, previousHP)
+      p.impact = shot.impact
       // Apply after tracing so the first shot always starts at the current aim.
       applyKick(p, style, startingBurst ? 0 : undefined)
-      if (p.impact.hit) {
-        const amount = p.impact.headshot
-          ? 100
-          : damageFor(
-              style,
-              this.config.damage,
-              p.impact.distance,
-              p.lastSuppressed,
-              p.impact.legshot,
-            )
-        if (practice) this.hitDummy(amount)
+      if (!p.impact.hit) return
+      let dummyDamage = 0
+      for (const { impact, victim } of shot.contacts ?? [shot]) {
+        if (!impact.hit) continue
+        const amount =
+          impact.headshot && !shotgun
+            ? 100
+            : damageFor(
+                style,
+                this.config.damage,
+                impact.distance,
+                p.lastSuppressed,
+                impact.legshot,
+                impact.headshot,
+              )
+        if (practice) dummyDamage += amount
         else {
-          const torso = !p.impact.headshot && !p.impact.legshot
+          const torso = !impact.headshot && !impact.legshot
           const lost = this.damage(victim, amount, torso)
           if (lost && !this.players[victim].hp)
             this.players[victim].fatal = {
               owner: i,
               weapon: style,
-              zone: p.impact.headshot ? 'head' : torso ? 'body' : 'legs',
-              distance: p.impact.distance,
+              zone: impact.headshot ? 'head' : torso ? 'body' : 'legs',
+              distance: impact.distance,
             }
           if (sniper && torso) this.players[victim].armor = 0
         }
       }
+      if (practice) this.hitDummy(dummyDamage)
     })
     if (this.effects.length)
       advanceUtility(this, (victim, amount, owner) => {

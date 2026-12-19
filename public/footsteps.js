@@ -289,21 +289,12 @@ const snapStart = [4, 10, 3, 76, 67]
 
 export const recordingsAvailable = () => !!bank
 
-export function mixQuietDetail(samples, sampleRate, style, variation) {
-  if (!bank) return
-  const [tap, pitch, level] = propVoices[style]
-  const id = style.charCodeAt(1) + variation
-  let seed = id * 921617 + tap
-  function random() {
-    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
-    return seed / 4294967296
-  }
-
+function propMixer(samples, sampleRate, level, random) {
   // Work directly at the mixer's rate, with short fades to avoid splices.
   // Match each window's energy and limit its peak before summing it.
   const ms = sampleRate / 1000
   const part = new Float32Array(Math.ceil(ms * 65))
-  function blend(src, offset, at, duration, speed, highpass, weight, ceiling) {
+  return function blend(src, offset, at, duration, speed, highpass, weight, ceiling) {
     const start = Math.round(ms * at)
     const count = Math.min(Math.round(ms * duration), samples.length - start)
     const delta = (rate / sampleRate) * speed * (0.95 + random() * 0.1)
@@ -326,7 +317,43 @@ export function mixQuietDetail(samples, sampleRate, style, variation) {
     const gain = Math.min(ceiling / peak, (level * weight) / Math.sqrt(power / sampleRate))
     for (let i = 0; i < count; i++) samples[start + i] += part[i] * gain
   }
+}
 
+// Reuse short sections of the local prop recordings, independent of the
+// footstep shuffle. The procedural layers remain audible without the bank.
+export function mixSpasDetail(samples, sampleRate, cue, take) {
+  if (!bank) return
+  const blend = propMixer(samples, sampleRate, 0.01, () => (take + 1) / 7)
+  const prop = (name, offset = 0) => bank[name][(take + offset) % bank[name].length]
+  if (cue === 'cycle') {
+    blend(prop('cloth'), 80, 1, 65, 1.2, 330, 0.42, 0.062)
+    blend(prop('plate'), 0, 91, 56, 1.11, 250, 0.61, 0.12)
+    blend(prop('rattle'), 0, 114, 44, 1.31, 815, 0.34, 0.071)
+    blend(prop('cloth', 4), 76, 206, 65, 1.14, 420, 0.33, 0.053)
+    blend(prop('metalPlate', 1), 0, 297, 61, 0.91, 285, 0.65, 0.13)
+    blend(prop('metalRing'), 0, 303, 65, 1.23, 815, 0.22, 0.046)
+  } else if (cue === 'reload') {
+    blend(prop('cloth', 2), 82, 0, 65, 1.28, 290, 0.3, 0.045)
+    blend(prop('woodBody'), 0, 25, 52, 1.3, 320, 0.33, 0.072)
+    blend(prop('rattle', 2), 0, 98, 37, 1.46, 580, 0.39, 0.087)
+  } else {
+    const snap = (take * 2) % snapStart.length
+    blend(bank.woodCrack[snap], snapStart[snap], 6, 37, 0.78, 175, 1.32, 0.145)
+    blend(prop('metalPlate'), 0, 29, 55, 0.86, 390, 0.62, 0.091)
+  }
+}
+
+export function mixQuietDetail(samples, sampleRate, style, variation) {
+  if (!bank) return
+  const [tap, pitch, level] = propVoices[style]
+  const id = style.charCodeAt(1) + variation
+  let seed = id * 921617 + tap
+  function random() {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+
+  const blend = propMixer(samples, sampleRate, level, random)
   const snap = (2 * id) % bank.woodCrack.length
   const tick = tap * (0.91 + random() * 0.18)
   blend(

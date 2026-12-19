@@ -4,6 +4,7 @@ const palette = {
   // All frequencies in Hz, times in seconds. Energy is per isolated game cue.
   Swift: { body: 205, edge: 2750, length: 0.19, grit: 0.64, energy: 0.044 },
   Surge: { body: 165, edge: 3810, length: 0.242, grit: 0.93, energy: 0.054 },
+  Spas: { body: 96, edge: 2520, length: 0.591, grit: 1, energy: 0.086 },
   Deagle: { body: 108, edge: 3060, length: 0.462, grit: 0.94, energy: 0.071 },
   Cove: { body: 254, edge: 2310, length: 0.235, grit: 0.54, energy: 0.049 },
   Ember: { body: 126, edge: 1880, length: 0.376, grit: 0.9, energy: 0.066 },
@@ -121,10 +122,17 @@ function quietVoice(samples, rate, style, grain, random) {
   }
 }
 
-export function synthesize(rate, style, soft = false, variation = 0) {
+// The fore-end and individual loads are separate from the report. A shot
+// followed by a weapon switch must not leave a rack baked into its tail.
+const pump = { body: 368, edge: 3720, length: 0.414, energy: 0.019 }
+const insert = { body: 493, edge: 2860, length: 0.209, energy: 0.011 }
+
+export function synthesize(rate, style, soft = false, variation = 0, cue = 'shot') {
   style = voiceFor(style)
-  if (style === 'Deagle') soft = false
-  const profile = palette[style]
+  if (style === 'Deagle' || style === 'Spas') soft = false
+  let profile = palette[style]
+  if (style === 'Spas' && cue === 'cycle') profile = pump
+  if (style === 'Spas' && cue === 'reload') profile = insert
   let seed = profile.edge * 3157 + variation * 921617
   // Independent streams prevent an audible shared noise pattern.
   if (soft) seed ^= 0x4b2c56fb
@@ -185,7 +193,37 @@ export function synthesize(rate, style, soft = false, variation = 0) {
     }
   }
   if (soft) quietVoice(samples, rate, style, grain, random)
-  else {
+  else if (profile === pump) {
+    // Slide, rear stop, brief travel and a heavier return into lock.
+    // Cue starts 150 ms into travel. Keep the hard contacts fixed.
+    for (const [at, stop, weight] of [
+      [0, 0.095, 0.86],
+      [0.191, 0.3, 1],
+    ]) {
+      grain(at, 0.157, edge * 0.44, 0.84, 0.089, 0.048)
+      grain(at + 0.017, 0.126, body * 1.4, 1.8, 0.092, 0.043)
+      for (let n = 0; n < 8; n++) {
+        const t = n / 8
+        grain(at + 0.019 + t * 0.07 + random() * 0.006, 0.017, edge * (0.6 + t), 2, 0.054)
+      }
+      grain(stop, 0.028, edge, 1.11, 0.32 * weight, 0.00018)
+      grain(stop, 0.084, body, 1.72, 0.26 * weight)
+      pulse(stop, 0.068, body * weight, 28, 0.15 * weight)
+      grain(stop + 0.012, 0.035, edge * 0.41, 3.7, 0.15)
+      pulse(stop + 0.013, 0.094, edge * 0.59, 4, 0.028)
+    }
+    grain(0.134, 0.077, edge * 1.41, 2.8, 0.061)
+  } else if (profile === insert) {
+    // Short glove movement and a hollow plastic knock, then the spring catch.
+    grain(0, 0.139, 725, 0.87, 0.066, 0.038)
+    grain(0.031, 0.056, body * 1.4, 1.82, 0.135)
+    grain(0.055, 0.087, edge * 0.68, 2.6, 0.074, 0.012)
+    grain(0.1, 0.024, edge, 1.01, 0.24, 0.00018)
+    grain(0.1, 0.071, body, 2.1, 0.174)
+    pulse(0.101, 0.069, body * 0.83, 55, 0.11)
+    grain(0.119, 0.038, edge * 1.66, 1.87, 0.08)
+    grain(0.137, 0.106, 963, 1.09, 0.039, 0.009)
+  } else {
     const tap = 0.024 + random() * 0.006
     const snap = profile.grit
     const short = style === 'Swift'
@@ -209,6 +247,19 @@ export function synthesize(rate, style, soft = false, variation = 0) {
         grain(0.002, 0.062, 870, 2.8, 0.155)
         grain(0.018, 0.034, 2850, 1.9, 0.185)
         pulse(0.028, 0.042, 440, 170, 0.105)
+        break
+      case 'Spas':
+        // A broad rolling blast. Irregular short edges merge into one
+        // crack, with a low pressure wave that clears before the pump.
+        pulse(0.003, 0.143, 60, 113, 0.22)
+        grain(0.001, 0.117, 580, 0.96, 0.19)
+        grain(0.003, 0.082, 1470, 1.27, 0.156)
+        for (let i = 0; i < 7; i++) {
+          const at = 0.001 + 0.004 * i + random() * 0.003
+          grain(at, 0.02, edge * (0.6 + 1.8 * random()), 1.1, 0.19 - 0.016 * i, 0.0002)
+        }
+        grain(0.026, 0.199, 324, 0.85, 0.137, 0.007)
+        grain(0.058, 0.246, 1130, 0.94, 0.063, 0.014)
         break
       case 'Deagle':
         // A sharp report over a low thump, then two short metallic contacts.

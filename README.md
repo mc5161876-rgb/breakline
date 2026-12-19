@@ -39,6 +39,12 @@ For a group, use **Game → Extras → Open Lobby** and choose **Copy lobby link
 
 Open **Game → Extras → Play Solo**. Choose **Free practice** for a stationary or moving dummy, or **God Bot** for one life against a fast opponent. In the challenge, beat the bot and survive within 45 seconds. God Bot carries a Gold Deagle. A red outline tracks God Bot through walls. Stripes mark the parts behind cover, where shots are blocked. Only the human player gets this view in the challenge. You can watch the final four seconds from either player's perspective.
 
+### SPAS-12
+
+Open **Loadout** with **B**, press **7**, then **Enter**. In play, **1** returns to your primary. The SPAS-12 holds eight shells and fires nine pellets per shot. Tap once per shot and allow 0.8 seconds for the pump. Body damage per pellet falls from 15 at 6 m to 4 at 21 m.
+
+Press **R** to load one shell every half second. If you have a shell loaded, fire to interrupt. The shotgun has no silencer.
+
 ### Rounds
 
 Choose **First to** above the title before inviting friends. Set the number of round wins needed from 1 to 15. The default is five. Each round starts with a loadout pick. The score shows match point and the deciding round. A draw awards no point. The results list shows the last 32 rounds from your perspective, with **W** for win, **L** for loss and **D** for draw. A rematch clears the list.

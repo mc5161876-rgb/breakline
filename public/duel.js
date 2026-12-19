@@ -1,4 +1,5 @@
 import { direction, dt, move } from './arena.js'
+import { spasSpread } from './balance.js'
 import { advanceStride, walkScale, walkBit } from './gait.js'
 
 export const snapshotTicks = 2
@@ -22,6 +23,10 @@ export const roomDefaults = {
 }
 const ticks = (ms) => Math.ceil(ms / (1000 * dt))
 export const isSniper = (style) => style === 'Ridge' || style === 'Quarry'
+export const spasCapacity = 8
+export const spasCycleTicks = ticks(800)
+export const spasShellTicks = ticks(500)
+export const spasPellets = 9
 export const sniperCapacity = 5
 export const handgunCapacity = 12
 export const deagleCapacity = 7
@@ -48,6 +53,7 @@ export const burstRecoveryTicks = 16
 // Rooms choose Ember's interval. Delta is one simulation step quicker.
 export function shotTicks(config, style = 'Delta') {
   if (style === 'Surge' || style === 'Swift') return 4
+  if (style === 'Spas') return spasCycleTicks
   if (style === 'Deagle') return deagleCadence
   if (style === 'Cove') return ticks(220)
   if (isSniper(style)) return cycleTicks
@@ -55,9 +61,11 @@ export function shotTicks(config, style = 'Delta') {
 }
 export const swingTicks = ticks(400)
 export const finishMs = (style) => (isSniper(style) ? 400 : 0)
-export const reloadTicks = (config, style) =>
-  style === 'Deagle' ? ticks(1900) : ticks(config.reloadMs + finishMs(style))
-export const finishFraction = (config, total) => (total ? 1 - reloadTicks(config) / total : 0)
+export function reloadTicks(config, style) {
+  if (style === 'Spas') return spasShellTicks
+  return style === 'Deagle' ? ticks(1900) : ticks(config.reloadMs + finishMs(style))
+}
+export const finishFraction = (config, total) => (total ? Math.max(0, 1 - reloadTicks(config) / total) : 0)
 export const spreadRadius = (degrees) => Math.tan((degrees * Math.PI) / 180)
 
 // Run this same step for local prediction, replay and the authoritative match.
@@ -89,7 +97,10 @@ export function shotDirection(p, random = Math.random) {
   const forward = direction(p)
   if (!p.bloom) return forward
   const r = Math.sqrt(random()) * spreadRadius(p.bloom)
-  const angle = 2 * Math.PI * random()
+  return offsetRay(forward, p, r, 2 * Math.PI * random())
+}
+
+function offsetRay(forward, p, r, angle) {
   const x = Math.cos(angle) * r,
     y = Math.sin(angle) * r
   const c = Math.cos(p.yaw),
@@ -98,4 +109,18 @@ export function shotDirection(p, random = Math.random) {
   const up = [s * Math.sin(p.pitch), Math.cos(p.pitch), c * Math.sin(p.pitch)]
   const length = Math.hypot(1, r)
   return forward.map((v, i) => (v + x * right[i] + y * up[i]) / length)
+}
+
+// Roll movement once for the center, then distribute the remaining pellets
+// between staggered rings. Rotation varies the pattern without random clumps.
+export function spasDirections(center, random = Math.random) {
+  const pose = { yaw: Math.atan2(-center[0], -center[2]), pitch: Math.asin(center[1]) }
+  const angle = random() * Math.PI * 2
+  const radius = spreadRadius(spasSpread)
+  const rays = [center]
+  for (let i = 0; i < spasPellets - 1; i++) {
+    const r = radius * ((i % 2 ? 0.88 : 0.41) + random() * 0.12)
+    rays.push(offsetRay(center, pose, r, angle + (i * 2 * Math.PI) / (spasPellets - 1)))
+  }
+  return rays
 }

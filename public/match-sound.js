@@ -2,9 +2,9 @@ import { spatial, movementSounds } from './contacts.js'
 export { spatial, movementSounds } from './contacts.js'
 import { roundEndSound } from './death-sound.js'
 import { createSound } from './sound.js'
-import { cycleTicks, equipped } from './duel.js'
+import { cycleTicks, equipped, spasCycleTicks, spasShellTicks } from './duel.js'
 import { maps } from './maps.js'
-import { eye, trace, validMap } from './arena.js'
+import { dt, eye, trace, validMap } from './arena.js'
 import { ease } from './gait.js'
 
 const bridges = new Map(
@@ -77,6 +77,29 @@ function activations(current, previous) {
     old.splice(index, 1)
     return false
   })
+}
+
+// Use the same timer edges for live and replay. One SPAS reload timer
+// wraps per shell, so a zero -> positive transition alone misses inserts.
+// Align the clip to elapsed time if the snapshot arrives past the edge.
+export function weaponHandling(play, p, prev, location, at = 0) {
+  if (location.style === 'Spas') {
+    if (p.knife || p.sidearm || p.hp === 0) return
+    const start = Math.round(0.15 / dt)
+    function contact(name, ticks, restarted) {
+      const elapsed = ticks - p[name]
+      if (p[name] > 0 && elapsed >= start && (restarted || ticks - prev[name] < start))
+        play(name, { ...location, offset: (elapsed - start) * dt }, at)
+    }
+    if (p.reload)
+      contact('reload', spasShellTicks, !prev.reload || p.ammo > prev.ammo)
+    else contact('cycle', spasCycleTicks, !prev.cycle || p.shot !== prev.shot)
+    return
+  }
+  if (p.reload && !prev.reload) play('reload', location, at)
+  if (prev.reload && !p.reload && !p.knife) play('ready', location, at)
+  if (prev.cycle > cycleTicks * 0.66 && p.cycle > 0 && p.cycle <= cycleTicks * 0.66 && !p.knife)
+    play('cycle', location, at)
 }
 
 export function matchSound() {
@@ -192,10 +215,7 @@ export function matchSound() {
         })
         if (local && p.impact?.hit) sound.play(p.impact.headshot ? 'headshot' : 'hit')
       }
-      if (p.reload && !prev.reload) sound.play('reload', location)
-      if (prev.reload && !p.reload && !p.knife) sound.play('ready', location)
-      if (prev.cycle > cycleTicks * 0.66 && p.cycle > 0 && p.cycle <= cycleTicks * 0.66 && !p.knife)
-        sound.play('cycle', location)
+      weaponHandling(sound.play, p, prev, location)
       if (local && (p.hp < prev.hp || p.armor < prev.armor)) sound.play('hurt')
       if (local && p.armor > prev.armor) sound.play('armor')
       if (!local && p.swing > prev.swing) sound.play('swing', location)
@@ -216,6 +236,7 @@ export function matchSound() {
     update,
     impact,
     play: sound.play,
+    now: sound.now,
     cancelInspect: sound.cancelInspect,
     stopPreview: sound.stopPreview,
     audible: sound.audible,

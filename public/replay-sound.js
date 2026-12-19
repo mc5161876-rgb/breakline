@@ -1,6 +1,12 @@
 import { dt } from './arena.js'
-import { cycleTicks, equipped } from './duel.js'
-import { acousticSpace, movementSounds, spatial, playImpact } from './match-sound.js'
+import { equipped } from './duel.js'
+import {
+  acousticSpace,
+  movementSounds,
+  spatial,
+  playImpact,
+  weaponHandling,
+} from './match-sound.js'
 import { createSound } from './sound.js'
 
 const sampleRate = 48000
@@ -65,15 +71,7 @@ async function mixReplay(frames, start, map, listenerSeat) {
           if (local && p.impact?.hit) mix.play(p.impact.headshot ? 'headshot' : 'hit', {}, shotAt)
         }
       }
-      if (p.reload && !previous.reload) mix.play('reload', location, at)
-      if (previous.reload && !p.reload && !p.knife) mix.play('ready', location, at)
-      if (
-        previous.cycle > cycleTicks * 0.66 &&
-        p.cycle > 0 &&
-        p.cycle <= cycleTicks * 0.66 &&
-        !p.knife
-      )
-        mix.play('cycle', location, at)
+      weaponHandling(mix.play, p, previous, location, at)
       if (local && (p.hp < previous.hp || p.armor < previous.armor)) mix.play('hurt', {}, at)
       if (local && p.armor > previous.armor) mix.play('armor', {}, at)
       if (!local && p.swing > previous.swing) mix.play('swing', location, at)

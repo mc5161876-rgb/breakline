@@ -17,6 +17,8 @@ import { preferences } from './preferences.js'
 import { eye, dt, validMap } from './arena.js'
 import {
   cycleTicks,
+  spasCycleTicks,
+  spasCapacity,
   equipped,
   handgunCapacity,
   snapshotTicks,
@@ -481,6 +483,7 @@ function choosePrimary(name) {
 function toggleSilencer() {
   if (!scene.view) return
   const { style, suppressed } = scene.view.status()
+  if (style === 'Spas') return
   scene.view.select(style, !suppressed)
   showLook()
 }
@@ -1579,7 +1582,9 @@ function showLook(sync = true) {
     )
   const heading = knife
     ? world.dataset.look + '   /   +' + state.config.knifeBoost + '% run speed'
-    : gearName(world.dataset.look) +
+    : style === 'Spas'
+      ? sidearm ? gearName('Cove') + '  /  Handgun' : 'SPAS-12  /  Pump action'
+      : gearName(world.dataset.look) +
       '  /  ' +
       (sidearm
         ? 'Handgun'
@@ -1604,7 +1609,7 @@ function showLook(sync = true) {
       hint('karambit') +
       ' Karambit'
     : hint('reload') +
-      ' Reload' +
+      (style === 'Spas' && !sidearm ? ' Load shells' : ' Reload') +
       (!sidearm && isSniper(style) ? '   ·   ' + controls.hints('zoom') + ' 3× zoom' : '')
   const tools =
     hint('primary') + ' Primary   ' + hint('handgun') + ' Glock   ' + hint('knife') + ' Knife'
@@ -1989,23 +1994,26 @@ function reloadProgress(p, now) {
 function cycleProgress(p, now) {
   if (!p.cycle || !['warmup', 'live'].includes(state.phase)) return 1
   const elapsed = Math.max(0, now - received) / (1000 * dt)
-  return Math.min(0.999, 1 - (p.cycle - elapsed) / cycleTicks)
+  const duration = (p.appearance?.style ?? state.appearance[me]?.style) === 'Spas' ? spasCycleTicks : cycleTicks
+  return Math.min(0.999, 1 - (p.cycle - elapsed) / duration)
 }
 function drawAmmo(p, progress, cycle) {
   $('ammo').hidden = !!camera || !!scene.view?.knife || !!grenade
   if ($('ammo').hidden) return
   const loading = progress < 1
   const sniper = isSniper(world.dataset.look)
-  const capacity = p.sidearm ? handgunCapacity : sniper ? sniperCapacity : state.config.capacity
+  const shotgun = !p.sidearm && world.dataset.look === 'Spas'
+  const capacity = p.sidearm ? handgunCapacity :
+    shotgun ? spasCapacity : sniper ? sniperCapacity : state.config.capacity
   const cycling = cycle < 1
   $('ammo').dataset.cycling = String(cycling)
   text('ammo-count', p.ammo + ' / ' + capacity)
   text(
     'reload-status',
     loading
-      ? 'Reloading'
+      ? shotgun ? 'Loading shell' : 'Reloading'
       : cycling
-        ? 'Cycling'
+        ? shotgun ? 'Pumping' : 'Cycling'
         : p.ammo <= 3 && p.ammo < capacity
           ? touch.enabled
             ? 'Reload'

@@ -1,8 +1,9 @@
+import { spasAction, spasModel } from './spas-model.js'
 import { clone as cloneRig } from './utils/SkeletonUtils.js'
 import { goldPistol, muzzle, pistolAction, pistolKick } from './deagle.js'
 import { dt } from './arena.js'
 import { carryMotion } from './carry.js'
-import { duelDefaults, finishMs, isSniper } from './duel.js'
+import { duelDefaults, finishMs, isSniper, spasShellTicks } from './duel.js'
 import { gestures, handPose, sweep } from './gestures.js'
 import { fallRig } from './fall.js'
 import { rigLeg } from './stride.js'
@@ -21,7 +22,8 @@ export const characters = ['Harbor', 'Flint']
 // The secondary shares prop materials but is never a primary selection.
 const visualKick = { Swift: 0.54, Surge: 0.91, Ember: 0.81, Ridge: 1.04, Quarry: 1.29 }
 const firearms = [...looks, 'Cove']
-const previewDuration = (style) => duelDefaults.reloadMs + finishMs(style)
+const previewDuration = (style) =>
+  style === 'Spas' ? spasShellTicks * dt * 1000 : duelDefaults.reloadMs + finishMs(style)
 export async function loadKit() {
   const loader = new GLTFLoader()
   const [props, hands, rival, flint, guestHands, ...standalone] = await Promise.all(
@@ -53,6 +55,7 @@ export async function loadKit() {
   knife.visible = false
   for (const rig of [hands, guestHands]) rig.getObjectByName('Free').visible = false
   addUtilities(props)
+  props.add(spasModel())
   let pistol
   const kit = {
     props,
@@ -171,6 +174,15 @@ function rigArms(body, seat) {
           rightLower.rotation.x += 0.158 * kick
           leftLower.rotation.x += 0.132 * kick
         }
+      } else if (player.appearance?.style === 'Spas') {
+        const { pump, rack, reach, dip, kick } = cycle
+        left.rotation.set(0.098 - 0.197 * pump - 0.51 * reach - 0.08 * dip, 0.07 * reach, 0)
+        leftLower.rotation.set(
+          -0.161 + 0.29 * pump + 0.735 * reach - 0.184 * dip + 0.11 * kick + 0.048 * rack,
+          0,
+          -0.087 * reach,
+        )
+        rightLower.rotation.x += 0.11 * kick + 0.023 * rack
       } else if (cycle) {
         const { grasp, pull } = cycle
         left.rotation.set(-0.32 * grasp - 0.1 * pull, 0.2 * grasp, -0.1 * grasp)
@@ -307,7 +319,7 @@ export function actor(scene, assets, teamSeat) {
       prevCycle !== p.cycleProgress ||
       prevSwing !== p.swingProgress ||
       prevOn !== p.on ||
-      (look === 'Deagle' && prevKick !== p.kick) ||
+      ((look === 'Deagle' || look === 'Spas') && prevKick !== p.kick) ||
       prevLook !== look ||
       prevEnd !== end ||
       shadowKey.x !== p.x ||
@@ -333,6 +345,10 @@ export function actor(scene, assets, teamSeat) {
       if (item.visible && !p.knife && !p.utility) {
         if (item.name === 'Deagle') {
           pistolAction(item, p.kick || 0, p.ammo, motion(p.reloadProgress ?? 1, p.reloadTail).dip)
+          continue
+        }
+        if (item.name === 'Spas') {
+          cycle = spasAction(item, p.cycleProgress, p.reloadProgress, p.kick, p.ammo, true)
           continue
         }
         item.getObjectByName(item.name + '_End').visible = end
@@ -567,7 +583,7 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
     }
     current = looks.indexOf(name)
     if (current < 0) current = 1
-    suppressed = extension
+    suppressed = extension && name !== 'Spas'
     started = -Infinity
     models.forEach(({ end, accent, slide }) => {
       if (slide) slide.position.z = 0
@@ -707,7 +723,34 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
       const gold = style === 'Deagle'
       const recoil = gold ? 1.91 * pistolKick(kick) : kick * (visualKick[style] ?? 1)
       if (gold) pistolAction(item, kick, player?.ammo, dip)
-      if (sidearm || gold) {
+      const shotgun = style === 'Spas'
+      if (shotgun) {
+        const { pump, rack, lift, reach, dip } = spasAction(
+          item,
+          cycleProgress,
+          t,
+          kick,
+          player?.ammo,
+        )
+        group.position.set(
+          (1.59 - 0.22 * rack - 0.16 * lift) * offset,
+          -1.52 + 0.142 * kick + 0.185 * rack + 0.29 * lift - 0.065 * dip,
+          -5.23 + 0.41 * kick + 0.14 * pump - 0.13 * rack - 0.21 * lift,
+        )
+        group.rotation.set(
+          0.118 + 0.084 * kick + 0.031 * rack - 0.028 * lift,
+          0.206 + 0.084 * rack + 0.218 * lift,
+          -0.04 - 0.036 * kick - 0.136 * rack - 0.682 * lift,
+          'YXZ',
+        )
+        glove.position.set(
+          -0.055 - 0.128 * reach - 0.436 * dip,
+          -0.379 - 0.48 * reach - 1.27 * dip - 0.88 * dip * dip,
+          -3.292 + 0.824 * pump + 2.22 * reach + 0.775 * dip,
+        )
+        glove.rotation.set(0.066 + 0.021 * reach, -0.09 * reach, -0.072 + 0.55 * reach)
+        fingers[seat](0.17 * reach, 0, 0.2 * dip)
+      } else if (sidearm || gold) {
         // Pose the whole prop with the right glove. The left palm follows
         // a separate arc, closing back under the wrist as the pose settles.
         group.position.set(
@@ -779,7 +822,7 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
       // The contact patch follows the glove as it leaves and rejoins the prop.
       if (daylight) daylight.grip.value.copy(glove.position)
       const height = group.position.y
-      gesture.primary(now, !!cycle || t < 1 || kick > 0, offset)
+      gesture.primary(now, !!cycle || (shotgun && cycleProgress < 0.7) || t < 1 || kick > 0, offset)
       if (sidearm || gold) {
         // Inspect closer and lower, leaving room for the longer silhouette
         // to rotate across a portrait viewport.
@@ -788,7 +831,7 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
         group.position.y -= 0.58 * rise
         group.position.z += (2.32 - narrow * 5.6) * rise
       }
-      if (style === 'Surge' || style === 'Swift') {
+      if (style === 'Surge' || style === 'Swift' || shotgun) {
         // Leave room above the raised bridge and fit the longer outline
         // during inspection, even in a narrow browser window.
         const rise = group.position.y - height
@@ -805,7 +848,17 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
       group.position.y -= landing + 4 * (1 - T.MathUtils.smoothstep(now - raiseAt, 0, 180))
       if (kick > 0.57 && !(player?.lastSuppressed ?? suppressed)) {
         const energy = T.MathUtils.smoothstep(kick, 0.57, 1)
-        const size = gold ? 1.67 : sidearm ? 0.92 : style === 'Swift' ? 1.14 : scoped ? 1.61 : 1.35
+        const size = shotgun
+          ? 1.84
+          : gold
+            ? 1.67
+            : sidearm
+              ? 0.92
+              : style === 'Swift'
+                ? 1.14
+                : scoped
+                  ? 1.61
+                  : 1.35
         flash.visible = true
         flash.position.set(0, gold ? muzzle.y : 0.04, model.front - 0.14)
         flash.scale.setScalar(size * (1.15 - 0.18 * energy))

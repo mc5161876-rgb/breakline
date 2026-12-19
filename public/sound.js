@@ -1,13 +1,23 @@
-import { footsteps, footstepsReady, mixQuietDetail, recordingsAvailable } from './footsteps.js'
+import {
+  footsteps,
+  footstepsReady,
+  mixQuietDetail,
+  mixSpasDetail,
+  recordingsAvailable,
+} from './footsteps.js'
 import { ambience } from './sound-ambience.js'
 import { reflections } from './sound-spaces.js'
 import { voiceFor, synthesize } from './sound-voices.js'
 
+const spasHandling = (name, style) => style === 'Spas' && (name === 'cycle' || name === 'reload')
+const canSuppress = (style) => style !== 'Spas' && style !== 'Deagle'
+
 function render(context, name, style, suppressed, variation) {
   const rate = context.sampleRate
-  if (name === 'shot') {
-    const samples = synthesize(rate, style, suppressed, variation)
-    if (suppressed) mixQuietDetail(samples, rate, style, variation)
+  if (name === 'shot' || spasHandling(name, style)) {
+    const samples = synthesize(rate, style, suppressed, variation, name)
+    if (style === 'Spas') mixSpasDetail(samples, rate, name, variation)
+    else if (suppressed) mixQuietDetail(samples, rate, style, variation)
     const clip = context.createBuffer(1, samples.length, rate)
     clip.copyToChannel(samples, 0)
     return clip
@@ -301,12 +311,14 @@ export function createSound(offlineContext) {
   // Put the first buffer and room response on idle time when available.
   // Never start a sound or advance the round-robin take during preparation.
   // A previously prepared dry take is valid only until the bank arrives.
-  const voiceKey = (style, quiet) =>
-    quiet ? style + (recordingsAvailable() ? '-soft' : '-dry') : style
+  const voiceKey = (style, quiet, name = 'shot') => {
+    if (style === 'Spas') return style + name + (recordingsAvailable() ? '-props' : '-dry')
+    return quiet ? style + (recordingsAvailable() ? '-soft' : '-dry') : style
+  }
   function prepare(space, appearance) {
     if (!context || !volume || !globalThis.requestIdleCallback) return
     const style = voiceFor(appearance?.style),
-      quiet = !!appearance?.suppressed
+      quiet = canSuppress(style) && !!appearance?.suppressed
     requestIdleCallback(() => {
       if (!volume || context.state !== 'running' || desiredMap !== space) return
       rooms.prepare(space)
@@ -397,15 +409,16 @@ export function createSound(offlineContext) {
     if (inspect || (!pan && ['knife', 'equip', 'swing'].includes(name))) cancelInspect()
     let key = name,
       variation = 0
-    if (name === 'shot') {
+    if (name === 'shot' || spasHandling(name, style)) {
       style = voiceFor(style)
-      key = voiceKey(style, suppressed)
+      suppressed = canSuppress(style) && suppressed
+      key = voiceKey(style, suppressed, name)
       if (suppressed) {
         if (!quietOrders.has(style)) quietOrders.set(style, quietTakes(style))
         variation = quietOrders.get(style)()
       } else {
         variation = variations.get(key) ?? 0
-        variations.set(key, (variation + 1) % 4)
+        variations.set(key, (variation + 1) % (style === 'Spas' ? 6 : 4))
       }
       key += variation
     }

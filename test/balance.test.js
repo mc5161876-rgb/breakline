@@ -183,7 +183,7 @@ test('default cadence separates sustained MPX, three-beat FAMAS and the two rifl
 })
 
 test('each visible name and original ID launches the same primary', () => {
-  assert.deepEqual(primaryChoices.map(gearName), ['AK', 'M4', 'Ballista', 'DSR', 'FAMAS', 'MPX'])
+  assert.deepEqual(primaryChoices.map(gearName), ['AK', 'M4', 'Ballista', 'DSR', 'FAMAS', 'MPX', 'SPAS-12'])
   for (const id of primaryChoices) {
     assert.equal(primaryId(gearName(id)), id)
     assert.equal(primaryId(id), id)

@@ -357,7 +357,7 @@ export function impactFX(scene, onImpact) {
     cache.set(hit, value)
     return value
   }
-  function burst(player, i) {
+  function burst(player, i, pellet = 0) {
     const event = surface(player, map)
     if (!event) return
     const { kind, face, point, material } = event
@@ -365,8 +365,8 @@ export function impactFX(scene, onImpact) {
     normal.copy(event.normal)
     const metal = kind === steel,
       timber = kind === wood
-    onImpact?.(face, { ...point }, material)
-    const random = seeded(971 * player.shot + 31 * i + epoch)
+    if (!pellet) onImpact?.(face, { ...point }, material)
+    const random = seeded(971 * player.shot + 31 * i + epoch + pellet * 113)
     const m = decals[mark++ % marks]
     m.id = kind
     m.p.copy(origin).addScaledVector(normal, 0.002)
@@ -374,10 +374,11 @@ export function impactFX(scene, onImpact) {
     m.color.set(0xffffff)
     m.angle = timber ? (random() - 0.5) * 0.5 : random() * turn
     m.size = (metal ? 0.146 : 0.19) * (0.9 + 0.24 * random())
+    if (pellet || player.impact.pellets) m.size *= 0.62
     m.age = 0
     m.life = 8 + random() * 2
-    const count = metal ? 11 : 9,
-      clouds = metal ? 2 : 3
+    const count = pellet ? 2 : metal ? 11 : 9,
+      clouds = pellet ? 1 : metal ? 2 : 3
     for (let j = 0; j < count; j++) {
       const e = particles[next++ % flecks]
       const flare = metal && j === 0,
@@ -463,7 +464,13 @@ export function impactFX(scene, onImpact) {
     for (const e of particles) if (e.life) e.age += deltaSeconds
     for (let i = 0; i < state.players.length; i++) {
       const p = state.players[i]
-      if (p.shot > last[i] && p.impact?.blockedBy == null) burst(p, i)
+      if (p.shot > last[i]) {
+        if (p.impact?.blockedBy == null) burst(p, i)
+        // A shell shares the main impact sound and the existing particle pool.
+        p.impact?.pellets?.forEach((impact, n) => {
+          if (!impact.hit && impact.blockedBy == null) burst({ ...p, impact }, i, n + 1)
+        })
+      }
       last[i] = p.shot
     }
     for (const e of decals) {

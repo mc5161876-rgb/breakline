@@ -8,6 +8,7 @@ import { gearName } from './gear-names.js'
 import { characters, looks } from './loadout.js'
 import {
   cycleTicks,
+  spasCycleTicks,
   duelDefaults,
   finishFraction,
   isSniper,
@@ -92,9 +93,10 @@ function pose(frames, tick, seat, style) {
   if (tick >= shoot && tick < reload) {
     const since = tick - shoot
     const gap = shotTicks(config, style)
-    const limit = style === 'Surge' ? burstSize : isSniper(style) ? 1 : Infinity
+    const limit = style === 'Surge' ? burstSize : isSniper(style) || style === 'Spas' ? 1 : Infinity
     const last = Math.min(limit - 1, Math.floor(since / gap)) * gap
     p.kick = shotPulse(style, (since - last) * dt * 1000)
+    if (style === 'Spas') p.cycleProgress = Math.min(1, since / spasCycleTicks)
     if (isSniper(style)) p.cycleProgress = Math.min(1, since / cycleTicks)
   }
   if (tick >= reload) {
@@ -267,13 +269,18 @@ export function characterPreview({ scene, sound, close }) {
     } else {
       const style = primary.value,
         gap = shotTicks(config, style)
-      const limit = style === 'Surge' ? burstSize : isSniper(style) ? 1 : Infinity
+      const limit = style === 'Surge' ? burstSize : isSniper(style) || style === 'Spas' ? 1 : Infinity
       const n = Math.floor((tick - shoot) / gap)
       if (n >= 0 && n < limit && tick < reload && cross(shoot + n * gap))
         cue('shot', { ...location, gain: 0.46 })
       if (isSniper(style) && cross(shoot + cycleTicks * 0.34)) cue('cycle', location)
-      if (cross(reload)) cue('reload', location)
-      if (cross(reload + reloadTicks(config, style))) cue('ready', location)
+      if (style === 'Spas') {
+        if (cross(shoot + 9)) cue('cycle', location)
+        if (cross(reload + 9)) cue('reload', location)
+      } else {
+        if (cross(reload)) cue('reload', location)
+        if (cross(reload + reloadTicks(config, style))) cue('ready', location)
+      }
     }
     lastAudioTick = tick
     previous = p
@@ -314,7 +321,10 @@ export function characterPreview({ scene, sound, close }) {
   }
   function chapter(action) {
     silence()
-    tick = paused ? action.pose : action.start
+    const preview = action.start === reload && primary.value === 'Spas'
+      ? reload + Math.round(reloadTicks(config, primary.value) * 0.46)
+      : action.pose
+    tick = paused ? preview : action.start
     dirty = true
   }
   function cameraMode(firstPerson) {

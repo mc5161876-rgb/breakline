@@ -2,6 +2,8 @@
 // resolved separately by the match, before body damage is applied.
 const singleHit = (style) => style === 'Ridge' || style === 'Quarry'
 // Distances are in arena units. The chooser and the match use the same curve.
+export const spasRange = { near: 6, far: 21 }
+export const spasSpread = 2.75
 export const smgRange = { near: 8, far: 28 }
 export const quietRange = { near: 16, far: 30 }
 function progression(distance, range) {
@@ -16,7 +18,13 @@ export function damageFor(
   distance = 0,
   suppressed = false,
   legshot = false,
+  headshot = false,
 ) {
+  // Each pellet scores only its own contact, even for a headshot.
+  if (style === 'Spas') {
+    const pellet = 15 - 11 * progression(distance, spasRange)
+    return Math.round(pellet * (headshot ? 1.55 : legshot ? 0.75 : 1))
+  }
   let damage = baseDamage
   if (singleHit(style)) damage = legshot ? 85 : 100
   else if (style === 'Deagle') damage = legshot ? 41 : 58
@@ -32,6 +40,7 @@ export function damageFor(
 // hip-fire penalty out of movement state so zooming never erases running spread.
 const hipFireDegrees = 10
 export function shotBloom(style, scoped = false, movementBloom = 0) {
+  if (style === 'Spas') return Math.hypot(spasSpread, movementBloom)
   if (!singleHit(style) || scoped === true) return movementBloom
   return Math.hypot(hipFireDegrees, movementBloom)
 }
@@ -85,7 +94,7 @@ const coveRise = [0.017, 0.013, 0.016, 0.012]
 const coveSide = [0.004, 0.006, 0.004, -0.003, -0.006, -0.006, -0.004, 0.003]
 const returnTicks = 22
 // Faster visual recovery keeps adjacent pulses separate at the new cadence.
-const pulseMs = { Swift: 68, Surge: 78, Ridge: 115, Quarry: 152, Cove: 105, Deagle: 175, Ember: 110, Delta: 92 }
+const pulseMs = { Spas: 185, Swift: 68, Surge: 78, Ridge: 115, Quarry: 152, Cove: 105, Deagle: 175, Ember: 110, Delta: 92 }
 export function shotPulse(style, ageMs) {
   const duration = pulseMs[style] ?? 110
   return Math.min(1, Math.max(0, 1 - ageMs / duration))
@@ -102,6 +111,9 @@ export function applyKick(player, style, beat = player._kickBeat ?? 0) {
     const i = beat < rise.length ? beat : 4 + ((beat - 4) % (rise.length - 4))
     player.recoil = up + rise[i] / 1000 - Math.max(0, up - knee / 1000) * damping
     player.recoilYaw = across * 0.92 + side[i] / 1000
+  } else if (style === 'Spas') {
+    player.recoil = Math.min(0.11, up + 0.082)
+    player.recoilYaw = across * 0.5 - 0.009
   } else if (style === 'Deagle') {
     player.recoil = Math.min(0.09, up + 0.064)
     player.recoilYaw = across * 0.6 + (beat % 2 ? -0.006 : 0.008)
