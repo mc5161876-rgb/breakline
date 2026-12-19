@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import { buffer } from 'node:stream/consumers'
-import { createCanvas, loadImage } from '@napi-rs/canvas'
 import { setup } from './browser.js'
 import { maps } from '../public/maps.js'
 
@@ -61,23 +60,30 @@ try {
     return buffer(await file.createReadStream())
   }
   async function checkImage(bytes) {
-    const image = await loadImage(bytes)
-    assert.deepEqual([image.width, image.height], [1440, 810])
-    const ctx = createCanvas(image.width, image.height).getContext('2d')
-    ctx.drawImage(image, 0, 0)
-    // A blank WebGL canvas can still produce a valid PNG with a title.
-    // Check for scene edges in an area untouched by the caption or logo.
-    const { data } = ctx.getImageData(950, 100, 450, 500)
-    let edges = 0
-    for (let i = 0; i < data.length - 16; i += 16) {
-      if (data[i + 3] === 255 && Math.abs(data[i + 1] - data[i + 17]) > 15) edges++
-    }
-    assert.ok(edges > 150, 'Missing scene behind result text')
-    const heading = ctx.getImageData(65, 310, 850, 140).data
-    let ink = 0
-    for (let i = 0; i < heading.length; i += 4)
-      if (heading[i] > 220 && heading[i + 1] > 220 && heading[i + 2] > 220) ink++
-    assert.ok(ink > 2000, 'Missing result title')
+    const stats = await page.evaluate(async (png) => {
+      const image = await createImageBitmap(
+        new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))], { type: 'image/png' }),
+      )
+      const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d')
+      ctx.drawImage(image, 0, 0)
+      // A blank WebGL canvas can still produce a valid PNG with a title.
+      // Check for scene edges in an area untouched by the caption or logo.
+      const { data } = ctx.getImageData(950, 100, 450, 500)
+      let edges = 0
+      for (let i = 0; i < data.length - 16; i += 16) {
+        if (data[i + 3] === 255 && Math.abs(data[i + 1] - data[i + 17]) > 15) edges++
+      }
+      const heading = ctx.getImageData(65, 310, 850, 140).data
+      let ink = 0
+      for (let i = 0; i < heading.length; i += 4)
+        if (heading[i] > 220 && heading[i + 1] > 220 && heading[i + 2] > 220) ink++
+      const dimensions = [image.width, image.height]
+      image.close()
+      return { dimensions, edges, ink }
+    }, bytes.toString('base64'))
+    assert.deepEqual(stats.dimensions, [1440, 810])
+    assert.ok(stats.edges > 150, 'Missing scene behind result text')
+    assert.ok(stats.ink > 2000, 'Missing result title')
   }
   await page.goto(url + '/?free&challenge')
   await page.waitForSelector('#challenge:visible')

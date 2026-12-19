@@ -64,7 +64,7 @@ export async function relayClient(
   } catch (e) {
     if (e.code !== 'ENOENT') throw e
   }
-  console.log('First online launch: downloading the verified Cloudflare helper from GitHub…')
+  console.log('Downloading the Cloudflare helper from GitHub for your first game…')
   const response = await read(
     'https://github.com/cloudflare/cloudflared/releases/download/' +
       version +

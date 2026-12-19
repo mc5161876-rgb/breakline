@@ -1,6 +1,6 @@
 {
   "name": "breakline",
-  "version": "0.6.3-preview",
+  "version": "0.6.4",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,6 +11,7 @@
     "lan": "node server.js --lan",
     "online": "node online.js",
     "stop:online": "node online.js --stop",
+    "review:host": "node test/quick-start-ui.js",
     "review:online": "node test/online-ui.js",
     "review:camera": "node test/camera-ui.js",
     "review:invite": "node test/invite-ui.js",

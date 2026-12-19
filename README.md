@@ -1,34 +1,30 @@
 # Breakline
 
-A first-to-five browser duel for two friends. Warm up solo, take on God Bot, or start a room and send the invite. Only the host needs the download.
+## [Download Breakline](https://mc5161876-rgb.github.io/breakline/)
 
-## Get the game
+**Only the host needs the download.** If your friend is hosting, open their room link in desktop Chrome.
 
-[Download the latest release](https://github.com/mc5161876-rgb/breakline/releases/latest) or choose a build below. Extract the entire ZIP, then open the **Breakline** folder. The game includes Node.js. Use desktop Chrome with WebGL 2.
+1. Extract the whole ZIP. On Windows, right-click it and choose **Extract All**.
+2. Open **Play Breakline** in the new folder. Keep the launcher window open. Your browser will open a room automatically.
+3. Click **Copy link** and send the invite privately to your friend. Both players click **Ready up**.
 
-| Computer | Playable download |
-| --- | --- |
-| Windows, 64-bit Intel or AMD | [Windows x64](https://github.com/mc5161876-rgb/breakline/releases/latest/download/Breakline-Windows-x64.zip) |
-| Mac, Apple silicon | [Mac Apple Silicon](https://github.com/mc5161876-rgb/breakline/releases/latest/download/Breakline-Mac-Apple-Silicon.zip) |
-| Mac, Intel | [Mac Intel](https://github.com/mc5161876-rgb/breakline/releases/latest/download/Breakline-Mac-Intel.zip) |
-| Linux, 64-bit Intel or AMD | [Linux x64](https://github.com/mc5161876-rgb/breakline/releases/latest/download/Breakline-Linux-x64.zip) |
+Choose an arena while you wait. First to five wins. Both players can vote for a rematch.
 
-The Mac builds require macOS 13.5 or later. Windows launchers end in `.cmd`, Mac launchers in `.command` and Linux launchers in `.sh`. On Linux, run a launcher from the extracted folder using `sh "Play Online.sh"` or `sh "Play Breakline.sh"`.
+## Host computer
 
-## Play with a friend
+Use the Windows download for a Windows PC, including PCs with NVIDIA graphics. The Mac download works on both Apple silicon and Intel. The game uses WebGL 2 and requests high-performance graphics where available.
 
-1. One of you opens **Play Online**. Leave the terminal open and the computer awake. The first launch downloads a verified Cloudflare helper. A fresh internet address can take several minutes to work.
-2. Choose an arena and select **Create room → Copy link**. Send that room link privately to your opponent. They can open it directly in a desktop browser.
-3. Both players select **Ready up**. Pick your loadout before the countdown ends. First to five wins. Both players can vote for a rematch.
-4. Use **Stop Online** or press **Ctrl+C** in the host terminal to close the lobby. All rooms in that session close together.
+- **Windows x64** opens with `Play Breakline.cmd`. Windows may hide the extension.
+- **Mac, macOS 13.5 or later** opens with `Play Breakline.command`.
+- **Linux x64** runs with `sh "Play Breakline.sh"` in the extracted folder.
 
-**Want friends to start their own matches?** Use **Copy lobby link** on the online home screen. Friends with this link can start separate rooms while the host is connected. With their own download, they can host a new lobby whenever they want.
+Open the launcher once. A temporary address can take a few minutes to connect. Keep the hosting computer awake. Press **Ctrl+C** in the hosting terminal or use **Game → Extras → Stop Online** to close all rooms in that session.
 
-**On the same trusted Wi-Fi**, use **Play on Wi-Fi** instead. It uses a local network address over plain HTTP. A link starting with `127.0.0.1` only works on the host computer.
+For a group, use **Game → Extras → Open Lobby** and choose **Copy lobby link**. Friends can make separate rooms while you host. **Play on Wi-Fi** in the same folder is for trusted local networks and uses plain HTTP.
 
 ## Play solo
 
-Open **Play Breakline**. Choose **Practice solo** for a stationary or moving dummy, or **God Bot** for one life against a fast opponent. In the challenge, beat the bot and survive within 45 seconds. You can watch the final four seconds from either player's perspective.
+Open **Game → Extras → Play Solo**. Choose **Practice solo** for a stationary or moving dummy, or **God Bot** for one life against a fast opponent. In the challenge, beat the bot and survive within 45 seconds. You can watch the final four seconds from either player's perspective.
 
 | Spillway | Mercato | Highline |
 | --- | --- | --- |
@@ -59,6 +55,6 @@ The first online launch fetches the platform-specific [cloudflared 2026.12.0 rel
 
 ## Run from source
 
-With Node.js 26 and npm installed, run `npm ci`, then `npm start`. Open [the local game](http://127.0.0.1:4181/). Use `npm run online` for a temporary internet lobby, `npm run stop:online` to stop it, or `npm run lan` for a trusted local network.
+With Node.js 26 and npm installed, run `npm ci`, then `npm start`. Open [the local game](http://127.0.0.1:4181/). Use `node online.js --open --host-room` to host a room, `npm run online` for a temporary internet lobby, `npm run stop:online` to stop it, or `npm run lan` for a trusted local network.
 
-Run `npm test` for the simulation and server tests. Install the browser for local integration tests with `npx playwright install chromium`. Then use `npm run playtest` for a match or `npm run review:online` to test two isolated rooms on loopback. The browser tests mute audio.
+Run `npm test` for the simulation and server tests. Install the browser for local integration tests with `npx playwright install chromium`. Then use `npm run playtest` for a match or `npm run review:online` to test two isolated rooms on loopback. Use `npm run review:host` for the automatic room and invitation flow. The browser tests mute audio. See the [build instructions](packaging/README.md) for desktop ZIPs.

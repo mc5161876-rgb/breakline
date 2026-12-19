@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { setTimeout as delay } from 'node:timers/promises'
 import { openBrowser } from './desktop.js'
+import { hostAddress, launchPage } from './launch-page.js'
 import { startOnlineGame } from './online-game.js'
 import { relayClient } from './tunnel-client.js'
 
@@ -48,9 +49,18 @@ async function request(control, command) {
   }
 }
 
-function reveal(url) {
-  if (!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com\/friends\/[A-Za-z0-9_-]{28}\/$/.test(url))
-    throw Error('The lobby address was invalid.')
+const quick = process.argv.includes('--host-room') && process.argv.includes('--open')
+
+function reveal(url, progress) {
+  const address = hostAddress(url)
+  if (quick) {
+    console.log(
+      'Breakline is ready. If the browser did not open, visit this address in Chrome.\n' + address,
+    )
+    if (progress) progress.enter(url)
+    else openBrowser(address)
+    return
+  }
   console.log('Breakline online lobby\n' + url)
   if (process.argv.includes('--open')) openBrowser(url)
 }
@@ -92,7 +102,7 @@ const relayEnvironment = () => {
   return env
 }
 
-async function connectRelay(tool, game, signal, announce) {
+async function connectRelay(tool, game, signal, announce, progress) {
   const tunnel = spawn(
     tool,
     ['tunnel', '--no-autoupdate', '--metrics', '127.0.0.1:0', '--url', game.origin],
@@ -118,6 +128,7 @@ async function connectRelay(tool, game, signal, announce) {
     checking = true
     clearTimeout(startup)
     const url = address + game.prefix
+    progress?.show('Checking your private link')
     try {
       const available = await ready(url, stopped)
       if (stopped.aborted) return
@@ -164,7 +175,7 @@ async function host(control) {
       await unlink(control)
     }
   }
-  let url, game
+  let url, game, progress
   const session = new AbortController()
   const { signal } = session
   const listener = createServer((s) => {
@@ -180,14 +191,25 @@ async function host(control) {
     if (signal.aborted) return
     session.abort()
     listener.close()
+    progress?.close()
     game?.stop()
   }
   listener.listen(control)
   await once(listener, 'listening')
   for (const event of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.once(event, stop)
   try {
+    if (quick) {
+      progress = await launchPage().catch(() => null)
+      if (signal.aborted) {
+        progress?.close()
+        return
+      }
+      if (progress) openBrowser(progress.address)
+      console.log('BREAKLINE   /   Keep this window open during your game.')
+    }
     console.log('Opening a temporary online game through Cloudflare.')
     console.log('Anyone with the full link can play. Share it privately.')
+    progress?.show('Preparing the Cloudflare connection')
     const tool = await relayClient(local, signal)
     if (signal.aborted) return
     game = await startOnlineGame()
@@ -200,18 +222,27 @@ async function host(control) {
         console.log('Retrying the connection…')
         await delay(3500, undefined, { signal })
       }
-      const opened = await connectRelay(tool, game, signal, (link) => {
-        url = link
-        reveal(link)
-        console.log(
-          'Share the lobby for separate rooms. Choose Create room and Copy link for one opponent.',
-        )
-        console.log(
-          'Keep this computer awake and online. Use Stop Online or Control+C here to end hosting.',
-        )
-      })
+      progress?.show(attempt ? 'Retrying your connection' : 'Connecting to Cloudflare')
+      const opened = await connectRelay(
+        tool,
+        game,
+        signal,
+        (link) => {
+          url = link
+          reveal(link, progress)
+          console.log(
+            quick
+              ? 'In the game, choose Copy link and send it to your friend. Both players click Ready up.'
+              : 'Share the lobby for separate rooms. Choose Create room and Copy link for one opponent.',
+          )
+          console.log(
+            'Keep this computer awake and online. Use Stop Online or Control+C here to end hosting.',
+          )
+        },
+        progress,
+      )
       if (opened && !signal.aborted)
-        throw Error('The connection ended. Start Play Online to get a fresh lobby link.')
+        throw Error('The connection ended. Start the launcher again for a fresh link.')
     }
     if (!signal.aborted)
       throw Error('The temporary lobby could not start. Check your connection and try again.')
@@ -233,7 +264,7 @@ async function main() {
   }
   if (existing?.url) return reveal(existing.url)
   if (existing)
-    return console.log('The lobby is starting. Open Play Online again in a few minutes.')
+    return console.log('The game is starting in the first window. Keep that window open.')
   if (process.argv.includes('--url')) throw Error('No online game is running.')
   await host(control)
 }

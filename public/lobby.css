@@ -613,6 +613,73 @@
     0 1px 5px #03121b,
     0 1px 14px #03121b;
 }
+/* The private invitation is the main action until the second seat is filled. */
+#menu[data-inviting] #invite {
+  grid-template-columns: 35% minmax(0, 1fr);
+}
+#menu[data-inviting] #copy {
+  min-width: 0;
+  min-height: clamp(48px, 7.25vh, 60px);
+  border: none;
+  background: var(--bright);
+  color: #112027;
+  font-size: 17px;
+  font-weight: 750;
+}
+#menu[data-inviting] #copy:hover {
+  background: #e3ff89;
+}
+#menu[data-inviting] .actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+}
+#menu[data-inviting] .actions :is(#action, #practice, #leave) {
+  min-width: 0;
+  min-height: 44px;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 6px;
+  color: var(--paper);
+  background: #0e1a20bf;
+  border: 1px solid #ebffff61;
+  font-size: 14px;
+  font-weight: 625;
+}
+#menu[data-inviting] .actions :is(#action, #practice, #leave):hover {
+  background: #2d4550;
+}
+#menu[data-inviting] .actions #action b {
+  display: none;
+}
+@media (max-width: 520px) {
+  #menu[data-inviting] #type {
+    text-wrap: balance;
+    letter-spacing: 0.07em;
+  }
+  #menu[data-inviting] #invite {
+    grid-template-columns: 43% minmax(0, 1fr);
+  }
+  #menu[data-inviting] #copy {
+    padding-inline: 6px;
+    font-size: 15px;
+  }
+  #menu[data-inviting] #link {
+    font-size: 12px;
+  }
+  #menu[data-inviting] .actions {
+    gap: 6px;
+  }
+  #menu[data-inviting] .actions #practice kbd {
+    display: none;
+  }
+}
+@media (max-width: 365px) {
+  #menu[data-inviting] .actions :is(#action, #practice, #leave) {
+    padding-inline: 2px;
+    font-size: 12px;
+  }
+}
 #panel {
   width: min(700px, 95vw);
   padding: clamp(15px, 2vw, 24px);

@@ -96,7 +96,14 @@ function projector(scene) {
   }
 }
 export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onImpact) {
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
+  // Prefer the discrete GPU on dual-graphics PCs. The browser and OS retain
+  // device selection, including fallback to integrated graphics.
+  const renderer = new T.WebGLRenderer({
+    canvas,
+    powerPreference: 'high-performance',
+    antialias: true,
+    preserveDrawingBuffer: true,
+  })
   renderer.setPixelRatio(Math.min(1.5, devicePixelRatio))
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap

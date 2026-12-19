@@ -33,14 +33,28 @@ import { characterPreview } from './watch.js'
 import { challengeReplay } from './replay.js'
 import { touchControls } from './touch.js'
 const $ = (id) => document.getElementById(id)
-const baseline = new URLSearchParams(location.search).has('blockout')
+const query = new URLSearchParams(location.search)
+const online = location.pathname.startsWith('/friends/')
+const launch = online && query.has('host-room')
+const quickStart =
+  launch &&
+  !['practice', 'challenge', 'watch', 'look', 'loadout', 'crosshair', 'mouse', 'keybinds'].some(
+    (mode) => query.has(mode),
+  )
+if (launch) {
+  // Consume this launch request before opening a socket. Reloads must join
+  // the reserved seat, and leaving must return to the ordinary lobby.
+  const url = new URL(location.href)
+  url.searchParams.delete('host-room')
+  history.replaceState(history.state, '', url)
+}
+const baseline = query.has('blockout')
 const pilot = baseline
   ? null
   : await loadCenter().catch((err) => {
       console.warn('Cover unavailable, using blockout.', err)
       return null
     })
-const query = new URLSearchParams(location.search)
 let mapId = validMap(query.get('map')) ? query.get('map') : 'spillway'
 let views = viewsFor(mapId)
 const loadoutKey = 'breakline.loadout'
@@ -71,11 +85,11 @@ if (pilot && !query.has('classic')) {
 }
 const version = preview ? currentVersion : pilot ? '0.2.0' : '0.1.0'
 $('world').dataset.build = version
-const online = location.pathname.startsWith('/friends/')
 const mac = /Mac/.test(navigator.platform)
 const launcherExtension = mac ? '.command' : /Win/.test(navigator.platform) ? '.cmd' : '.sh'
 const local = !online && ['localhost', '127.0.0.1'].includes(location.hostname)
 if (online) {
+  $('invite').prepend($('copy'))
   $('review')?.remove()
   $('hear-steps')?.remove()
   const share = document.createElement('button')
@@ -461,6 +475,7 @@ function display() {
   $('extras').hidden = !s || !connected || !!s.challenge
   $('leave').hidden = !s || !connected
   $('invite').hidden = !connected || !waiting || !!s?.practice || !!s?.challenge
+  menu.toggleAttribute('data-inviting', online && !$('invite').hidden)
   $('action').disabled = false
   let title = 'Breakline',
     type = online ? 'Online 1v1   /   First to 5' : 'Private 1v1   /   First to 5',
@@ -487,6 +502,16 @@ function display() {
         : 'The room is no longer available. Create a fresh invitation.'
     action = home
     button = 'Back to start'
+    if (warning === 'Room not confirmed') {
+      type = 'Connection lost'
+      sub = 'No invitation arrived. Check your connection and try again.'
+      button = 'Try again'
+      action = () => {
+        dead = false
+        warning = ''
+        connect(true)
+      }
+    }
     if (warning === 'Seat busy') {
       title = 'Seat in use'
       sub =
@@ -533,7 +558,7 @@ function display() {
           launcherExtension +
           '.'
         : online
-          ? 'Send this room link to one friend. They can join from any network.'
+          ? 'Send this private link to one friend on any network.'
           : 'Send the link to one friend on the same trusted Wi-Fi. Keep this window open.'
       button = 'Explore map'
       localText =
@@ -541,7 +566,7 @@ function display() {
         (local
           ? 'Open the link in another browser window to try both seats here.'
           : online
-            ? 'Keep this tab open while you wait. Both players choose Ready up to start.'
+            ? 'Keep this tab open. When your friend joins, both choose Ready up.'
             : 'Explore the map while you wait. You can both ready up when your friend joins.')
     }
     if (s.practice) {
@@ -719,12 +744,15 @@ function connect(create = false) {
   endpoint.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
   socket = new WebSocket(endpoint.href)
   display()
-  socket.onopen = () =>
+  let requestedRoom = false
+  socket.onopen = () => {
+    requestedRoom = quickStart && create
     send(
       create
         ? { type: 'create', map: mapId, challenge: challengeRequested }
         : { type: 'join', id: room, token: seatToken },
     )
+  }
   let firstSnapshot = true
   socket.onmessage = ({ data }) => {
     const m = JSON.parse(data)
@@ -774,6 +802,12 @@ function connect(create = false) {
     connected = false
     replay.reset()
     unlock()
+    // A create may have succeeded even if its response was lost. Without a
+    // room ID we can only create another room, so let the host choose to retry.
+    if (requestedRoom && !room && !dead) {
+      dead = true
+      warning = 'Room not confirmed'
+    }
     display()
     if (!dead) retry = setTimeout(() => connect(!room), retrySeatUntil ? 500 : 1200)
   }
@@ -1016,7 +1050,8 @@ $('copy').onclick = async () => {
     }
   }
   const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘C' : 'Ctrl+C'
-  text('copy', copied ? 'Copied ✓' : touch.enabled ? 'Link selected' : 'Press ' + shortcut)
+  const success = online ? 'Link copied ✓' : 'Copied ✓'
+  text('copy', copied ? success : touch.enabled ? 'Link selected' : 'Press ' + shortcut)
   if (!copied && touch.enabled) {
     $('local').hidden = false
     text('local', 'Touch and hold the selected link, then choose Copy.')
@@ -1381,7 +1416,8 @@ addEventListener('keydown', (e) => {
     !$('action').disabled
   ) {
     e.preventDefault()
-    action()
+    if (menu.hasAttribute('data-inviting')) $('copy').click()
+    else action()
     return
   }
   if (state && connected && e.shiftKey && (code === 'KeyG' || (!active && code === 'KeyD'))) {
@@ -1740,6 +1776,7 @@ addEventListener('hashchange', () => {
   if (location.hash.slice(1) !== room) location.reload()
 })
 if (room) connect()
+else if (quickStart) connect(true)
 else {
   display()
   if (query.has('challenge')) $('challenge').focus()
