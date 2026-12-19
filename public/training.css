@@ -62,6 +62,7 @@
 .train-panel footer,
 .train-settings,
 .train-tabs,
+#train-series,
 #train-level {
   display: flex;
   align-items: center;
@@ -170,14 +171,23 @@
   margin-block: 19px;
   flex-wrap: wrap;
 }
+#train-series,
 #train-level {
   gap: 4px;
+}
+#series-label {
+  margin-right: 7px;
+}
+#train-series button {
+  min-width: 38px;
+  padding: 9px 11px;
 }
 #train-level button,
 #training-map {
   font: 650 14px system-ui;
   padding: 9px 14px;
 }
+#train-series button[aria-pressed='true'],
 #train-level button[aria-pressed='true'] {
   color: var(--paper);
   background: #42555f;
@@ -277,6 +287,20 @@
   color: var(--bright);
   font-size: 38px !important;
 }
+#range-intermission {
+  position: absolute;
+  inset: auto 0 25%;
+  margin: auto;
+  width: fit-content;
+  max-width: 95%;
+  text-align: center;
+  padding: 8px 16px;
+  background: #091720ee;
+  color: var(--paper);
+  font: 700 clamp(16px, 3vw, 24px) Barlow;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
 #range-callout {
   position: absolute;
   inset: 28% 0 auto;
@@ -315,6 +339,12 @@
 #range-report {
   width: min(540px, 94vw);
 }
+#range-total {
+  white-space: nowrap;
+}
+#range-record {
+  text-align: right;
+}
 #range-report header {
   margin-top: 12px;
 }
@@ -325,6 +355,30 @@
 }
 #range-stats b {
   font-size: 34px;
+}
+#range-history {
+  width: 100%;
+  font: 550 14px system-ui;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  margin-bottom: 15px;
+  border-collapse: collapse;
+}
+#range-history th:first-child {
+  text-align: left;
+}
+#range-history th,
+#range-history td {
+  padding: 6px 9px;
+}
+#range-history tbody tr {
+  border-top: 1px solid #ffffff20;
+}
+#range-history thead {
+  color: #bdd1db;
+  font: 700 16px Barlow;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 #range-report footer button {
   min-width: 0;
@@ -354,8 +408,10 @@
   #train-go {
     min-width: 0;
     font-size: 18px;
+    white-space: nowrap;
     padding: 12px;
   }
+  #train-series button,
   #train-level button,
   #training-map {
     font-size: 13px;
@@ -468,5 +524,68 @@
 @media (pointer: coarse), (max-width: 560px) {
   #range-controls {
     display: none;
+  }
+}
+
+@media (max-height: 650px) and (max-width: 620px) {
+  .train-panel {
+    padding: 10px 12px;
+  }
+  .train-tabs,
+  .train-settings {
+    margin-block: 7px;
+  }
+  #training-options svg {
+    display: none;
+  }
+  #training-options button {
+    gap: 3px;
+    padding: 10px 8px;
+  }
+  .train-panel footer {
+    padding-top: 10px;
+  }
+  #train-meta {
+    font-size: 14px;
+  }
+}
+@media (max-height: 370px) and (min-width: 520px) {
+  .train-panel {
+    padding: 6px 12px;
+  }
+  #training-options button,
+  #training-options[data-bots='true'] button {
+    padding-block: 6px;
+  }
+  .train-tabs {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 0;
+  }
+  .train-settings {
+    margin-block: 6px;
+  }
+  #range-history {
+    margin-bottom: 3px;
+    font-size: 12px;
+  }
+  #range-history td,
+  #range-history th {
+    padding-block: 2px;
+  }
+  #range-stats {
+    padding-block: 3px;
+    margin-block: 5px;
+  }
+  #range-stats b {
+    font-size: 22px;
+  }
+  #range-report header {
+    margin-top: 3px;
+  }
+  #range-report footer button {
+    padding-block: 9px;
   }
 }

@@ -38,7 +38,11 @@ export function flagUI(send, refresh) {
     if (!state || ['warmup', 'ready', 'match'].includes(state.phase)) {
       const size =
         state?.teamSize ?? el('team-size').querySelector('[aria-pressed="true"]')?.dataset.size ?? 1
-      title(el('type'), 'Flare  /  ' + size + 'v' + size + '  /  Capture the flag')
+      title(
+        el('match-kind'),
+        'Flare  /  ' + size + 'v' + size + '  /  Capture the flag' +
+          (state && el('round-choice').hidden ? '  /  First to ' + state.config.goal : ''),
+      )
       if (state?.phase === 'ready') {
         title(
           el('local'),

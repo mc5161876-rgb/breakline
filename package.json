@@ -1,6 +1,6 @@
 {
   "name": "breakline",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -19,6 +19,7 @@
     "review:invite": "node test/invite-ui.js",
     "review:wifi": "node test/wifi-ui.js",
     "review:vision": "node test/bot-vision-ui.js",
+    "review:series": "node test/rounds-ui.js && node test/aim-sets-ui.js",
     "review:training": "node test/training-ui.js",
     "review:challenge": "node test/challenge-ui.js"
   },

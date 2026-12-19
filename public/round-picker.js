@@ -78,6 +78,7 @@ export function roundPicker({ choose, toggle, confirm, hint, utility }) {
           <div class="eyebrow"></div>
           <h2 id="pick-title" tabindex="-1">Choose your primary</h2>
         </div>
+        <div class="pick-score" hidden></div>
         <div class="pick-clock" role="timer" aria-atomic="true">
           Auto-select in <strong></strong>
           <span aria-hidden="true"></span>
@@ -144,6 +145,7 @@ export function roundPicker({ choose, toggle, confirm, hint, utility }) {
     grenades = false,
     utilities = ['smoke', 'flash'],
     round,
+    roundSummary,
     capacity = duelDefaults.capacity,
     damage,
     mapName,
@@ -157,6 +159,11 @@ export function roundPicker({ choose, toggle, confirm, hint, utility }) {
         clock.style.setProperty('--left', tick / duration)
         clock.style.setProperty('--segment', 100 / duration + '%')
       }
+    }
+    if (roundSummary !== last.roundSummary) {
+      const status = find('.pick-score')
+      status.hidden = !roundSummary
+      status.textContent = roundSummary || ''
     }
     if (last.mapName !== mapName || last.mode !== mode) {
       find('.eyebrow').textContent = [mode, mapName].filter(Boolean).join('  /  ')
@@ -215,7 +222,7 @@ export function roundPicker({ choose, toggle, confirm, hint, utility }) {
         range.hidden = !info.range
       }
     }
-    last = { style, suppressed, tick, duration, mode, capacity, damage, mapName, grenades }
+    last = { style, suppressed, tick, duration, mode, capacity, damage, mapName, grenades, roundSummary }
   }
 
   return {

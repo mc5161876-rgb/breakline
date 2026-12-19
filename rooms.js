@@ -1,4 +1,5 @@
-import { Hunt } from './hunt.js'
+import { Hunt, validSeries } from './hunt.js'
+import { validGoal } from './game.js'
 import { GodDuel } from './god-bot.js'
 import { snapshotTicks } from './public/duel.js'
 import { randomBytes } from 'node:crypto'
@@ -167,6 +168,10 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
         const challenge = m.challenge === true
         const training = m.hunt === 'hunt' || m.hunt === 'sweep'
         if (m.hunt != null && (!training || challenge)) return reject('Invalid drill')
+        if (training && m.series !== undefined && !validSeries(m.series))
+          return reject('Invalid series')
+        if (!training && !challenge && m.goal !== undefined && !validGoal(m.goal))
+          return reject('Invalid goal')
         const size = training ? 4 : challenge || m.teamSize === undefined ? 1 : m.teamSize
         if (!validTeamSize(size)) return reject('Invalid team size')
         room = {
@@ -174,10 +179,10 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
           solo: challenge || training,
           seats: Array(2 * size).fill(null),
           game: training
-            ? new Hunt(m.map, m.hunt, m.difficulty)
+            ? new Hunt(m.map, m.hunt, m.difficulty, m.series)
             : challenge
               ? new GodDuel(m.map)
-              : new Game(m.map, size, m.mode),
+              : new Game(m.map, size, m.mode, m.goal),
         }
         all.set(id, room)
       } else if (m.type === 'join') {

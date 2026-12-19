@@ -31,6 +31,7 @@ import { matchSound } from './match-sound.js'
 import { viewsFor, overview } from './views.js'
 import { maps } from './maps.js'
 import { shotBloom, shotPulse } from './balance.js'
+import { pickSummary, roundUI, setReport } from './rounds.js'
 import { roundPicker } from './round-picker.js'
 import { primaryChoices } from './gear-names.js'
 import { characterPreview } from './watch.js'
@@ -272,16 +273,20 @@ const send = (m) => {
   if (socket?.readyState === 1) socket.send(JSON.stringify(m))
 }
 const flags = flagUI(send, display)
+const rounds = roundUI(roomDefaults.goal, (goal) => {
+  if (state && connected && !me) send({ type: 'settings', values: { goal } })
+  else display()
+})
 const trainer = training({
   world, scene, prefs, ctx, sound, controls, freeCursor,
   showHome() {
     dirty = true
     display()
   },
-  launchBots(map, hunt, difficulty) {
+  launchBots(map, hunt, difficulty, series) {
     if (room || state || socket || picking) return
     setMap(map)
-    huntRequested = {hunt, difficulty}
+    huntRequested = { hunt, difficulty, series }
     connect(true)
   },
 })
@@ -414,6 +419,7 @@ function pickerModel() {
   return {
     ...scene.view.status(),
     round: state?.round,
+    roundSummary: pickSummary(state, me),
     seconds: state?.phase === 'countdown' ? state.left : null,
     grenades: utilityAllowed(),
     utilities,
@@ -523,6 +529,8 @@ function display() {
   if (s) teamSize = s.teamSize ?? 1
   const sizeName = teamSize + 'v' + teamSize
   const hostAlone = waiting && me === 0 && occupied(s) === 1 && !s.reserved?.some(Boolean)
+  const chooseGoal = onStart || (hostAlone && connected && !s.practice)
+  rounds.update(s, me, chooseGoal)
   $('team-size').hidden = !onStart && !(hostAlone && connected && !s.practice)
   if (!$('team-size').hidden)
     for (const b of $('team-size').children) b.setAttribute('aria-pressed', Number(b.dataset.size) === teamSize)
@@ -571,7 +579,7 @@ function display() {
   menu.toggleAttribute('data-inviting', online && !$('invite').hidden)
   $('action').disabled = false
   let title = 'Breakline',
-    type = (online ? 'Online ' : 'Private ') + sizeName + '   /   First to 5',
+    type = (online ? 'Online ' : 'Private ') + sizeName,
     sub = 'Choose an arena and invite a friend, or practice solo.',
     button = 'Create room'
   const canPractice = !dead && !teams && (s?.mode ?? flags.mode(mapId)) !== 'flag' &&
@@ -645,8 +653,7 @@ function display() {
       '   /   Player 0' +
       (me + 1) +
       (scene.view ? '  ' + scene.view.status().character : '') +
-      '   /   First to ' +
-      s.config.goal
+      (chooseGoal ? '' : '   /   First to ' + s.config.goal)
     title = 'In progress'
     sub = 'The round keeps running while this menu is open.'
     button = 'Resume'
@@ -699,7 +706,8 @@ function display() {
       const count = occupied(s)
       const total = s.players.length
       const votes = s.ready.filter(Boolean).length
-      type = sizeName + '  /  ' + tag(me) + '  /  ' + maps[mapId].name
+      type = sizeName + '  /  ' + tag(me) + '  /  ' + maps[mapId].name +
+        (chooseGoal ? '' : '  /  First to ' + s.config.goal)
       if (waiting) {
         title = 'Room open'
         sub = count + ' of ' + total + ' connected. ' + (local ? 'This invite works on this computer only.' : 'Share this link with the other players.')
@@ -787,7 +795,7 @@ function display() {
     }
   }
   if (s?.hunt && connected) {
-    const report = huntReport(s)
+    const report = setReport(s, huntReport(s))
     type = maps[mapId].name + '   /   ' + report.name
     $('extras').hidden = $('invite').hidden = $('arena-heading').hidden = true
     $('leave').textContent = 'Change drill'
@@ -806,7 +814,7 @@ function display() {
   }
   $('sub').hidden = onStart
   $('local').hidden = !localText || (onStart && !!preview)
-  text('type', type)
+  text('match-kind', type)
   text('title', title)
   text('sub', sub)
   text('local', localText)
@@ -993,6 +1001,7 @@ function connect(create = false) {
             map: mapId,
             mode: challengeRequested || startPractice ? undefined : flags.mode(mapId),
             challenge: challengeRequested,
+            goal: huntRequested || challengeRequested || startPractice ? undefined : rounds.goal,
             ...huntRequested,
             resumeHost: quickStart && !challengeRequested && !huntRequested,
           }
@@ -1101,13 +1110,18 @@ function update(m, firstSnapshot) {
     !ending &&
     old.phase === 'live' &&
     active &&
-    (m.mode === 'flag' || m.players.some((player) => !player.hp))
+    (!m.challenge || m.players.some((player) => !player.hp))
   ) {
     ending = roundEnd(m, me, arrived, yaw, pitch)
     if (m.hunt) {
-      const report = huntReport(m)
+      const report = setReport(m, huntReport(m))
       ending.report.title = report.title
       ending.report.detail = report.summary
+    } else if (m.mode !== 'flag' && !m.challenge && m.players.every((p) => p.hp)) {
+      const won = m.winner === me % 2
+      const stage = m.phase === 'match' ? 'Match' : 'Round'
+      ending.report.title = m.winner < 0 ? 'Draw' : stage + (won ? ' won' : ' lost')
+      ending.report.detail = m.winner < 0 ? 'Time up · Equal health' : 'Time up · Most health remaining'
     } else if (m.teamSize > 1 && m.mode !== 'flag') {
       ending.report.title = m.winner < 0 ? 'Draw' : side(m.winner) + ' wins'
       ending.report.detail = m.scores[me % 2] + ' – ' + m.scores[1 - me % 2] + '  ·  ' + tag(me)
@@ -1239,6 +1253,7 @@ function update(m, firstSnapshot) {
     showLook(false)
   }
   if (m.phase === 'live' && old?.phase !== 'live') {
+    if (active && old?.phase === 'countdown') rounds.announce(m, me)
     // At the deadline the room owns the final choice, even if a click arrived late.
     const accepted = m.appearance[me] ?? { style: 'Delta', suppressed: false }
     if (scene.view) {
@@ -1776,7 +1791,7 @@ addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closeWatch()
     return
   }
-  if (!active && e.target.matches?.('input:not([type=checkbox]), textarea, [contenteditable]'))
+  if (!active && e.target.matches?.('select, input:not([type=checkbox]), textarea, [contenteditable]'))
     return
   const code = keyboardCode(e)
   const id = controls.action(code)

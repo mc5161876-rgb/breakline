@@ -112,10 +112,15 @@ function droppedFlag({ x, y, z }) {
   return { x, y: level, z, carrier: null, returnTicks: 10 * ticksPerSecond }
 }
 
+const maxGoal = 15
+export const validGoal = (goal) => Number.isInteger(goal) && goal >= 1 && goal <= maxGoal
+
 export class Game {
+  history = ''
   scores = [0, 0]
   config = { ...defaults }
-  constructor(map, teamSize = 1, mode = 'elimination') {
+  constructor(map, teamSize = 1, mode = 'elimination', goal) {
+    if (validGoal(goal)) this.config.goal = this.next.goal = goal
     this.teamSize = [1, 2, 3, 4].includes(teamSize) ? teamSize : 1
     this.map = validMap(map) ? map : 'spillway'
     this.mode = this.map === 'flare' && mode === 'flag' ? 'flag' : 'elimination'
@@ -164,9 +169,13 @@ export class Game {
     this.picks[i] = defaultUtilities()
     this.appearance[i] = null
     this.online[i] = false
+    this.clearScoreboard()
+    this.reset('warmup')
+  }
+  clearScoreboard() {
+    this.history = ''
     this.scores = [0, 0]
     this.round = 1
-    this.reset('warmup')
   }
   // A rule edit can arrive before a point is awarded. Recheck at the
   // round boundary so a score can never meet the new goal retroactively.
@@ -442,7 +451,7 @@ export class Game {
     if (m.type === 'settings' && i === 0) {
       if (typeof m.values?.grenades === 'boolean') this.next.grenades = m.values.grenades
       for (const [k, min, max, step] of [
-        ['goal', 1, 15, 1],
+        ['goal', 1, maxGoal, 1],
         ['pickSeconds', 3, 12, 1],
         ['seconds', 30, 180, 5],
         ['speed', 3, 8, 0.1],
@@ -484,10 +493,7 @@ export class Game {
     ) {
       this.ready[i] = true
       if (this.ready.every(Boolean)) {
-        if (this.phase === 'match') {
-          this.round = 1
-          this.scores = [0, 0]
-        }
+        if (this.phase === 'match') this.clearScoreboard()
         this.reset('countdown')
       }
     }
@@ -530,6 +536,9 @@ export class Game {
     for (const p of this.players) p.utility = null
     this.players.forEach((_, seat) => this.stopBurst(seat))
     this.winner = i
+    // Keep the last 32 outcomes even if repeated draws extend a match.
+    // Scores and the round number stay independent of this display window.
+    this.history = (this.history + (i < 0 ? 'D' : i)).slice(-32)
     if (i >= 0) this.scores[i]++
     this.phase = i >= 0 && this.scores[i] >= this.config.goal ? 'match' : 'result'
     this.ticks = 150
@@ -768,6 +777,7 @@ export class Game {
       players,
       ready,
       scores,
+      history: this.history,
       config,
       next,
       phase,

@@ -39,6 +39,12 @@ For a group, use **Game → Extras → Open Lobby** and choose **Copy lobby link
 
 Open **Game → Extras → Play Solo**. Choose **Free practice** for a stationary or moving dummy, or **God Bot** for one life against a fast opponent. In the challenge, beat the bot and survive within 45 seconds. God Bot carries a Gold Deagle. A red outline tracks God Bot through walls. Stripes mark the parts behind cover, where shots are blocked. Only the human player gets this view in the challenge. You can watch the final four seconds from either player's perspective.
 
+### Rounds
+
+Choose **First to** above the title before inviting friends. Set the number of round wins needed from 1 to 15. The default is five. Each round starts with a loadout pick. The score shows match point and the deciding round. A draw awards no point. The results list shows the last 32 rounds from your perspective, with **W** for win, **L** for loss and **D** for draw. A rematch clears the list.
+
+In **Training**, choose 1, 3 or 5 aim rounds. Every round lasts 30 seconds with four seconds to reset between rounds. The recap shows each round and your combined score. For **Map sweep** and **Bot hunt**, choose **Best of** 1, 3 or 5. Each round starts with four fresh bots, one life and two minutes. Clear the map to win a round. The set ends when either side has enough wins. God Bot stays a single challenge.
+
 ### Training
 
 Choose **Training** from the main menu. In an empty room, the host can open **Training ↗** in a separate tab. The room stays open.

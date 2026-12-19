@@ -126,13 +126,20 @@ function sentry(p, origin, options, random) {
   }
 }
 
+export const validSeries = (n) => n === 1 || n === 3 || n === 5
+const totals = () => ({ kills: 0, total: 0, headshots: 0, shots: 0, hits: 0, ticks: 0 })
+const report = ({ ticks, ...stats }) => ({ ...stats, elapsed: Math.round((ticks * 100) / 60) / 100 })
+
 export class Hunt extends Game {
-  constructor(map, mode, difficulty) {
-    super(map, 4)
+  summary = totals()
+  constructor(map, mode, difficulty, series = 1) {
+    const length = validSeries(series) ? series : 1
+    super(map, 4, 'elimination', (length + 1) / 2)
+    this.series = length
     this.drill = mode === 'sweep' ? 'sweep' : 'hunt'
     this.difficulty =
       typeof difficulty === 'string' && Object.hasOwn(settings, difficulty) ? difficulty : 'normal'
-    Object.assign(this.next, { goal: 1, seconds: 120, pickSeconds: 4, regen: 0 })
+    Object.assign(this.next, { seconds: 120, pickSeconds: 4, regen: 0 })
     for (const seat of seats) this.appearance[seat] = { style: 'Swift', suppressed: false }
     // The simulation expects a full roster for ready votes. Even-numbered
     // placeholders stay dead and rooms.js never advertises them as online.
@@ -143,6 +150,10 @@ export class Hunt extends Game {
     if (i !== 0) return
     super.connect(i)
     this.ready.fill(true, 1)
+  }
+  clearScoreboard() {
+    super.clearScoreboard()
+    this.summary = totals()
   }
   reset(phase) {
     super.reset(phase)
@@ -195,7 +206,21 @@ export class Hunt extends Game {
     // Timing out with higher health or trading the last kill is still a loss.
     const clear = this.players[0].hp && seats.every((seat) => !this.players[seat].hp)
     super.finish(clear ? 0 : 1)
+    // Only bank finished rounds. Reconnecting restarts an interrupted
+    // round, but preserves the series score and already banked stats.
+    const round = this.roundStats()
+    for (const key of Object.keys(round)) this.summary[key] += round[key]
     this.ready.fill(true, 1)
+  }
+  roundStats() {
+    return {
+      kills: seats.filter((i) => !this.players[i].hp).length,
+      total: seats.length,
+      headshots: seats.filter((i) => this.players[i].fatal?.zone === 'head').length,
+      shots: this.players[0].shot,
+      hits: this.hits,
+      ticks: this.elapsed,
+    }
   }
   state() {
     return {
@@ -203,12 +228,8 @@ export class Hunt extends Game {
       hunt: {
         mode: this.drill,
         difficulty: this.difficulty,
-        kills: seats.filter((i) => !this.players[i].hp).length,
-        total: seats.length,
-        headshots: seats.filter((i) => this.players[i].fatal?.zone === 'head').length,
-        elapsed: Math.round((this.elapsed * 100) / 60) / 100,
-        shots: this.players[0].shot,
-        hits: this.hits,
+        ...report(this.roundStats()),
+        ...(this.series > 1 && { series: this.series, summary: report(this.summary) }),
       },
     }
   }

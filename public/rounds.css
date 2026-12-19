@@ -1,0 +1,223 @@
+#menu #type {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+#menu #type:has(#round-choice:not([hidden])) {
+  flex-wrap: nowrap;
+}
+#menu #round-choice {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  padding: 6px 10px;
+  color: #e2ff81;
+  font:
+    700 15px/1 Barlow,
+    sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  margin: 0;
+  border: 1px solid #caf75687;
+  border-radius: 4px;
+  background: #0c1c22ee;
+  cursor: pointer;
+}
+#menu #round-choice:after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+#menu #round-choice:focus-within,
+#menu #round-choice:hover {
+  color: #0d181f;
+  background: var(--bright);
+  outline: 2px solid #ffffffaa;
+  outline-offset: 2px;
+}
+#round-goal {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  font: 600 16px system-ui;
+}
+#round-log {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  font:
+    700 15px/1 Barlow,
+    sans-serif;
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
+  margin: 0 0 17px;
+}
+#round-log strong {
+  margin-right: 8px;
+}
+#round-log span {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 24px;
+  border-radius: 3px;
+  background: #344751;
+  color: #fff;
+}
+#round-log [data-result='W'] {
+  background: var(--bright);
+  color: #0c1c22;
+}
+#round-log [data-result='L'] {
+  color: #ffe7de;
+  background: #6f3027;
+  border: 1px solid #ff9c78;
+}
+#round-progress {
+  display: block;
+  grid-column: 1/-1;
+  white-space: pre;
+  padding: 3px 8px 4px;
+  text-align: center;
+  font:
+    700 13px/1.1 Barlow,
+    sans-serif;
+  letter-spacing: 0.085em;
+  text-transform: uppercase;
+  color: #f5f7ee;
+  background: #0a1720f2;
+  border-top: 1px solid #ffffff2b;
+}
+#round-progress[data-point] {
+  background: #d3fb52;
+  color: #061720;
+  text-shadow: none;
+}
+#round-call {
+  position: absolute;
+  left: 50%;
+  top: 26%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90%;
+  text-align: center;
+  background: linear-gradient(90deg, transparent, #04131ced 16% 84%, transparent);
+  padding: 6px 50px 7px;
+  color: #fff;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+  font:
+    italic 800 clamp(18px, 3.2vh, 36px)/1 Barlow,
+    sans-serif;
+  text-shadow: 0 1px 5px #04131c;
+  animation: round-enter 1.6s ease-out both;
+}
+@keyframes round-enter {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 4px);
+  }
+  12%,
+  74% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -4px);
+  }
+}
+#round-next {
+  display: block;
+  margin: 9px auto 0;
+  font:
+    700 15px Barlow,
+    sans-serif;
+  letter-spacing: 0.14em;
+  color: #fff;
+}
+#round-picker .pick-score {
+  color: #e4ff95;
+  border-inline: 1px solid #d4fb5277;
+  background: linear-gradient(90deg, #16261f77, #23352eaa, #16261f77);
+  padding: 9px 20px;
+  font:
+    700 clamp(16px, 1.65vw, 26px)/1 Barlow,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  white-space: pre;
+  text-align: center;
+}
+@media (max-width: 900px) {
+  #round-picker .pick-score {
+    font-size: 16px;
+    padding: 8px;
+    white-space: normal;
+  }
+  #round-picker header:has(.pick-score:not([hidden])) #pick-title {
+    font-size: clamp(22px, 4vw, 34px);
+  }
+}
+@media (max-width: 560px) {
+  #round-picker header:has(.pick-score:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 5px;
+  }
+  #round-picker .pick-score {
+    grid-area: 2 / 1 / 3 / -1;
+    padding: 5px;
+  }
+  #round-picker .pick-clock {
+    grid-area: 1 / 2;
+  }
+  #menu #round-choice {
+    font-size: 13px;
+    padding: 5px 7px;
+    gap: 6px;
+  }
+  #menu #type {
+    gap: 6px;
+  }
+  #round-log {
+    font-size: 13px;
+    margin-bottom: 9px;
+  }
+  #round-log span {
+    width: 21px;
+    height: 20px;
+  }
+}
+@media (max-height: 620px) {
+  #menu #round-choice {
+    font-size: 13px;
+    padding: 3px 7px;
+  }
+  #round-call {
+    display: none;
+  }
+  #round-progress {
+    font-size: 11px;
+    padding-block: 2px;
+  }
+  #round-next {
+    margin-top: 4px;
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #round-call {
+    animation: none;
+  }
+}

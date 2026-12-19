@@ -34,6 +34,7 @@
     <link rel="preload" as="style" href="./replay.css" />
     <link rel="preload" as="style" href="./touch.css" />
     <link rel="preload" as="style" href="./training.css" />
+    <link rel="preload" as="style" href="./rounds.css" />
   </head>
   <body>
     <section id="startup" aria-labelledby="startup-name">
@@ -56,13 +57,16 @@
         <div><span id="mine-label">YOU</span> <b id="mine">0</b></div>
         <section><small id="round"></small><strong id="time"></strong></section>
         <div><b id="theirs">0</b> <span id="other-label">RIVAL</span></div>
+        <span id="round-progress" hidden></span>
       </div>
+      <div id="round-call" role="status" hidden></div>
       <div id="notice"></div>
       <div id="flag-status" hidden><b aria-hidden="true">↑</b><span></span></div>
       <div id="spectating" role="status" hidden></div>
       <section id="recap" hidden role="status">
         <div><i></i><strong id="outcome"></strong><i></i></div>
         <span id="finisher"></span>
+        <small id="round-next" hidden></small>
       </section>
       <button id="touch-target" type="button" data-pad="target" hidden></button>
       <div id="input-help" role="status"></div>
@@ -143,6 +147,12 @@
           <button data-level="normal">Normal</button>
           <button data-level="hard">Hard</button>
         </div>
+        <div id="train-series" role="group" aria-labelledby="series-label">
+          <span id="series-label">Rounds</span>
+          <button data-series="1">1</button>
+          <button data-series="3">3</button>
+          <button data-series="5">5</button>
+        </div>
       </div>
       <footer>
         <span id="train-meta"></span>
@@ -155,6 +165,7 @@
         <div><b id="range-clock">0:30</b></div>
         <div><small>Accuracy</small><b id="range-accuracy">0%</b></div>
       </div>
+      <div id="range-intermission" hidden role="status"></div>
       <div id="range-callout"></div>
       <div class="range-foot">
         <strong id="range-label"></strong>
@@ -168,6 +179,10 @@
       <div id="range-summary"></div>
       <header><h2 id="range-total"></h2><b id="range-record"></b></header>
       <div id="range-stats"></div>
+      <table id="range-history" aria-label="Round scores" hidden>
+        <thead><tr><th>Round</th><th>Score</th><th>Accuracy</th></tr></thead>
+        <tbody></tbody>
+      </table>
       <footer>
         <button id="range-end">Main menu</button>
         <button id="range-back">Drills</button>
@@ -237,9 +252,16 @@
         </div>
       </nav>
       <article>
-        <div id="type" class="eyebrow">Private match &nbsp; / &nbsp; First to 5</div>
+        <div id="type" class="eyebrow">
+          <span id="match-kind">Private match</span>
+          <label id="round-choice" hidden>
+            <span id="round-target">First to 5</span>
+            <select id="round-goal" aria-label="Round wins needed to win the match"></select>
+          </label>
+        </div>
         <h1 id="title">BREAKLINE</h1>
         <p id="sub">Loading the arena…</p>
+        <div id="round-log" hidden aria-label="Round results"></div>
         <div id="arena-heading">
           <span id="arena-label">Arena</span>
           <div id="team-size" role="group" aria-label="Players per team" hidden>

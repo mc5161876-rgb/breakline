@@ -73,6 +73,12 @@ export function training({
   if (!levels.includes(level)) level = 'normal'
   for (const [id, map] of Object.entries(maps)) arena.add(new Option(map.name, id))
   const recordKey = () => mode + '.' + level
+  const seriesKey = () => (bots(mode) ? 'botSeries' : 'aimSeries')
+  const lengths = {}
+  for (const key of ['aimSeries', 'botSeries']) {
+    const n = Number(read(key))
+    lengths[key] = [3, 5].includes(n) ? n : 1
+  }
   function choose(next) {
     mode = next
     const bot = bots(mode)
@@ -88,10 +94,18 @@ export function training({
     el('train-level').hidden = mode === 'sweep'
     for (const btn of el('train-level').querySelectorAll('button'))
       btn.setAttribute('aria-pressed', btn.dataset.level === level)
+    const series = lengths[seriesKey()]
+    el('series-label').textContent = bot ? 'Best of' : 'Rounds'
+    for (const btn of el('train-series').querySelectorAll('button'))
+      btn.setAttribute('aria-pressed', Number(btn.dataset.series) === series)
     const best = Number(read(recordKey()))
     el('train-meta').textContent = bot
-      ? '2 min  /  4 bots'
-      : '30 sec  /  ' + (best > 0 ? 'Best ' + best : 'Unlimited ammo')
+      ? series === 1
+        ? '2 min  /  4 bots'
+        : 'First to ' + Math.ceil(series / 2) + ' wins  /  2 min per round'
+      : (series > 1 ? series + ' × ' : '') +
+        '30 sec  /  ' +
+        (best > 0 ? 'Best round ' + best : 'Unlimited ammo')
     el('train-go').textContent = 'Start ' + modes[mode][0].toLowerCase() + '   →'
   }
   for (const [id, [name, tip, icon]] of Object.entries(modes)) {
@@ -112,6 +126,11 @@ export function training({
       level = btn.dataset.level
       choose(mode)
     }
+  for (const btn of el('train-series').querySelectorAll('button'))
+    btn.onclick = () => {
+      lengths[seriesKey()] = Number(btn.dataset.series)
+      choose(mode)
+    }
   el('train-aim').onclick = () => choose('flick')
   el('train-bots').onclick = () => choose('hunt')
   el('train-close').onclick = () => panel.close()
@@ -125,11 +144,14 @@ export function training({
     panel.close()
     save('mode', mode)
     save('level', level)
-    if (bots(mode)) launchBots(arena.value, mode, level)
+    save(seriesKey(), lengths[seriesKey()])
+    if (bots(mode)) launchBots(arena.value, mode, level, lengths.botSeries)
     else begin()
   }
 
   let art, run, countdown, paused, locked, pose, lastShot, hitAt, cooldown
+  let rounds, initialBest
+  const roundLabel = () => 'Round ' + (rounds.length + 1) + ' of ' + lengths.aimSeries
   const ongoing = () => run && !paused && !run.done
   const displayRange = (visible) => {
     board.hidden = el('aim').hidden = !visible
@@ -172,6 +194,17 @@ export function training({
   }
   function begin() {
     art ??= rangeArt()
+    rounds = []
+    initialBest = Number(read(recordKey())) || 0
+    startRound()
+    resume()
+  }
+  function startRound() {
+    // Keep pointer lock and the scene across rounds. Reset the simulation,
+    // pose and held inputs so a shot cannot carry into the next round.
+    arrows.clear()
+    fireKeys.clear()
+    finger = null
     run = new Drill(mode, level, innerWidth / innerHeight)
     pose = {
       x: 0,
@@ -189,10 +222,18 @@ export function training({
     scene.view?.cancelGesture()
     lastShot = hitAt = -1000
     cooldown = 0
-    countdown = 2
-    el('range-label').textContent = modes[mode][0] + '  /  ' + title(level)
+    const last = rounds.at(-1)
+    countdown = last ? 4 : 2
+    el('range-label').textContent =
+      modes[mode][0] +
+      '  /  ' +
+      title(level) +
+      (lengths.aimSeries > 1 ? '  /  ' + roundLabel() : '')
     el('range-hint').textContent = modes[mode][1]
-    resume()
+    el('range-intermission').hidden = !last
+    if (last)
+      el('range-intermission').textContent =
+        'Round ' + rounds.length + ' complete  ·  ' + last.score + ' pts  ·  ' + last.accuracy + '%'
   }
   function report() {
     if (!run || result.open) return
@@ -202,21 +243,54 @@ export function training({
     fireKeys.clear()
     if (document.pointerLockElement === world) document.exitPointerLock()
     displayRange(false)
+    const multi = lengths.aimSeries > 1
+    const rows = [...rounds, run]
+    const sum = (key) => rows.reduce((total, r) => total + r[key], 0)
+    const high = (key) => Math.max(...rows.map((r) => r[key]))
+    // Weight by actual attempts, or by elapsed samples in Tracking.
+    const hits = sum('hits'),
+      shots = sum('shots')
+    const accuracy = shots ? Math.round((100 * hits) / shots) : 0
     const best = Number(read(recordKey())) || 0
-    const record = run.done && run.score > best
-    if (record) save(recordKey(), run.score)
+    const record = run.done && high('score') > initialBest
     const track = mode === 'track'
-    el('range-summary').textContent =
-      modes[mode][0] + '  /  ' + title(level) + '  /  ' + (run.done ? '30 sec' : 'Paused')
-    el('range-total').textContent = run.score + ' pts'
-    el('range-record').textContent = record ? 'New best' : best ? 'Best ' + best : ''
+    const progress = multi
+      ? run.done
+        ? rows.length + ' rounds'
+        : roundLabel() + ' · Paused'
+      : run.done
+        ? '30 sec'
+        : 'Paused'
+    el('range-summary').textContent = modes[mode][0] + '  /  ' + title(level) + '  /  ' + progress
+    el('range-total').textContent = sum('score') + ' pts'
+    el('range-record').textContent = record
+      ? 'New best round ' + high('score')
+      : best
+        ? 'Best round ' + best
+        : ''
     el('range-stats').innerHTML =
-      stat(track ? 'On target' : 'Accuracy', run.accuracy + '%') +
-      stat(track ? 'Contact' : 'Cleared', track ? (run.hits / 60).toFixed(1) + 's' : run.kills) +
+      stat(track ? 'On target' : 'Accuracy', accuracy + '%') +
+      stat(track ? 'Contact' : 'Cleared', track ? (hits / 60).toFixed(1) + 's' : sum('kills')) +
       stat(
         track ? 'Best hold' : 'Best streak',
-        track ? (run.bestCombo / 60).toFixed(1) + 's' : run.bestCombo,
+        track ? (high('bestCombo') / 60).toFixed(1) + 's' : high('bestCombo'),
       )
+    const table = el('range-history')
+    table.hidden = !multi
+    if (multi)
+      table.tBodies[0].innerHTML = rows
+        .map(
+          (row, i) =>
+            '<tr><th scope="row">' +
+            (i + 1) +
+            (row === run && !run.done ? ' · Paused' : '') +
+            '</th><td>' +
+            row.score +
+            '</td><td>' +
+            row.accuracy +
+            '%</td></tr>',
+        )
+        .join('')
     el('range-again').textContent = run.done ? 'Play again' : 'Resume'
     result.showModal()
     el('range-again').focus({ preventScroll: true })
@@ -336,6 +410,7 @@ export function training({
     const firing = fireKeys.size > 0
     if (countdown > 0) {
       countdown -= dt
+      el('range-intermission').hidden = countdown <= 2
       text('range-callout', countdown > 0 ? Math.ceil(countdown) : '')
       if (countdown <= 0) sound.play('start')
     } else {
@@ -381,7 +456,13 @@ export function training({
       mode === 'track' ? (run.combo / 60).toFixed(1) + 's hold' : run.combo + ' streak',
     )
     board.style.setProperty('--left', 100 - (run.elapsed * 100) / 30 + '%')
-    if (run.done) report()
+    if (run.done) {
+      if (run.score > (Number(read(recordKey())) || 0)) save(recordKey(), run.score)
+      if (rounds.length + 1 < lengths.aimSeries) {
+        rounds.push(run)
+        startRound()
+      } else report()
+    }
   }
   return {
     open,
