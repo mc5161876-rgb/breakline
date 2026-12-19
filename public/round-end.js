@@ -36,12 +36,28 @@ function opponent(state, me) {
   if (!(state.teamSize > 1)) return 1 - me
   const own = state.players[me].fatal?.owner
   if (Number.isInteger(own) && own !== me) return own
+  if (state.mode === 'infected') {
+    const enemy = state.players.findIndex((p) => p.infected !== state.players[me].infected)
+    return enemy < 0 ? me : enemy
+  }
   const victim = state.players.findIndex((p, i) => i % 2 !== me % 2 && p.fatal?.owner === me)
   return victim >= 0 ? victim : me ^ 1
 }
 
 export function recap(state, me) {
   const down = state.players[me].hp === 0
+  if (state.mode === 'infected') {
+    const count = state.players.filter((p) => !p.infected).length
+    const final = state.phase === 'match'
+    return {
+      title: !final ? 'Infected' : state.winner === 0 ? 'Survivors win' : 'Infected win',
+      detail: (count ? count + (count === 1 ? ' survivor' : ' survivors') : 'Everyone turned') +
+        '  ·  You scored ' + state.players[me].points + ' pts',
+      down,
+      trade: false,
+      head: false,
+    }
+  }
   if (state.mode === 'flag' && ['result', 'match'].includes(state.phase)) {
     const tie = state.winner === -1
     const won = state.winner === me % 2
@@ -107,7 +123,7 @@ function followThrough(player) {
 }
 
 export function roundEnd(state, me, now, yaw, pitch) {
-  if (state.mode === 'flag' && ['result', 'match'].includes(state.phase))
+  if (['flag', 'infected'].includes(state.mode) && ['result', 'match'].includes(state.phase))
     return { report: recap(state, me), start: now, render() {} }
   const player = state.players[me]
   const rival = state.players[opponent(state, me)]

@@ -320,7 +320,7 @@ export function impactFX(scene, onImpact) {
     const hit = player.impact
     if (
       !hit ||
-      hit.hit !== false ||
+      (hit.hit !== false && !hit.entry) ||
       !(hit.distance < 100) ||
       hit.point?.length !== 3 ||
       !hit.point.every(Number.isFinite)
@@ -333,6 +333,15 @@ export function impactFX(scene, onImpact) {
       map = id
       epoch = undefined
       cache = new WeakMap()
+    }
+    // A penetrating shot has its damage point behind the wall. Anchor
+    // splinters and wood sound at the physical entry, not at the victim.
+    if (id === 'vault' && hit.board != null) {
+      const [x, y, z] = hit.entry ?? hit.point
+      const event = { map: id, kind: wood, face: 'wood', material: 'wood',
+        point: { x, y, z }, normal: new T.Vector3(player.x < x ? -1 : 1, 0, 0) }
+      cache.set(hit, event)
+      return event
     }
     const kind = probe(player, origin, normal)
     if (kind === null) return null
@@ -377,6 +386,7 @@ export function impactFX(scene, onImpact) {
     if (pellet || player.impact.pellets) m.size *= 0.62
     m.age = 0
     m.life = 8 + random() * 2
+    m.board = player.impact.board
     const count = pellet ? 2 : metal ? 11 : 9,
       clouds = pellet ? 1 : metal ? 2 : 3
     for (let j = 0; j < count; j++) {
@@ -447,7 +457,7 @@ export function impactFX(scene, onImpact) {
     }
     // A skipped frame can contain both the respawn and the first new shot.
     // Preserve everyone else's recent impacts when just one counter restarts.
-    if (state.mode === 'flag') {
+    if (state.mode === 'flag' || state.mode === 'infected') {
       for (let i = 0; i < state.players.length; i++) {
         const current = state.players[i].life
         if (life[i] !== current) {
@@ -475,7 +485,7 @@ export function impactFX(scene, onImpact) {
     }
     for (const e of decals) {
       if (!e.life) continue
-      if (e.age >= e.life) {
+      if (e.age >= e.life || state.boards?.[e.board] === 0) {
         e.life = 0
         continue
       }

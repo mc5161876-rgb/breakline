@@ -1,9 +1,10 @@
+import { dressInfected } from './infected-fx.js'
 import { spasAction, spasModel } from './spas-model.js'
 import { clone as cloneRig } from './utils/SkeletonUtils.js'
 import { goldPistol, muzzle, pistolAction, pistolKick } from './deagle.js'
 import { dt } from './arena.js'
 import { carryMotion } from './carry.js'
-import { duelDefaults, finishMs, isSniper, spasShellTicks } from './duel.js'
+import { duelDefaults, finishMs, isSniper, spasShellTicks, swingTicks } from './duel.js'
 import { gestures, handPose, sweep } from './gestures.js'
 import { fallRig } from './fall.js'
 import { rigLeg } from './stride.js'
@@ -199,7 +200,13 @@ function rigArms(body, seat) {
     const swing = speed * Math.cos(phase)
     left.rotation.set(-0.95 + 0.33 * swing, 0.12, -0.22)
     leftLower.rotation.set(0.35 + speed * 0.44, 0.58, -1.14, 'YXZ')
-    const arc = sweep(swingProgress)
+    const arc = player.toss ? 0 : sweep(swingProgress)
+    if (player.toss) {
+      const reach = Math.sin(Math.PI * Math.sqrt(swingProgress))
+      left.rotation.x += 1.32 * reach
+      leftLower.rotation.z += 0.83 * reach
+      leftLower.rotation.y -= 0.47 * reach
+    }
     right.rotation.set(-0.37 - 0.21 * swing + 0.3 * arc, -0.16 + 0.65 * arc, 0.08 - 0.36 * arc)
     rightLower.rotation.set(0.31 - 0.07 * speed, 0.1, 0.81)
   }
@@ -236,6 +243,7 @@ export function actor(scene, assets, teamSeat) {
   const jump = jumpMotion()
   let prevLook,
     prevEnd,
+    prevInfected,
     prevPitch,
     prevReload,
     prevCycle,
@@ -287,6 +295,12 @@ export function actor(scene, assets, teamSeat) {
       body.add(...contacts)
       scene.add(body)
       body.visible = false
+    }
+    // Keep the fallen player's original kit until they rejoin the hunt.
+    const infected = down ? prevInfected : !!p.infected
+    if (infected !== prevInfected) {
+      dressInfected(body, infected)
+      prevInfected = infected
     }
     if (down && fallTime >= 1.2 && down.time >= 1.2) return false
     const phase = p.gait ?? now * strideRate
@@ -536,6 +550,34 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
   curved.scale.setScalar(0.75)
   const gesture = gestures(group, knife, curved)
   const utility = utilityRig(group, props)
+  let tossAt = -Infinity
+  const throwingArm = new T.Quaternion()
+  function followThrow(player, now, offset) {
+    if (!player?.toss || !player.swing) {
+      tossAt = -Infinity
+      return
+    }
+    if (tossAt === -Infinity) {
+      gesture.cancel()
+      tossAt = now - (swingTicks - player.swing) * dt * 1000
+    }
+    // Throw with the off hand while retaining the equipped melee knife.
+    // Use the server swing clock, including after missing the first packet.
+    const t = T.MathUtils.clamp((now - tossAt) / (swingTicks * dt * 1000), 0, 1)
+    const reach = Math.sin(Math.PI * Math.sqrt(t))
+    const dip = Math.sin(Math.PI * t)
+    carryInverse.copy(group.quaternion).invert()
+    throwingArm.setFromAxisAngle(returnArm.set(1, 0, 0), 0.16 * reach)
+    free.quaternion.premultiply(group.quaternion).premultiply(throwingArm).premultiply(carryInverse)
+    free.position.add(
+      returnArm
+        .set(0.42 * offset * reach, 1.14 * reach, -1.14 * reach)
+        .applyQuaternion(carryInverse),
+    )
+    group.position.y -= 0.31 * dip
+    group.position.x += 0.37 * dip * offset
+    fingers[seat](0, 0.05, 0.78 * reach, 0)
+  }
   const carry = carryMotion()
   const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
   const carryInverse = new T.Quaternion(),
@@ -706,6 +748,7 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
       if (blade) {
         if (daylight) daylight.grip.value.setScalar(16)
         gesture.blades(now, free, fingers[seat], Math.min(1, innerWidth / innerHeight / 1.66))
+        followThrow(player, now, offset)
         followStride(player, now, offset)
         group.position.y -= landing
         group.rotation.x -= 0.13 * landing

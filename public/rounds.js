@@ -1,10 +1,11 @@
 // Decisions are made from the running round's rules. A pending host change
 // belongs to the next countdown, not the point being played.
 export function roundMatch(s) {
-  return !!s && !s.challenge && !s.practice && (!s.hunt || s.hunt.series > 1)
+  return !!s && s.mode !== 'infected' && !s.challenge && !s.practice && (!s.hunt || s.hunt.series > 1)
 }
 
 export function pointLabel(s, seat) {
+  if (s.mode === 'infected') return 'Infected'
   const goal = s.config.goal
   if (s.phase === 'match') return s.hunt ? 'Set complete' : 'Match complete'
   if (goal === 1) return 'First to 1'
@@ -18,6 +19,7 @@ export function pointLabel(s, seat) {
 }
 
 export function marks(s, me) {
+  if (s.mode === 'infected') return []
   return Array.from(s.history || '', (w) => (w === 'D' ? 'D' : Number(w) === me % 2 ? 'W' : 'L'))
 }
 const line = (s, me) => s.scores[me % 2] + ' – ' + s.scores[1 - (me % 2)]
@@ -90,7 +92,7 @@ export function roundUI(initial, change) {
     select.blur()
   }
   function update(s, me, canChoose) {
-    el('round-choice').hidden = !canChoose
+    el('round-choice').hidden = !canChoose || s?.mode === 'infected'
     if (canChoose) {
       if (s) select.value = String(s.next.goal)
       label('round-target', 'First to ' + select.value)

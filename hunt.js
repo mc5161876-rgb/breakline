@@ -66,7 +66,7 @@ function sentry(p, origin, options, random) {
     travel = 0,
     error = 0,
     high = 0
-  return (target) => {
+  return (target, boards) => {
     const range = distance(p, target)
     const bearing = heading(p, target)
     if (heard) heard--
@@ -77,8 +77,8 @@ function sentry(p, origin, options, random) {
     lastShot = target.shot
     const center = torso(target)
     const inView = range < 2.7 || Math.abs(angle(bearing - p.yaw)) < 1.35
-    const aim = inView && (clear(p, center) ? center : headCenter(target))
-    if (aim && (aim === center || clear(p, aim))) {
+    const aim = inView && (clear(p, center, boards) ? center : headCenter(target))
+    if (aim && (aim === center || clear(p, aim, boards))) {
       seen++
       if (seen === 1 || seen % interval === 0) {
         error = (random() * 2 - 1) * spread * (1 + range / 18)
@@ -197,7 +197,7 @@ export class Hunt extends Game {
             type: 'move',
             epoch: this.epoch,
             seq: p.seq + 1,
-            ...think(this.players[0]),
+            ...think(this.players[0], this.boards),
           })
     }
     super.tick()

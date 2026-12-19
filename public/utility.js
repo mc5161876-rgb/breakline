@@ -11,19 +11,19 @@ const ticks = (seconds) => Math.round(seconds / dt)
 const down = [0, -1, 0]
 
 // Effects use world coordinates. Arena trace starts at a player's eye.
-function cast(map, x, y, z, dir) {
-  return trace({ map, x, y: y - eye, z }, null, dir).point
+function cast(map, x, y, z, dir, boards) {
+  return trace({ map, x, y: y - eye, z }, null, dir, boards).point
 }
 export function floorBelow(map, x, y, z) {
   return cast(map, x, y, z, down)[1]
 }
-export function visibleFrom(e, height, x, y, z) {
+export function visibleFrom(e, height, x, y, z, boards) {
   const dx = x - e.x,
     dy = y - (e.y + height),
     dz = z - e.z
   const d = Math.hypot(dx, dy, dz)
   if (d < 0.001) return true
-  const [a, b, c] = cast(e.map, e.x, e.y + height, e.z, [dx / d, dy / d, dz / d])
+  const [a, b, c] = cast(e.map, e.x, e.y + height, e.z, [dx / d, dy / d, dz / d], boards)
   return Math.hypot(a - e.x, b - e.y - height, c - e.z) >= d - 0.001
 }
 
@@ -55,13 +55,13 @@ export function throwUtility(game, seat, kind) {
 
 // Record the view at the instant of the pulse. Both clients see the same outcome
 // even when the next snapshot arrives after one player has already turned.
-function exposure(e, p) {
+function exposure(e, p, boards) {
   const y = p.y + eye
   const dx = e.x - p.x,
     dy = e.y - y,
     dz = e.z - p.z
   const d = Math.hypot(dx, dy, dz)
-  if (!p.hp || d >= e.radius || !visibleFrom(e, 0, p.x, y, p.z)) return 0
+  if (!p.hp || d >= e.radius || !visibleFrom(e, 0, p.x, y, p.z, boards)) return 0
   const [x0, y0, z0] = direction(p)
   const facing = d < 0.1 ? 1 : Math.max(0, (x0 * dx + y0 * dy + z0 * dz) / d)
   return Math.min(1, (e.radius - d) / 7) * (0.12 + 0.88 * facing)
@@ -77,14 +77,19 @@ function activate(game, e) {
   e.life = ticks(duration[e.kind])
   e.radius = radius[e.kind]
   if (e.kind === 'flash')
-    e.exposure = game.players.map((p, seat) => (teammate(e, seat) ? 0 : exposure(e, p)))
+    // During Infected, flash grenades are always survivor equipment.
+    // The thrower can change sides before the grenade goes off.
+    e.exposure = game.players.map((p, seat) => {
+      const friendly = game.infection ? !p.infected && seat !== e.owner : teammate(e, seat)
+      return friendly ? 0 : exposure(e, p, game.boards)
+    })
 }
 
 function fly(game, e) {
   e.velocity[1] -= 16 * dt
   const speed = Math.hypot(...e.velocity)
   const dir = e.velocity.map((v) => v / speed)
-  const [a, b, c] = cast(e.map, e.x, e.y, e.z, dir)
+  const [a, b, c] = cast(e.map, e.x, e.y, e.z, dir, game.boards)
   const limit = Math.hypot(a - e.x, b - e.y, c - e.z)
   const step = Math.min(speed * dt, Math.max(0, limit - 0.01))
   const { width, depth } = maps[e.map]

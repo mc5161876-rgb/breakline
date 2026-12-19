@@ -33,14 +33,19 @@ export function squadView() {
       if (p.shot && p.shot !== entry.shot) entry.kick = now - p.shotAge * dt * 1000
       entry.shot = p.shot
       if (!p.hp && !entry.death) {
-        const source = s.players[p.fatal?.owner] ?? s.players[seat ^ 1]
+        const source = s.players[p.fatal?.owner] ?? s.players[seat ^ 1] ?? s.players[0]
         entry.death = { ...fallDirection(p, source, s.round), at: now }
         if (seat === me) cameraFall = roundEnd(s, me, now, yaw, pitch)
       }
       if (p.hp) entry.death = null
     }
     if (s.players[me].hp) cameraFall = observer = null
-    if (cameraFall && now - cameraFall.start > 1150 && s.phase === 'live') {
+    if (
+      s.mode !== 'infected' &&
+      cameraFall &&
+      now - cameraFall.start > 1150 &&
+      s.phase === 'live'
+    ) {
       if (observer == null || !s.players[observer]?.hp)
         observer = s.players.findIndex((p, i) => p.hp && i % 2 === me % 2 && s.online[i])
       if (observer < 0) observer = null

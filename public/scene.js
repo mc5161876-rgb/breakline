@@ -1,3 +1,5 @@
+import { vaultFX } from './vault-fx.js'
+import { infectedFX } from './infected-fx.js'
 import { squad } from './squad.js'
 import { muzzle } from './deagle.js'
 import { botVision } from './bot-vision.js'
@@ -154,12 +156,14 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
     }
     return finishes.get(type)
   }
-  let clearMap, releasePrevious
+  let clearMap, releasePrevious, shutters
   function setMap(id) {
     if (id === mapId && clearMap) return
     releasePrevious?.()
     releasePrevious = clearMap?.(true)
     mapId = id
+    shutters?.dispose()
+    shutters = id === 'vault' ? vaultFX(scene) : null
     clearMap = buildLandscape(terrain, maps[id], pilot, sun, hemi, keep)
     renderer.shadowMap.needsUpdate = true
   }
@@ -204,7 +208,7 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
   }
   const drawUtility = utilityFX(scene, preview?.assets.props)
   const markArmor = armorMarker(scene)
-  let markFlag
+  let markFlag, drawInfection
   const bot = preview ? preview.assets.flint : new T.Group()
   const opponent = preview ? preview.actor(scene, preview.assets) : avatar(scene, bot)
   function member(group, seat) {
@@ -299,12 +303,15 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
         inTeams = teams
       }
       if (teams) {
-        if (drawSquad(other, p, camera, now, match?.effects ?? []))
+        if (drawSquad(other, p, camera, now, match?.effects ?? [], match?.mode === 'infected', match?.boards))
           renderer.shadowMap.needsUpdate = true
       } else {
         if (opponent(kicked(other), now)) renderer.shadowMap.needsUpdate = true
         flash(other, other?.seat ? preview?.assets.flint : preview?.assets.rival, glint)
       }
+      if (match?.mode === 'infected') drawInfection ??= infectedFX(scene)
+      drawInfection?.(match, now)
+      shutters?.update(match?.boards, now)
       const flagMode = !home && mapId === 'flare' && match?.mode === 'flag' && !match.practice
       markArmor(flagMode ? null : match?.armorSpot, now)
       if (flagMode && match.flag) markFlag ??= flagMarker(scene)

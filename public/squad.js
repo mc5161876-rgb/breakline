@@ -4,7 +4,7 @@ import { visibleFrom } from './utility.js'
 
 // The point of the badge anchors just above the helmet. In addition to the
 // cyan rim, a white chevron and squad number identify a friendly player.
-function badge(seat) {
+function badge(seat, outbreak) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 128
   const g = canvas.getContext('2d')
@@ -33,7 +33,7 @@ function badge(seat) {
   g.stroke()
   g.font = '900 65px sans-serif'
   g.textAlign = 'center'
-  g.fillText(String(1 + Math.floor(seat / 2)), 64, 69)
+  g.fillText(String(1 + (outbreak ? seat : Math.floor(seat / 2))), 64, 69)
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace
   const sprite = new T.Sprite(new T.SpriteMaterial({ map, depthWrite: false, fog: false }))
@@ -42,9 +42,9 @@ function badge(seat) {
   return sprite
 }
 
-function mark(sprite, target, camera, pov, effects) {
+function mark(sprite, target, camera, pov, effects, boards) {
   sprite.visible = false
-  if (!target?.hp || target.seat % 2 !== pov.seat % 2) return
+  if (!target?.hp) return
   const x = target.x - pov.x,
     y = target.y + eye - pov.y,
     z = target.z - pov.z
@@ -55,7 +55,7 @@ function mark(sprite, target, camera, pov, effects) {
   )
   // A high marker can peek over a low roof even with depth testing. Require
   // a clear path to the head itself, and suppress tags across active smoke.
-  if (depth < 0.15 || !visibleFrom(target, eye, pov.x, pov.y, pov.z)) return
+  if (depth < 0.15 || !visibleFrom(target, eye, pov.x, pov.y, pov.z, boards)) return
   for (const e of effects) {
     if (!e.active || e.kind !== 'smoke') continue
     const dx = e.x - pov.x,
@@ -75,7 +75,7 @@ function mark(sprite, target, camera, pov, effects) {
 export function squad(scene, makeActor) {
   const members = new Array(8)
   const poses = new Array(8)
-  return (others, pov, camera, now, effects) => {
+  return (others, pov, camera, now, effects, outbreak = false, boards) => {
     poses.fill(null)
     if (others) {
       camera.updateMatrix()
@@ -98,11 +98,21 @@ export function squad(scene, makeActor) {
       if (target && !member.root.parent) scene.add(member.root)
       if (!target) scene.remove(member.root)
       if (member.draw(target, now)) changed = true
-      if (target && target.seat % 2 === pov.seat % 2 && !member.badge) {
-        member.badge = badge(seat)
-        member.root.add(member.badge)
+      // Infection changes allegiance within a life, independently of seat
+      // parity. Keep player numbers stable through the outbreak and respawns.
+      if (member.badge) member.badge.visible = false
+      if (member.outbreakBadge) member.outbreakBadge.visible = false
+      if (!target?.hp || pov.hp === 0) continue
+      const ally = outbreak
+        ? !!target.infected === !!pov.infected
+        : target.seat % 2 === pov.seat % 2
+      if (!ally) continue
+      const key = outbreak ? 'outbreakBadge' : 'badge'
+      if (!member[key]) {
+        member[key] = badge(seat, outbreak)
+        member.root.add(member[key])
       }
-      if (member.badge) mark(member.badge, target, camera, pov, effects)
+      mark(member[key], target, camera, pov, effects, boards)
     }
     return changed
   }

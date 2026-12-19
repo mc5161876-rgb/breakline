@@ -1,0 +1,133 @@
+#hud[data-infection] #notice,
+#hud[data-infection] #spectating {
+  display: none;
+}
+
+#hud[data-infection] #theirs {
+  color: #ff956c;
+}
+#hud[data-infection='survivor'] {
+  --role: var(--bright);
+}
+#hud[data-infection='infected'] {
+  --role: #ff956c;
+}
+#hud[data-infection] #round-progress {
+  color: #091920;
+  background: var(--role, #f8ebbc);
+  text-shadow: none;
+}
+#infection-status {
+  grid-area: 2 / 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px;
+  background: var(--ink);
+  font:
+    700 16px/1.15 Barlow,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.045em;
+}
+#infection-status b {
+  color: var(--role);
+  font: 800 20px/1 system-ui;
+}
+#infection-call {
+  position: absolute;
+  top: max(24%, 125px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 94%;
+  text-align: center;
+  padding: 7px clamp(12px, 4vw, 56px);
+  font:
+    italic 800 clamp(18px, 3.3vh, 36px)/1 Barlow,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--paper);
+  text-shadow: 0 1px 5px #04131c;
+  background: linear-gradient(90deg, transparent, #06151df2 15% 85%, transparent);
+}
+#menu #infection-board {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  gap: 4px 8px;
+  font:
+    700 16px/1.2 Barlow,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-transform: uppercase;
+  letter-spacing: 0.045em;
+}
+#infection-board li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 8px 12px;
+  background: #06151dd6;
+}
+#infection-board b {
+  color: #b0c2c8;
+}
+#infection-board strong {
+  margin-left: auto;
+}
+#infection-board [data-you] {
+  color: var(--bright);
+  box-shadow: inset 3px 0 var(--bright);
+}
+@media (max-width: 510px), (max-height: 480px) {
+  #menu #infection-board {
+    gap: 3px;
+    font-size: 13px;
+    letter-spacing: 0.01em;
+    margin-bottom: 9px;
+  }
+  #infection-board li {
+    padding: 5px 7px;
+    gap: 5px;
+  }
+  #infection-status {
+    gap: 4px;
+    padding: 4px 8px;
+    font-size: 13px;
+  }
+  #hud[data-infection] #round-progress {
+    font-size: 11px;
+    letter-spacing: 0.03em;
+  }
+}
+@media (max-height: 490px) {
+  #infection-call {
+    top: auto;
+    bottom: 25%;
+    font-size: 16px;
+  }
+}
+@media (max-width: 365px) {
+  #infection-call {
+    font-size: 16px;
+  }
+  [data-touch] #hud[data-infection] #score div {
+    flex-direction: column;
+    justify-content: center;
+  }
+  [data-touch] #hud[data-infection] #other-label {
+    order: -1;
+  }
+  [data-touch] #hud[data-infection] #round {
+    letter-spacing: 0.03em;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #infection-call {
+    animation: round-enter 2.3s ease-out both;
+  }
+}

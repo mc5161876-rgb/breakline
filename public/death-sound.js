@@ -9,14 +9,16 @@ export function roundEndSound(sound, m, old, me, space) {
     m.epoch !== old.epoch ||
     (m.phase !== 'result' &&
       m.phase !== 'match' &&
-      !((m.teamSize > 1 || m.mode === 'flag') && m.phase === 'live'))
+      !((m.teamSize > 1 || m.mode === 'flag' || m.mode === 'infected') && m.phase === 'live'))
   )
     return
+  // The last survivor has already switched in the final snapshot.
+  const team = m.mode === 'infected' ? Number(old.players[me].infected) : me % 2
   const down = (i) => m.players[i].hp === 0 && old.players[i].hp > 0
   // On a simultaneous knockout each player hears their own fall.
   const seat = down(me) ? me : m.players.findIndex((_, i) => down(i))
   if (seat < 0) {
-    if (m.phase !== 'live' && m.winner !== -1) sound.play(m.winner === me % 2 ? 'win' : 'loss')
+    if (m.phase !== 'live' && m.winner !== -1) sound.play(m.winner === team ? 'win' : 'loss')
     return
   }
   if (seat === me || m.phase !== 'live') sound.cancelInspect()
@@ -48,5 +50,5 @@ export function roundEndSound(sound, m, old, me, space) {
     )
   }
   // Let the last shot and the floor contact breathe before the score cue.
-  if (m.phase !== 'live' && m.winner !== -1) sound.play(m.winner === me % 2 ? 'win' : 'loss', { gain: 0.52 }, now + 1.04)
+  if (m.phase !== 'live' && m.winner !== -1) sound.play(m.winner === team ? 'win' : 'loss', { gain: 0.52 }, now + 1.04)
 }

@@ -171,7 +171,9 @@ export function matchSound() {
     arena = m.map
     listener = m.players[me]
     space = acousticSpace(m.map, listener)
-    const playingMap = m.phase === 'live' || m.phase === 'warmup' ? space : null
+    const infected = m.mode === 'infected'
+    const playingMap =
+      m.phase === 'live' || m.phase === 'warmup' || (infected && m.phase === 'countdown') ? space : null
     const selected = m.appearance?.[me],
       prior = old?.appearance?.[me]
     if (
@@ -189,6 +191,8 @@ export function matchSound() {
       movement.reset()
       return
     }
+    if (infected && m.phase === 'live' && m.infection.radar && !old.infection?.radar)
+      sound.play('start', { rate: 1.65, gain: 0.35 })
     for (const field of activations(m.effects, old.effects))
       sound.play(field.kind, { ...spatial(listener, field), space })
     for (const [i, raw] of m.players.entries()) {
@@ -218,7 +222,13 @@ export function matchSound() {
       weaponHandling(sound.play, p, prev, location)
       if (local && (p.hp < prev.hp || p.armor < prev.armor)) sound.play('hurt')
       if (local && p.armor > prev.armor) sound.play('armor')
-      if (!local && p.swing > prev.swing) sound.play('swing', location)
+      const thrown = infected && p.toss && !prev.toss
+      if (thrown) sound.play('swing', { ...location, rate: 1.32 })
+      else if (!local && p.swing > prev.swing) sound.play('swing', location)
+      if (infected && local) {
+        if (p.insert && !prev.insert) sound.play('equip', { gain: 0.78 })
+        if (p.infected && !prev.infected && !p.hp) sound.play('knife', { rate: 0.72 })
+      }
     }
     if (m.practice) {
       const target = m.practice.target
@@ -226,7 +236,7 @@ export function matchSound() {
     }
     if (
       m.phase !== old.phase ||
-      ((m.teamSize > 1 || m.mode === 'flag') && m.players.some((p, i) => !p.hp && old.players[i].hp))
+      ((m.teamSize > 1 || m.mode === 'flag' || m.mode === 'infected') && m.players.some((p, i) => !p.hp && old.players[i].hp))
     ) {
       if (m.phase === 'live' && old.phase !== 'live') sound.play('start')
       roundEndSound(sound, m, old, me, space)

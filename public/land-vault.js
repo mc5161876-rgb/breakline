@@ -1,4 +1,5 @@
 import * as T from './three.js'
+import { vaultFrame, vaultPanels } from './vault-panels.js'
 import { timberCrate } from './works-detail.js'
 
 const half = Math.PI / 2
@@ -89,7 +90,54 @@ function finishWall({ box, label }, w, tint, title) {
   label(0, 2.65, 0.09, span * 0.57, 0.34, 'PRIVATE  RESERVE', gold)
 }
 
+// The two recessed records counters have solid jambs and a brass lip.
+// Keep trim clear of the opening, including the raised walnut wainscot.
+function recordsWindow(k, b, opening) {
+  const { box, local, label } = k
+  const { x, z, d, w } = b
+  const { y: sill, d: span } = opening
+  const head = sill + opening.h
+  const jamb = (d - span) / 2
+  const tint = z > 0 ? copper : blue
+  for (const part of vaultFrame(b))
+    box(part.x, part.y + part.h / 2, part.z, part.w, part.h, part.d, marble, 'cast')
+  for (const s of sides) {
+    local(x + (s * w) / 2, 0, z, s * half, () => {
+      for (const t of sides) {
+        local((t * (span + jamb)) / 2, 0, 0, 0, () => finishWall(k, jamb, tint))
+        const u = (t * (span + 0.14)) / 2
+        box(u, (sill + head) / 2, 0.043, 0.14, head - sill, 0.086, iron, 'steel')
+        box(u, (sill + head) / 2, 0.094, 0.047, head - sill, 0.022, brass, 'steel')
+        box(u, (4.92 + head) / 2, 0.016, 0.038, 4.92 - head, 0.05, brass, 'steel')
+        box((t * span) / 4, 0.64, 0.038, span / 2 - 0.08, 0.55, 0.035, 0x915534, 'oak')
+        // Mortised track, set into the sides of the opening.
+        box(
+          t * (span / 2 + 0.016),
+          (sill + head) / 2,
+          -0.17,
+          0.04,
+          head - sill,
+          0.32,
+          brass,
+          'steel',
+        )
+      }
+      box(0, 0.5, 0.01, span, 1, 0.033, oak, 'oak')
+      box(0, 0.152, 0.034, span, 0.304, 0.051, iron, 'cast')
+      box(0, sill - 0.05, -0.084, span + 0.39, 0.1, 0.45, iron, 'steel')
+      box(0, sill - 0.031, 0.148, span + 0.4, 0.036, 0.02, gold, 'steel')
+      box(0, head + 0.22, 0.034, span + 0.28, 0.44, 0.09, tint, 'steel')
+      box(0, head + 0.012, 0.053, span + 0.32, 0.024, 0.11, brass, 'steel')
+      box(0, head + 0.438, 0.053, span + 0.32, 0.024, 0.11, gold, 'steel')
+      label(0, head + 0.226, 0.082, 1.61, 0.244, 'ARCHIVE   /   0' + (b.panel + 1), cream)
+      box(0, 5.66, 0.011, span, 1.48, 0.04, tint, 'cast')
+      box(0, 4.92, 0.034, span, 0.1, 0.058, gold, 'steel')
+    })
+  }
+}
+
 function structure(k, b) {
+  if (b.panel != null) return recordsWindow(k, b, vaultPanels[b.panel])
   const { box, local } = k
   const { x, y, z, w, d, h, material: m } = b
   const tint = z > 0 ? copper : blue

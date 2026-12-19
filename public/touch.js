@@ -152,9 +152,9 @@ export function touchControls({ world, input, look, exit, change }) {
     }
   }
 
-  function gear(name, knife, zoom, next, grenade) {
+  function gear(name, knife, zoom, next, grenade, infected = false) {
     const swap = find('swap')
-    swap.hidden = !name || !!grenade?.until
+    swap.hidden = infected || !name || !!grenade?.until
     if (name) {
       swap.lastElementChild.textContent = name
       swap.setAttribute('aria-label', name + ' · Switch gear')

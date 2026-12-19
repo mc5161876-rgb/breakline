@@ -6,7 +6,9 @@ import { randomBytes } from 'node:crypto'
 import { WebSocketServer } from 'ws'
 const key = () => randomBytes(18).toString('base64url')
 
-const validTeamSize = (n) => Number.isInteger(n) && n >= 1 && n <= 4
+// Infected uses the same roster but admits odd player counts.
+const validTeamSize = (n, mode) =>
+  typeof n === 'number' && n >= 1 && n <= 4 && Number.isInteger(mode === 'infected' ? n * 2 : n)
 const hasGuests = (room) => room.seats.some((seat, i) => i !== 0 && seat)
 
 export function rooms(server, Game, grace = 60000, path = '/play') {
@@ -70,10 +72,15 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
   }
   function resize(room, m) {
     const previous = room.game
+    const switching = m.type === 'mode'
+    const mode = switching ? m.mode : previous.mode
+    const size = m.teamSize ?? (switching ? Math.ceil(previous.teamSize) : undefined)
     if (
       room.solo ||
-      !validTeamSize(m.teamSize) ||
-      room.seats.length === 2 * m.teamSize ||
+      (switching && (m.epoch !== previous.epoch || mode === previous.mode ||
+        !(mode === 'infected' || mode === 'elimination' || (mode === 'flag' && previous.map === 'flare')))) ||
+      !validTeamSize(size, mode) ||
+      (!switching && room.seats.length === 2 * size) ||
       previous.phase !== 'warmup' ||
       previous.practice ||
       hasGuests(room) ||
@@ -83,15 +90,17 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
 
     // Keep the existing invitation and host identity. A new epoch retires
     // inputs from the old roster, even when switching back to its size.
-    const game = new Game(previous.map, m.teamSize, previous.mode)
+    const game = new Game(previous.map, size, mode)
     game.next = { ...previous.next }
-    game.appearance[0] = previous.appearance[0]
+    const gear = previous.infection ? previous.previousGear : previous.appearance[0]
+    if (game.infection) game.previousGear = gear
+    else game.appearance[0] = gear ?? null
     game.picks[0] = [...previous.picks[0]]
     game.epoch = previous.epoch
     game.reset('warmup')
     game.connect(0)
     room.game = game
-    room.seats = [room.seats[0], ...Array(2 * m.teamSize - 1).fill(null)]
+    room.seats = [room.seats[0], ...Array(2 * size - 1).fill(null)]
     sync(room)
   }
   function drop(room, i) {
@@ -136,7 +145,7 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
           ws.close()
           return
         }
-        if (m.type === 'teamSize') {
+        if (m.type === 'teamSize' || (m.type === 'mode' && (room.game.mode === 'infected' || m.mode === 'infected'))) {
           if (i === 0) resize(room, m)
           return
         }
@@ -173,7 +182,7 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
         if (!training && !challenge && m.goal !== undefined && !validGoal(m.goal))
           return reject('Invalid goal')
         const size = training ? 4 : challenge || m.teamSize === undefined ? 1 : m.teamSize
-        if (!validTeamSize(size)) return reject('Invalid team size')
+        if (!validTeamSize(size, m.mode)) return reject('Invalid team size')
         room = {
           id,
           solo: challenge || training,

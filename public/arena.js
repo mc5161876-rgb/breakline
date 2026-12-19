@@ -1,5 +1,6 @@
 import { hitRock, rockSupport } from './outcrop.js'
 import { ridgeHeight, ridgeTrace } from './ridgeline.js'
+import { vaultBoards } from './vault-panels.js'
 import { maps } from './maps.js'
 import { headCenter } from './pose.js'
 
@@ -228,12 +229,29 @@ function headRay(o, d, center) {
   const discriminant = b * b - a * c
   return b >= 0 || discriminant < 0 ? Infinity : (-b - Math.sqrt(discriminant)) / a
 }
-export function trace(p, target, d = direction(p)) {
+export function trace(p, target, d = direction(p), boards, sniper = false) {
   const o = [p.x, p.y + eye, p.z]
-  const { boxes, deck, terrain } = maps[p.map ?? 'spillway']
+  const { boxes, sightBoxes, deck, terrain } = maps[p.map ?? 'spillway']
   const slope = deck.top / (deck.end - deck.flat)
   let wall = 100
-  for (const b of boxes) wall = Math.min(wall, ray(o, d, b))
+  for (const b of sightBoxes ?? boxes) wall = Math.min(wall, ray(o, d, b))
+  let wood = Infinity, board, through = false
+  if (sightBoxes) {
+    // A sniper can punch through just one occupied slat, never the frame
+    // or the next slat on a grazing shot. Empty slots are ordinary air.
+    let second = Infinity
+    for (let i = 0; i < vaultBoards.length; i++) {
+      if (boards?.[i] === 0) continue
+      const t = ray(o, d, vaultBoards[i])
+      if (t < wood) {
+        second = wood
+        wood = t
+        board = i
+      } else if (t > wood + 1e-7) second = Math.min(second, t)
+    }
+    through = sniper && Math.abs(d[0]) >= 0.5 && wood < wall
+    wall = Math.min(wall, through ? second : wood)
+  }
   if (terrain) wall = ridgeTrace(o, d, wall)
   // Deck ramps are triangular prisms. Clip a ray against the two slopes and flat top.
   else
@@ -267,11 +285,16 @@ export function trace(p, target, d = direction(p)) {
     body = ray(o, d, { ...target, w: 0.72, d: 0.72, h: center.y - target.y - 0.12 })
   }
   const distance = Math.min(wall, body, head)
-  return {
+  const impact = {
     hit: distance < wall,
     distance,
     headshot: head < wall && head < body,
     legshot: body < wall && body <= head && o[1] + d[1] * body < target.y + 0.84,
     point: o.map((v, j) => v + d[j] * distance),
   }
+  if (wood <= distance) {
+    impact.board = board
+    if (through) impact.entry = o.map((v, j) => v + d[j] * wood)
+  }
+  return impact
 }

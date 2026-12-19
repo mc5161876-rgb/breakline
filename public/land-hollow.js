@@ -1,11 +1,11 @@
 import * as T from './three.js'
 import { canvas, texture, seeded } from './land-surface.js'
+import { damask, furnishings } from './hollow-finish.js'
 import { timberCrate } from './works-detail.js'
 
 const half = Math.PI / 2,
   sides = [-1, 1]
 const oak = 0x563529,
-  wine = 0x932f39,
   black = 0x241516,
   brass = 0xc49048,
   cream = 0xf3d4a4
@@ -20,48 +20,6 @@ function wash(c, n) {
     c.fillRect(r() * 512, r() * 512, r() * 3, 0.5 + r() * 4)
   }
 }
-// Tarnished silk, ripped back to the plaster at the damp seams.
-function damask() {
-  const c = canvas(512),
-    r = seeded(937)
-  c.fillStyle = '#66827b'
-  c.fillRect(0, 0, 512, 512)
-  for (let i = 0; i < 8; i++)
-    for (let j = 0; j < 6; j++) {
-      c.save()
-      c.translate(32 + i * 64, j * 102.4 + (i % 2) * 51.2)
-      c.fillStyle = '#455951'
-      for (let k = 0; k < 8; k++) {
-        c.rotate(Math.PI / 4)
-        c.beginPath()
-        c.ellipse(0, 19, 5, 14, 0, 0, 7)
-        c.fill()
-      }
-      c.restore()
-    }
-  for (let i = 0; i < 14; i++) {
-    const x = r() * 512,
-      y = r() * 512
-    c.beginPath()
-    for (let j = 0; j < 50; j++) {
-      const a = j * 0.126,
-        d = (r() * 0.75 + 0.45) * (1 + 0.48 * Math.sin(5 * a))
-      c.lineTo(x + 14 * Math.cos(a) * d, y + 49 * Math.sin(a) * d)
-    }
-    c.lineWidth = 2
-    c.strokeStyle = '#2e2d25'
-    c.stroke()
-    c.fillStyle = '#a59070'
-    c.fill()
-    for (let j = 0; j < 20; j++) {
-      c.fillStyle = '#372d2318'
-      c.fillRect(x + r() * 22 - 11, y, r() * 5, r() * 148)
-    }
-  }
-  wash(c, 32000)
-  return texture(c)
-}
-
 // All of the brushwork is baked into the portrait once when loading the house.
 // The two sockets are pierced after the final varnish for the recessed eyes.
 function painting() {
@@ -314,7 +272,7 @@ function art(scene) {
         y + (v - 0.5) * h,
         z - (u - 0.5) * w * Math.sin(angle),
       )
-      uv.push(u * (map === pattern ? w / 3 : 1), v * (map === pattern ? h / 3 : 1))
+      uv.push(u * (map === pattern ? w / 5 : 1), v * (map === pattern ? h / 5 : 1))
     }
   }
   function finish() {
@@ -333,14 +291,14 @@ function art(scene) {
   return { pattern, portrait, glass, dusk, panel, finish }
 }
 
-function stairs({ box, add }, deck) {
+function stairs({ box, add }, deck, finish) {
   const { inner, outer, top, flat, end } = deck
   const width = outer - inner,
     span = end - flat
   for (const s of sides) {
     const x = s * (inner + width / 2)
     box(x, top / 2, 0, width, top, flat * 2, oak, 'oak')
-    box(x, top + 0.005, 0, width * 0.69, 0.01, flat * 2, wine)
+    finish.rug(x, top + 0.01, 0, width * 0.69, flat * 2)
     for (const t of sides) {
       // Solid continuous incline for collision, matching the height field.
       const shape = new T.Shape()
@@ -361,16 +319,12 @@ function stairs({ box, add }, deck) {
         half * t,
       )
       const angle = t * Math.atan2(top, span)
-      box(
+      finish.rug(
         x,
-        top / 2 + 0.005,
+        top / 2 + 0.01,
         (t * (flat + end)) / 2,
         width * 0.69,
-        0.01,
         Math.hypot(span, top),
-        wine,
-        'grain',
-        0,
         angle,
       )
       for (let i = 0; i < 13; i++) {
@@ -381,7 +335,7 @@ function stairs({ box, add }, deck) {
   }
 }
 
-function volumes({ box, rand }, b) {
+function volumes({ box, rand }, b, finish) {
   const { x, z, w, d, h } = b
   box(x, h / 2, z, w, h, d, black, 'oak')
   const wide = w > d,
@@ -397,20 +351,17 @@ function volumes({ box, rand }, b) {
         high = 0.24 + rand() * 0.105
       const v = u + size / 2,
         y = 0.115 + ((h - 0.14) * i) / n
-      box(
-        wide ? x + v : x,
-        y + high / 2,
-        wide ? z : z + v,
-        wide ? size - 0.008 : w + 0.034,
-        high,
-        wide ? d + 0.034 : size - 0.008,
-        colors[Math.floor(rand() * colors.length)],
-      )
+      const bx = wide ? x + v : x,
+        bz = wide ? z : z + v,
+        bw = wide ? size - 0.008 : w + 0.034,
+        bd = wide ? d + 0.034 : size - 0.008
+      box(bx, y + high / 2, bz, bw, high, bd, colors[Math.floor(rand() * colors.length)])
+      finish.book(wide, bx, y + high / 2, bz, bw, high, bd)
       if (rand() > 0.6)
         box(
-          wide ? x + v : x,
+          bx,
           y + high - 0.083,
-          wide ? z : z + v,
+          bz,
           wide ? size - 0.02 : w + 0.044,
           0.022,
           wide ? d + 0.044 : size - 0.02,
@@ -579,22 +530,6 @@ function vestibule(k, s) {
     box(0, 3.47, 0.031, 2.67, 6.7, 0.046, black, 'oak')
     add(disk, 0, 3.06, 0.096, 1.16, 0.06, 1.16, cream, 'grain', 0, half)
     add(chain, 0, 3.06, 0.143, 1.15, 1.15, 1.15, brass, 'steel')
-    for (let i = 0; i < 12; i++) {
-      const a = (i * Math.PI) / 6
-      box(
-        0.93 * Math.sin(a),
-        3.06 + 0.93 * Math.cos(a),
-        0.14,
-        0.062,
-        0.183,
-        0.021,
-        oak,
-        'oak',
-        0,
-        0,
-        -a,
-      )
-    }
     // A star fracture runs from the edge of the dial past the hands.
     const split = (a, b) => pipe([a[0] * s, a[1], 0.137], [b[0] * s, b[1], 0.137], 0.009, black)
     for (const branch of [
@@ -648,15 +583,17 @@ function vestibule(k, s) {
 
 export function hollowScenery(k, map, scene) {
   const { box, local } = k,
-    p = art(scene)
+    p = art(scene),
+    finish = furnishings(scene)
   box(0, -0.09, 0, 24, 0.18, 32, 0x865742, 'oak')
   box(0, 7.28, 0, 24, 0.16, 32, 0x74635a, 'cast')
   for (let z = -14; z < 16; z += 4) box(0, 7, z, 24, 0.4, 0.26, oak, 'oak')
   for (let x = -10; x < 12; x += 4) box(x, 6.87, 0, 0.24, 0.35, 32, oak, 'oak')
-  box(0, 0.004, 0, 4.5, 0.008, 13.4, wine)
+  finish.rug(0, 0.008, 0, 4.5, 13.4)
   for (const s of sides) {
     for (const x of [2, 2.13]) box(s * x, 0.01, 0, 0.045, 0.004, 13.4, brass)
-    box(0, 0.004, s * 11.95, 4.5, 0.008, 7.7, s > 0 ? wine : 0x285465)
+    finish.rug(0, 0.008, s * 11.95, 4.5, 7.7, 0, s < 0)
+    finish.dial(s)
     for (const z of [0, 10.6, -10.6]) windowBay(k, p, 12 * s, z, -s * half)
     mantle(k, p, s)
     vestibule(k, s)
@@ -667,12 +604,12 @@ export function hollowScenery(k, map, scene) {
   }
   spill(scene)
   fixture(k)
-  stairs(k, map.deck)
+  stairs(k, map.deck, finish)
   for (const b of map.boxes) {
     const { x, z, w, d, h, material: m } = b
     if (m === 'ceiling') continue
     if (m === 'books') {
-      volumes(k, b)
+      volumes(k, b, finish)
       continue
     }
     if (m === 'pale') {
@@ -681,6 +618,34 @@ export function hollowScenery(k, map, scene) {
     }
     box(x, b.y + h / 2, z, w, h, d, m === 'column' || m === 'lintel' ? oak : 0x846e60, 'oak')
     if (m === 'column') {
+      // Dark recessed borders and raised oak on each pier. Keep the veneer
+      // within the existing plinth so it never hides a narrow line of fire.
+      for (let face = 0; face < 4; face++) {
+        const span = face % 2 ? d : w,
+          edge = (face % 2 ? w : d) / 2
+        local(x, 3.35, z, face * half, () => {
+          box(0, 0, edge, span - 0.18, 3.95, 0.024, black, 'oak')
+          box(0, 0, edge + 0.012, span - 0.29, 3.81, 0.03, 0x865035, 'oak')
+          for (const s of sides) {
+            box((span / 2 - 0.118) * s, 0, edge + 0.014, 0.021, 3.89, 0.014, 0x975f2c, 'steel')
+            box(0, 1.94 * s, edge + 0.014, span - 0.234, 0.021, 0.014, 0x975f2c, 'steel')
+            box(
+              0,
+              1.55 * s,
+              edge + 0.026,
+              0.205,
+              0.205,
+              0.019,
+              0x976736,
+              'steel',
+              0,
+              0,
+              Math.PI / 4,
+            )
+            box(0, 1.55 * s, edge + 0.034, 0.16, 0.16, 0.021, black, 'oak', 0, 0, Math.PI / 4)
+          }
+        })
+      }
       for (const y of [0.19, 1.15, 5.55, 6.79]) {
         box(x, y, z, w + 0.118, 0.17, d + 0.118, black, 'oak')
         box(x, y + 0.085, z, w + 0.132, 0.04, d + 0.132, brass, 'steel')
@@ -703,11 +668,15 @@ export function hollowScenery(k, map, scene) {
         box(0, 1.2, 0.05, span, 0.082, 0.105, brass)
         for (let i = 0.48; i < span; i += 0.92)
           box(i - span / 2, 0.6, 0.078, 0.076, 1.17, 0.083, black, 'oak')
+        box(0, 0.11, 0.084, span, 0.18, 0.06, black, 'oak')
+        box(0, 1.104, 0.079, span, 0.054, 0.056, 0x835738, 'oak')
+        box(0, 0.214, 0.079, span, 0.054, 0.056, 0x835738, 'oak')
         box(0, 6.65, 0.08, span, 0.24, 0.18, oak, 'oak')
       })
     }
   }
   p.finish()
+  finish.bake()
   stains(scene)
 }
 

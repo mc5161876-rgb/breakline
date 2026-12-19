@@ -112,12 +112,12 @@ function graph(id) {
   return grid
 }
 
-function clear(p, q) {
+function clear(p, q, boards) {
   const dx = q.x - p.x,
     dz = q.z - p.z,
     dy = q.y - p.y - eye
   const d = Math.hypot(dx, dy, dz)
-  return d < 0.001 || trace(p, null, [dx / d, dy / d, dz / d]).distance >= d - 0.001
+  return d < 0.001 || trace(p, null, [dx / d, dy / d, dz / d], boards).distance >= d - 0.001
 }
 function stepTowards(p, to) {
   const sector = Math.round((angle(heading(p, to) - p.yaw) * 4) / Math.PI)
@@ -192,7 +192,7 @@ export function challenger(id, random = Math.random, seat = 1) {
     const yaw = p.yaw + clamp(angle(face - p.yaw), 0.18)
     return { yaw, pitch: p.pitch * 0.76, k: stepTowards({ ...p, yaw }, next), fire: false }
   }
-  return (p, q) => {
+  return (p, q, boards) => {
     frame++
     const away = distance(p, q)
     heard = false
@@ -204,8 +204,8 @@ export function challenger(id, random = Math.random, seat = 1) {
     const inView = away < 2.2 || Math.abs(angle(heading(p, q) - p.yaw)) < 1.32
     const head = headCenter(q),
       center = { x: q.x, y: q.y + 1.25, z: q.z }
-    const high = inView && clear(p, head)
-    const middle = inView && clear(p, center)
+    const high = inView && clear(p, head, boards)
+    const middle = inView && clear(p, center, boards)
     if (!high && !middle) {
       if (seen) replan = 0
       seen = 0
@@ -292,7 +292,7 @@ export class GodDuel extends Game {
         type: 'move',
         epoch: this.epoch,
         seq: bot.seq + 1,
-        ...this.brain(bot, human),
+        ...this.brain(bot, human, this.boards),
       })
     }
     super.tick()

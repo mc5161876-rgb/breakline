@@ -339,6 +339,7 @@ export function challengeReplay({ scene, world, close }) {
         challenge: true,
         map: round.map,
         armorSpot: a.armorSpot,
+        boards: a.boards,
         players,
       },
       delta,
@@ -544,7 +545,7 @@ export function challengeReplay({ scene, world, close }) {
       if (round) reset()
       return
     }
-    const { epoch, map, config, players, appearance, armorSpot } = state
+    const { epoch, map, config, players, appearance, boards, armorSpot } = state
     if (round && (round.epoch !== epoch || round.map !== map)) reset()
     if (length || (!round && state.phase === 'match')) return
     round ??= { epoch, map, config }
@@ -558,7 +559,7 @@ export function challengeReplay({ scene, world, close }) {
       // Capture the material while this arena is loaded. Both replay seats
       // hear the same point, with their own pan, cover and distance.
       const surfaces = players.map((p, i) => (events[i] === null ? null : scene.surface(p)))
-      frames.push({ tick, players, appearance, armorSpot, shots, surfaces })
+      frames.push({ tick, players, appearance, boards, armorSpot, shots, surfaces })
       // Keep the snapshot just before the cut for a fractional opening frame.
       while (frames.length > 1 && frames[1].tick < tick - historyTicks) frames.shift()
     }

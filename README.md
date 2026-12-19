@@ -45,6 +45,23 @@ Open **Loadout** with **B**, press **7**, then **Enter**. In play, **1** returns
 
 Press **R** to load one shell every half second. If you have a shell loaded, fire to interrupt. The shotgun has no silencer.
 
+### Infected
+
+Before inviting friends, turn on **Infected** above the title and choose the total number of players, from 2 to 8. Odd groups work. Any map is available. When the room fills, everyone chooses **Ready up**. Each match lasts one outbreak. A rematch picks a shared survivor loadout and draws patient zero again.
+
+- **Spread out** during the ten-second countdown. One random player turns when the clock reaches zero.
+- **Survivors** have the same primary, a Glock, smoke and flash. Stay alive for 2:30. Each new infection adds 30 seconds. With one survivor left, a radar sweep reveals their last position for two seconds every ten seconds.
+- **Infected** run 35% faster. Left-click for a lethal melee strike. Press **4** to throw a knife and **5** on the ground to place your next respawn beacon. You get one of each per life. Survivors can clear a beacon by approaching it.
+- A fallen survivor switches teams. Infected return after three seconds. Infected win if everyone turns. Survivors win if anyone holds out. Earn 100 points per elimination and 100 for each conversion you survive.
+
+These rules follow [Activision’s Modern Warfare Infected guide](https://blog.activision.com/call-of-duty/2019-12/Mode-Recon-Infected), adapted to Breakline’s smaller rooms and equipment.
+
+### Vault and Hollow
+
+Look for the crossed boards over the two **Archive** windows in Vault. Three hits break one section. The SPAS-12 can land several pellets at once. A Ballista or DSR shot through one intact section breaks it and deals 65% body damage or 90% head damage. Glancing shots stop in the wood. Open gaps allow full damage. The surrounding masonry, spawn walls and vault door stay solid. New rounds restore the shutters.
+
+Hollow keeps its layout with aged wallpaper, woven runners, detailed book bindings and carved wood trim.
+
 ### Rounds
 
 Choose **First to** above the title before inviting friends. Set the number of round wins needed from 1 to 15. The default is five. Each round starts with a loadout pick. The score shows match point and the deciding round. A draw awards no point. The results list shows the last 32 rounds from your perspective, with **W** for win, **L** for loss and **D** for draw. A rematch clears the list.

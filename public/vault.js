@@ -1,3 +1,5 @@
+import { vaultFrame } from './vault-panels.js'
+
 // The teller hall, records archive and safe-deposit gallery have different
 // footprints. Four entries at each end let a squad split up before contact.
 export function vault() {
@@ -37,8 +39,10 @@ export function vault() {
 
   // Multiple breaks in the archive wall open onto the court.
   wall(-8.5, -10.75, -7.8, -5.9)
+  boxes.at(-1).panel = 0
   wall(-8.5, -3.1, -7.8, -0.9)
   wall(-8.5, 2, -7.8, 6.7)
+  boxes.at(-1).panel = 1
   wall(-8.5, 9.85, -7.8, 10.75)
   box(-13.25, -4.9, 3.5, 1.35, 2.45, 'archive')
   box(-10.15, -0.75, 2.45, 1.6, 2.65, 'archive')
@@ -66,6 +70,7 @@ export function vault() {
     width,
     depth,
     boxes,
+    sightBoxes: boxes.flatMap((b) => b.panel == null ? [b] : vaultFrame(b)),
     deck: { inner: width / 2, outer: width / 2, flat: 2, end: 3, top: 0 },
     spawnX: 1.15,
     spawnZ: 19.25,

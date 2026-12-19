@@ -35,6 +35,7 @@
     <link rel="preload" as="style" href="./touch.css" />
     <link rel="preload" as="style" href="./training.css" />
     <link rel="preload" as="style" href="./rounds.css" />
+    <link rel="preload" as="style" href="./infection-hud.css" />
   </head>
   <body>
     <section id="startup" aria-labelledby="startup-name">
@@ -254,6 +255,13 @@
       <article>
         <div id="type" class="eyebrow">
           <span id="match-kind">Private match</span>
+          <button id="infected-mode" type="button" aria-pressed="false" hidden
+            title="One random infected hunts the survivors. Stay alive until time runs out.">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M9 2a5 5 0 1 0 6 0M4 11a5 5 0 1 0 6 9M20 11a5 5 0 1 1-6 9M12 10v3m-2 2-3 2m7-2 3 2"/>
+              <circle cx="12" cy="14" r="2"/>
+            </svg>Infected <b>Off</b>
+          </button>
           <label id="round-choice" hidden>
             <span id="round-target">First to 5</span>
             <select id="round-goal" aria-label="Round wins needed to win the match"></select>
@@ -264,6 +272,15 @@
         <div id="round-log" hidden aria-label="Round results"></div>
         <div id="arena-heading">
           <span id="arena-label">Arena</span>
+          <div id="infected-options" hidden>
+            <label>Players
+              <select id="infected-count" aria-label="Total players for Infected">
+                <option>2</option><option>3</option><option selected>4</option>
+                <option>5</option><option>6</option><option>7</option><option>8</option>
+              </select>
+            </label>
+            <span>Hide for 10s · Survive 2:30 · +30s per infection</span>
+          </div>
           <div id="team-size" role="group" aria-label="Players per team" hidden>
             <button data-size="1" aria-pressed="true">1v1</button>
             <button data-size="2" aria-pressed="false">2v2</button>

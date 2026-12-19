@@ -1064,3 +1064,49 @@
 @media (max-height: 440px) {
   #menu #flag-mode {min-height: 20px; padding-block: 3px;}
 }
+
+#menu #infected-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border: 1px solid #dbedf06b;
+  border-radius: 4px;
+  background: #0c1c22ee;
+  color: var(--paper);
+  font: 700 15px/1 Barlow, sans-serif;
+  letter-spacing: .045em;
+  text-transform: uppercase;
+}
+#menu #infected-mode b { font: 700 10px system-ui; }
+#menu #infected-mode:hover, #menu #infected-mode:focus-visible { border-color: white; }
+#menu #infected-mode[aria-pressed=true] { color: #15110a; background: #ffad71; }
+#infected-options, #infected-options label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 700 16px/1.1 Barlow, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .025em;
+}
+#infected-options {
+  width: 100%;
+  justify-content: space-between;
+}
+#infected-options select {
+  cursor: pointer;
+  color: var(--bright);
+  background: #10232c;
+  padding: 2px 5px;
+  border-radius: 4px;
+  border: 1px solid #caf75688;
+  font: 700 16px Barlow, sans-serif;
+}
+#menu #infected-options[hidden], #menu #infected-mode[hidden] { display: none; }
+@media (max-width: 760px), (max-height: 570px) {
+  #menu #infected-mode { gap: 3px; font-size: 13px; padding: 3px 6px; }
+  #menu #infected-mode svg { display: none; }
+  #infected-options, #infected-options label { font-size: 13px; gap: 4px; }
+  #infected-options span { text-align: right; }
+  #menu #type:has(#infected-mode:not([hidden])) { gap: 5px; letter-spacing: .04em; }
+}
