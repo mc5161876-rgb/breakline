@@ -1,5 +1,6 @@
 import { spatial, movementSounds } from './contacts.js'
 export { spatial, movementSounds } from './contacts.js'
+import { roundEndSound } from './death-sound.js'
 import { createSound } from './sound.js'
 import { cycleTicks, equipped } from './duel.js'
 import { maps } from './maps.js'
@@ -198,8 +199,7 @@ export function matchSound() {
     }
     if (m.phase !== old.phase) {
       if (m.phase === 'live') sound.play('start')
-      if (['result', 'match'].includes(m.phase) && m.winner !== -1)
-        sound.play(m.winner === me ? 'win' : 'loss')
+      roundEndSound(sound, m, old, me, space)
     }
   }
   return {

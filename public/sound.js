@@ -230,6 +230,23 @@ function render(context, name, style, suppressed, variation) {
     click(0, 1350, 0.8)
     tone(0.01, 0.18, 0.13, 880)
     if (name === 'headshot') tone(0.066, 0.32, 0.13, 1318.5)
+  } else if (name === 'fall') {
+    // The harness shifts as the knees fold. Form the weight of the fall
+    // separately from the recorded floor texture so both can share one pan.
+    noise(0, 0.49, 0.22, 150, 1660, 0.115)
+    noise(0.113, 0.37, 0.12, 730, 3930, 0.097)
+    click(0.16, 820, 0.16)
+    noise(0.237, 0.18, 0.42, 140, 770, 0.006)
+    tone(0.24, 0.17, 0.082, 137, 78)
+    noise(0.306, 0.52, 0.21, 300, 2370, 0.11)
+    noise(0.42, 0.235, 0.86, 71, 490, 0.004)
+    tone(0.421, 0.39, 0.178, 112, 52)
+    tone(0.432, 0.18, 0.069, 175, 123)
+    noise(0.447, 0.44, 0.19, 140, 1770, 0.038)
+    click(0.454, 470, 0.31)
+    click(0.483, 1410, 0.15)
+    click(0.576, 685, 0.12)
+    noise(0.612, 0.37, 0.09, 370, 2240, 0.044)
   } else if (name === 'hurt') {
     tone(0, 0.45, 0.26, 225, 63)
     noise(0, 0.25, 0.91, 70, 1400)
@@ -475,6 +492,7 @@ export function createSound(offlineContext) {
     setAmbience,
     prepare,
     stopPreview,
+    now: () => context?.currentTime ?? 0,
     audible: () => !!volume && context?.state === 'running',
   }
 }

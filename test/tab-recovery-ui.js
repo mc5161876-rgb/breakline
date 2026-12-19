@@ -75,6 +75,10 @@ try {
   const link = await a.inputValue('#link')
   const b = await open(browser, link)
   await play(a, b)
+  for (const page of [a, b]) {
+    assert(await page.isVisible('#health'))
+    assert(await page.isHidden('#recap'))
+  }
   await closing(b, false)
   assert.equal(a.s.phase, 'live')
   console.log('Cancelled close kept both players in the live match')
@@ -94,7 +98,21 @@ try {
   await delay(120)
   await a.keyboard.press('j')
   await wait(() => a.s.scores[0] === 1 && b.s.scores[0] === 1, 'score on both screens')
+  for (const [page, outcome] of [[a, 'Round won'], [b, 'Round lost']]) {
+    await page.waitForSelector('#recap:visible')
+    assert.equal(await page.textContent('#outcome'), outcome)
+    assert.match(await page.textContent('#finisher'), /M4.*Headshot.*m/)
+    assert(await page.isHidden('#health'))
+  }
+  assert(await b.isHidden('#aim'))
   await wait(() => a.s.phase === 'live' && b.s.phase === 'live', 'second round')
+  for (const page of [a, b]) {
+    await page.waitForSelector('#health:visible')
+    assert(await page.isHidden('#recap'))
+    assert(await page.isVisible('#aim'))
+    assert(page.s.players.every((player) => !player.fatal && player.hp === 100))
+  }
+  console.log('Both perspectives showed the final hit and restored the live HUD on respawn')
   const cookies = await Promise.all([a, b].map((p) => p.context().cookies()))
   for (const jar of cookies) {
     const c = jar.find((c) => c.name === 'bl_return')

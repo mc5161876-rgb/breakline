@@ -10,6 +10,8 @@
 
 Choose an arena while you wait. First to five wins. Both players can vote for a rematch.
 
+After an elimination, the final shot plays out from your side of the fight. The recap shows the weapon, hit location and distance for gunfire. The next round starts on the same schedule. The final match recap can be skipped with Enter or Escape. System reduced-motion settings tone down the camera movement.
+
 **Updating?** After the match, stop the old launcher with **Game → Extras → Stop Online**. Extract the new download into a fresh folder and send a new room link.
 
 ## Host computer

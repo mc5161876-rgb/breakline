@@ -1,4 +1,5 @@
 import { version as currentVersion, protocol, localPort, previousPreview } from './build.js'
+import { fallDirection, roundEnd } from './round-end.js'
 import { walkBit } from './gait.js'
 import { interpolateBody, viewPosition } from './jump.js'
 import { remoteMotion } from './remote-motion.js'
@@ -458,14 +459,19 @@ function unlock(keepVote = false) {
   if (document.activeElement === world) world.blur()
   if (document.pointerLockElement) document.exitPointerLock()
 }
+let ending = null
+let dummyFall = null
+let revealResults
 function display() {
   const s = state,
     phase = s?.phase,
     waiting = phase === 'warmup'
-  const headshot = s?.players.some((p) => p.impact?.headshot)
+  const headshot = s?.players.some((p) => p.fatal?.zone === 'head')
+  const showing =
+    !!ending?.show && (active || phase === 'match') && connected && !watch.active && !replay.active
   const inLobby = phase === 'ready' || phase === 'match'
   const voted = inLobby && s.ready[me]
-  const playing = !!s && (active || camera) && connected && !inLobby && phase !== 'paused'
+  const playing = showing || (!!s && (active || camera) && connected && !inLobby && phase !== 'paused')
   menu.hidden = playing || watch.active || replay.active || picking
   $('maps').hidden = !((!state && !socket && !room && !dead) || (connected && waiting && me === 0))
   $('kit-actions').hidden = !canChoose()
@@ -487,7 +493,16 @@ function display() {
   if (picking) picker.update(pickerModel())
   menu.toggleAttribute('data-waiting', connected && voted)
   $('aim').hidden = $('hud').hidden = !playing || picking || watch.active
-  touch.show(!$('hud').hidden, !!camera, s?.practice)
+  $('hud').toggleAttribute('data-final', showing)
+  $('recap').hidden = !showing
+  if (showing) {
+    const { title, detail, down } = ending.report
+    text('outcome', title)
+    text('finisher', detail)
+    $('hud').toggleAttribute('data-lost', down)
+    $('aim').hidden = down
+  }
+  touch.show(!$('hud').hidden && !showing, !!camera, s?.practice)
   menu.classList.toggle('room', !!s || !!room)
   $('extras').hidden = !s || !connected || !!s.challenge
   $('leave').hidden = !s || !connected
@@ -927,7 +942,34 @@ function update(m, firstSnapshot) {
     old = state,
     arrived = performance.now()
   replay.observe(m)
-  sound.update(m, old, me)
+  sound.update(m, firstSnapshot ? null : old, me)
+  if (m.practice?.target.hp === 0) {
+    if (!dummyFall || firstSnapshot)
+      dummyFall = {
+        ...fallDirection(m.practice.target, p, m.practice.downs),
+        head: !!p.impact?.headshot && p.shotAge < snapshotTicks,
+        start: arrived - (60 - m.practice.respawn) * 1000 * dt,
+      }
+  } else dummyFall = null
+  const finalPhase = m.phase === 'result' || m.phase === 'match'
+  if (!finalPhase || firstSnapshot || m.epoch !== old?.epoch) {
+    clearTimeout(revealResults)
+    ending = null
+  } else if (!ending && old.phase === 'live' && active && m.players.some((player) => !player.hp)) {
+    ending = roundEnd(m, me, arrived, yaw, pitch)
+    ending.show = true
+    pending = []
+    previousStep = null
+    if (m.phase === 'match') {
+      revealResults = setTimeout(() => {
+        if (ending) ending.show = false
+        display()
+      }, 2150)
+    }
+  } else if (ending && !m.online[1 - me]) {
+    ending.show = false
+    clearTimeout(revealResults)
+  }
   if (
     grenade &&
     (m.epoch !== old?.epoch ||
@@ -1526,6 +1568,15 @@ function release(code, id = controls.action(code)) {
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return
   if (replay.active) return replay.keydown(e)
+  if (ending?.show && state.phase === 'match') {
+    if (e.key === 'Escape' || e.key === 'Enter') {
+      e.preventDefault()
+      clearTimeout(revealResults)
+      ending.show = false
+      display()
+    }
+    return
+  }
   if (watch.active) {
     if (e.key === 'Escape') closeWatch()
     return
@@ -1850,6 +1901,8 @@ function frame(now) {
           seat: 1 - me,
           appearance: state.appearance?.[1 - me],
         }
+    if (dummyFall && state.practice)
+      rival.death = { ...dummyFall, time: Math.max(0, (now - dummyFall.start) / 1000) }
     rival.cycleProgress = cycleProgress(rival, now)
     const sinceFrame = Math.max(0, now - received) / (1000 * dt)
     rival.swingProgress = rival.swing ? Math.min(1, 1 - (rival.swing - sinceFrame) / swingTicks) : 1
@@ -1870,27 +1923,23 @@ function frame(now) {
   viewRecoilYaw += ((pose.recoilYaw ?? 0) - viewRecoilYaw) * (1 - Math.exp(-elapsed * 55))
   drawAmmo(selected, progress, cycle)
   const position = viewPosition(active ? previousStep : null, pose, budget / dt)
-  const veil = scene.render(
-    camera || {
-      ...pose,
-      x: position.x,
-      y: position.y + eye,
-      z: position.z,
-      zoom: scope.zoom,
-      yaw: yaw + (grenade ? 0 : viewRecoilYaw),
-      pitch: Math.min(1.5, pitch + (grenade ? 0 : viewRecoil)),
-      reloadProgress: progress,
-      reloadTail,
-      cycleProgress: cycle,
-    },
-    rival,
-    now,
-    kick,
-    kick ? point : null,
-    false,
-    state,
-    elapsed,
-  )
+  const view = camera || {
+    ...pose,
+    x: position.x,
+    y: position.y + eye,
+    z: position.z,
+    zoom: scope.zoom,
+    yaw: yaw + (grenade ? 0 : viewRecoilYaw),
+    pitch: Math.min(1.5, pitch + (grenade ? 0 : viewRecoil)),
+    reloadProgress: progress,
+    reloadTail,
+    cycleProgress: cycle,
+  }
+  if (ending && !camera) {
+    view.scopeZoom = scope.zoom
+    ending.render(view, rival, now, reduceMotion.matches)
+  }
+  const veil = scene.render(view, rival, now, kick, kick ? point : null, false, state, elapsed)
   if (state.challenge && state.phase === 'match' && !finishedFrame) {
     finishedFrame = document.createElement('canvas')
     finishedFrame.width = world.width
@@ -1931,7 +1980,7 @@ function frame(now) {
       ? pose.bloom
       : shotBloom(world.dataset.look, scope.active && scope.zoom === magnification, pose.bloom)
   $('aim').dataset.bloom = String(bloom)
-  prefs.draw(ctx, innerWidth, innerHeight, bloom, scope.zoom)
+  if (!ending) prefs.draw(ctx, innerWidth, innerHeight, bloom, scope.zoom)
   if (now - hitAt < 170) {
     ctx.save()
     ctx.translate(innerWidth / 2, innerHeight / 2)

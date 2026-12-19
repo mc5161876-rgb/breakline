@@ -2,6 +2,7 @@ import { dt } from './arena.js'
 import { carryMotion } from './carry.js'
 import { duelDefaults, finishMs, isSniper } from './duel.js'
 import { gestures, handPose, sweep } from './gestures.js'
+import { fallRig } from './fall.js'
 import { rigLeg } from './stride.js'
 import { stridePose } from './gait.js'
 import { jumpMotion } from './jump.js'
@@ -175,7 +176,7 @@ function rigArms(body, seat) {
 export function actor(scene, assets) {
   // Only the other seat needs a full body. Keep one copy of its gear.
   const bodies = [assets.rival, assets.flint]
-  let body, legs, arms, pelvis, torso, equipment
+  let body, legs, arms, pelvis, torso, equipment, fall, fallTime
   const rigs = new Map()
   const pad = document.createElement('canvas')
   pad.width = pad.height = 64
@@ -211,7 +212,13 @@ export function actor(scene, assets) {
     wasMoving = false
   return (p, now) => {
     const flight = jump(p, now)
-    if (!p || p.hp <= 0) {
+    const down = p?.hp === 0 && p.death
+    if (fallTime != null && (!down || bodies[p.seat] !== body || down.time < fallTime)) {
+      fall.reset()
+      fallTime = null
+      wasMoving = true
+    }
+    if (!p || (p.hp <= 0 && !down)) {
       if (!body?.visible) return false
       body.visible = false
       return true
@@ -230,13 +237,17 @@ export function actor(scene, assets) {
       if (!rigs.has(body))
         rigs.set(
           body,
-          [-1, 1].map((side) => rigLeg(T, body, side)),
+          {
+            legs: [-1, 1].map((side) => rigLeg(T, body, side)),
+            fall: fallRig(T, body, equipment, contacts, p.seat),
+          },
         )
-      legs = rigs.get(body)
+      legs = rigs.get(body).legs
+      fall = rigs.get(body).fall
       body.traverse((o) => {
         if (o.isMesh) {
-          // Animated feet can leave the bounds of the neutral pose.
-          if (o.isSkinnedMesh) o.boundingSphere = new T.Sphere(new T.Vector3(0, 0.92, 0), 1.36)
+          // Bounds include the extended stride and grounded shoulders after a fall.
+          if (o.isSkinnedMesh) o.boundingSphere = new T.Sphere(new T.Vector3(0, 0.84, 0.16), 1.57)
           o.castShadow = !o.material.transparent
           o.receiveShadow = true
         }
@@ -245,6 +256,7 @@ export function actor(scene, assets) {
       scene.add(body)
       body.visible = false
     }
+    if (down && fallTime >= 1.2 && down.time >= 1.2) return false
     const phase = p.gait ?? now * strideRate
     const { speed: v, dip, lean, twist, roll } = torsoPose(p, phase)
     if (p.throwRecovery !== lastRecovery || now < recoveryAt) {
@@ -265,6 +277,7 @@ export function actor(scene, assets) {
       end = !!p.appearance?.suppressed
     const moving = recovery > 0 || v > 0.001 || !p.on || flight.blend > 0 || (p.air ?? 0) > 0
     const changed =
+      down ||
       !body.visible ||
       moving ||
       wasMoving ||
@@ -313,6 +326,10 @@ export function actor(scene, assets) {
     arms(p, phase, v, cycle, recovery)
     torso.rotation.set(lean, twist, roll, 'YXZ')
     pelvis.position.y = -dip
+    if (down) {
+      fallTime = down.time
+      fall.draw(p)
+    }
     return true
   }
 }

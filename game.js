@@ -554,15 +554,23 @@ export class Game {
         if (practice) this.hitDummy(amount)
         else {
           const torso = !p.impact.headshot && !p.impact.legshot
-          this.damage(1 - i, amount, torso)
+          const lost = this.damage(1 - i, amount, torso)
+          if (lost && !this.players[1 - i].hp)
+            this.players[1 - i].fatal = {
+              owner: i,
+              weapon: style,
+              zone: p.impact.headshot ? 'head' : torso ? 'body' : 'legs',
+              distance: p.impact.distance,
+            }
           if (sniper && torso) this.players[1 - i].armor = 0
         }
       }
     })
     if (this.effects.length)
-      advanceUtility(this, (victim, amount) => {
+      advanceUtility(this, (victim, amount, owner) => {
         if (victim === 'dummy') this.hitDummy(amount)
-        else this.damage(victim, amount)
+        else if (this.damage(victim, amount) && !this.players[victim].hp)
+          this.players[victim].fatal = { owner, zone: 'fire' }
       })
     if (this.phase === 'live') {
       // Resolve both hits first so damage cancels healing due on the same tick.

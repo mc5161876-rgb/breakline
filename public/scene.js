@@ -50,11 +50,17 @@ function avatar(scene) {
   block(body, 0, 1.65, -0.163, 0.37, 0.135, 0.14, 0xffb339)
   block(body, 0, 1.2, -0.37, 0.22, 0.22, 0.54, dark)
   return (p) => {
-    body.visible = !!p && p.hp > 0
+    body.visible = !!p && (p.hp > 0 || !!p.death)
     if (!body.visible) return
     body.position.set(p.x, p.y, p.z)
     body.rotation.y = p.yaw
     body.rotation.x = -0.11 * Math.sin(Math.PI * (p.reloadProgress ?? 1))
+    if (p.death) {
+      const drop = T.MathUtils.smoothstep(p.death.time, 0, 0.7)
+      body.rotation.x = drop * 1.54
+      body.position.y += drop * (p.death.floor + 0.24 - p.y)
+      body.rotation.y = Math.atan2(p.death.dx, p.death.dz)
+    }
     legs[0].rotation.x =
       Math.min(0.42, Math.hypot(p.vx, p.vz) * 0.09) * Math.sin(performance.now() * 0.014)
     legs[1].rotation.x = -legs[0].rotation.x
@@ -244,7 +250,7 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
       clearMap.update(now)
       last = { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch }
       camera.position.set(p.x, p.y, p.z)
-      camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ')
+      camera.rotation.set(p.pitch, p.yaw, p.roll ?? 0, 'YXZ')
       const zoom = p.zoom ?? 1
       const lens = home ? (p.fov ?? 54) : verticalField(zoom)
       if (camera.fov !== lens) {
@@ -267,8 +273,10 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
       renderer.render(scene, camera)
       releasePrevious?.()
       releasePrevious = undefined
-      if (!home && zoom < magnification) {
-        handcam.position.y = (zoom - 1) * 2.6
+      if (!home && zoom < magnification && !(p.lower >= 1)) {
+        const lower = p.lower ?? 0
+        handcam.rotation.set(lower * 0.83, 0, (p.handSide ?? 0) * lower * 0.56)
+        handcam.position.y = ((p.scopeZoom ?? zoom) - 1) * 2.6
         view?.light?.(mapId, camera, sun, hemi, now)
         hand(
           now,
