@@ -1,3 +1,4 @@
+import { botVision } from './bot-vision.js'
 import { champion } from './champion.js'
 import { impactFX } from './impact-fx.js'
 import { utilityFX } from './utility-fx.js'
@@ -34,8 +35,7 @@ export async function loadCenter() {
   })
   return model
 }
-function avatar(scene) {
-  const body = new T.Group()
+function avatar(scene, body) {
   scene.add(body)
   const dark = 0x23323a,
     red = 0xe83f26
@@ -198,7 +198,9 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
   }
   const drawUtility = utilityFX(scene, preview?.assets.props)
   const markArmor = armorMarker(scene)
-  const opponent = preview ? preview.actor(scene, preview.assets) : avatar(scene)
+  const bot = preview ? preview.assets.flint : new T.Group()
+  const opponent = preview ? preview.actor(scene, preview.assets) : avatar(scene, bot)
+  let outline
   const foreground = new T.Scene(),
     handcam = new T.PerspectiveCamera(preview ? 57 : 65, 1, 0.01, preview ? 35 : 4)
   const view = preview?.firstPerson(
@@ -271,6 +273,10 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
       drawImpacts(match, elapsed, p.seat ?? 0)
       renderer.clear()
       renderer.render(scene, camera)
+      if (!home && match?.challenge && p.seat === 0 && other?.seat === 1 && other.hp > 0) {
+        outline ??= botVision()
+        outline(renderer, scene, camera, bot)
+      }
       releasePrevious?.()
       releasePrevious = undefined
       if (!home && zoom < magnification && !(p.lower >= 1)) {

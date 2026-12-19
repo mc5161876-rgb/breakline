@@ -28,7 +28,7 @@ For a group, use **Game → Extras → Open Lobby** and choose **Copy lobby link
 
 ## Play solo
 
-Open **Game → Extras → Play Solo**. Choose **Practice solo** for a stationary or moving dummy, or **God Bot** for one life against a fast opponent. In the challenge, beat the bot and survive within 45 seconds. You can watch the final four seconds from either player's perspective.
+Open **Game → Extras → Play Solo**. Choose **Practice solo** for a stationary or moving dummy, or **God Bot** for one life against a fast opponent. In the challenge, beat the bot and survive within 45 seconds. A red outline tracks God Bot through walls. Stripes mark the parts behind cover, where shots are blocked. Only the human player gets this view in the challenge. You can watch the final four seconds from either player's perspective.
 
 | Spillway | Mercato | Highline |
 | --- | --- | --- |

@@ -686,7 +686,7 @@ function display() {
     localText = ''
     if (phase === 'ready') {
       title = 'God Bot'
-      sub = 'One life. Take down the bot in 45 seconds. No grenades.'
+      sub = 'One life. 45 seconds. No grenades. Stripes show where cover blocks your shots.'
       button = 'Start challenge'
     } else if (phase === 'match') {
       const report = challengeSummary(s)
@@ -699,7 +699,7 @@ function display() {
       sub = 'The challenge starts in ' + s.left + ' seconds.'
     } else {
       title = 'God Bot'
-      sub = 'The clock keeps running while the menu is open.'
+      sub = 'The clock keeps running while the menu is open. Stripes show where cover blocks your shots.'
     }
   }
   $('sub').hidden = onStart
