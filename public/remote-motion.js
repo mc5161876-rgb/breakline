@@ -7,11 +7,11 @@ const cushion = 5
 
 // Keep motion on the room's cadence when adjacent packets arrive in a burst.
 // Only the opponent's rendered body uses this clock. Gameplay stays current.
-export function remoteMotion() {
+export function remoteMotion(targetSeat) {
   const samples = []
   return {
     observe(state, me, now, firstSnapshot = false) {
-      const seat = 1 - me
+      const seat = targetSeat ?? (1 - me)
       const body = state.players[seat]
       if (state.practice || state.challenge || !state.online[seat] || body.hp <= 0) {
         samples.length = 0

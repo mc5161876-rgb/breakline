@@ -83,10 +83,10 @@ div:after{display:block;content:"";height:100%;width:41%;background:#d3fb52;anim
 @keyframes wait{to{transform:translateX(144%)}}@media(prefers-reduced-motion:reduce){div:after{animation:none}}
 small{color:#d3fb52;font-size:17px;font-weight:620}
 </style>
-<main><strong>Breakline</strong><h1>Starting your 1v1</h1>
+<main><strong>Breakline</strong><h1>Starting your room</h1>
 <p>Keep the launcher window open. Your room will open here automatically. This can take a few minutes.</p>
 <div></div><small role="status">Preparing the game…</small>
-<p id="hint">Once you see <b>Copy link</b>, send that link privately to your friend.</p></main>
+<p id="hint">Once you see <b>Copy link</b>, choose a team size and send the link privately to your friends.</p></main>
 <script nonce="${nonce}">
 const statusText=document.querySelector('small')
 let failures=0

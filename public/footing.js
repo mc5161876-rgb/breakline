@@ -39,6 +39,8 @@ function boxTop(map, p) {
     if (dx * dx + dz * dz >= radius * radius) continue
     // Mercato's wood ceiling is under a tiled bridge. Its produce bins
     // and stalls have timber frames. Highline uses plank cargo crates.
+    if (map.terrain) return ['lodge','logs','lookout','pale'].includes(b.material) ? 'wood' : 'gravel'
+    if (map.interior) return ['archive','desk','pale'].includes(b.material) ? 'wood' : 'metal'
     if (map.id === 'mercato') {
       if (['pale', 'clay', 'blue'].includes(b.material)) return 'wood'
       return b.material === 'stone' ? 'concrete' : 'tile'
@@ -88,6 +90,8 @@ function onGrate(x, z) {
 
 export function footing(mapId, p, foot) {
   const map = maps[mapId]
+  if (map?.terrain) return boxTop(map, p) ?? 'gravel'
+  if (map?.interior) return boxTop(map, p) ?? 'tile'
   if (!map?.deck) return 'concrete'
   const { x, z } = contact(p, foot)
   const floor = mapId === 'mercato' ? 'tile' : 'concrete'

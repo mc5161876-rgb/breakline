@@ -1,6 +1,8 @@
 // Early returns in milliseconds, followed by a diffuse stereo decay.
 // The covered passage in Mercato rings differently from the open square.
 const spaces = {
+  ridgeline: { taps: [58, 98, 145, 206], gain: 0.11, decay: 0.46, color: 2110, wash: 0.14 },
+  vault: { taps: [17, 39, 62, 85], gain: 0.21, decay: 0.67, color: 3100, wash: 0.31 },
   canopy: { taps: [25, 52, 77, 104], gain: 0.15, decay: 0.56, color: 2610, wash: 0.23 },
   flare: { taps: [32, 67, 101, 158], gain: 0.16, decay: 0.54, color: 2750, wash: 0.22 },
   gallery: { taps: [9, 20, 26, 48], gain: 0.21, decay: 0.58, color: 3470, wash: 0.31 },

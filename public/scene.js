@@ -1,3 +1,4 @@
+import { squad } from './squad.js'
 import { muzzle } from './deagle.js'
 import { botVision } from './bot-vision.js'
 import { champion } from './champion.js'
@@ -36,10 +37,10 @@ export async function loadCenter() {
   })
   return model
 }
-function avatar(scene, body) {
+function avatar(scene, body, seat = 1) {
   scene.add(body)
   const dark = 0x23323a,
-    red = 0xe83f26
+    red = seat % 2 ? 0xe83f26 : 0x2097c1
   const legs = []
   for (const s of [-1, 1]) {
     legs.push(block(body, s * 0.17, 0.43, 0, 0.25, 0.85, 0.3, dark))
@@ -65,6 +66,7 @@ function avatar(scene, body) {
     legs[0].rotation.x =
       Math.min(0.42, Math.hypot(p.vx, p.vz) * 0.09) * Math.sin(performance.now() * 0.014)
     legs[1].rotation.x = -legs[0].rotation.x
+    return true
   }
 }
 // A deliberately abstract first-person pulse projector, rendered on a separate depth layer.
@@ -162,7 +164,7 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
   }
   setMap(mapId)
   const fronts = new Map([['Deagle', muzzle.z]])
-  for (const name of preview?.looks ?? []) {
+  for (const name of preview?.looks ? [...preview.looks, 'Cove'] : []) {
     const body = preview.assets.props.getObjectByName(name + '_Body')
     if (body) fronts.set(name, new T.Box3().setFromObject(body).min.z)
   }
@@ -177,24 +179,25 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
   )
   glint.visible = false
   scene.add(glint)
-  function flash(other) {
+  function flash(other, group, glint) {
     glint.visible = false
     if (
       other?.utility ||
       !(other?.kick > 0.48) ||
       other.knife ||
-      other.sidearm ||
       (other.lastSuppressed ?? other.appearance?.suppressed) ||
       !other.hp
     )
       return
-    const name = other.appearance?.style ?? 'Delta'
-    const prop = scene.getObjectByName('RivalLooks')?.getObjectByName(name)
+    const name = other.sidearm ? 'Cove' : (other.appearance?.style ?? 'Delta')
+    const prop = group?.getObjectByName('RivalLooks')?.getObjectByName(name)
     if (!prop || !fronts.has(name)) return
     const gold = name === 'Deagle'
     prop.localToWorld(glint.position.set(0, gold ? muzzle.y : 0.04, fronts.get(name) - 0.16))
     prop.getWorldQuaternion(glint.quaternion)
-    glint.scale.set(0.065, 0.058, 0.13).multiplyScalar(other.kick * (gold ? 1.42 : 1))
+    glint.scale
+      .set(0.065, 0.058, 0.13)
+      .multiplyScalar(other.kick * (gold ? 1.42 : other.sidearm ? 0.69 : 1))
     glint.material.opacity = other.kick
     glint.visible = true
   }
@@ -202,7 +205,24 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
   const markArmor = armorMarker(scene)
   const bot = preview ? preview.assets.flint : new T.Group()
   const opponent = preview ? preview.actor(scene, preview.assets) : avatar(scene, bot)
-  let outline
+  function member(group, seat) {
+    const draw = preview
+      ? preview.actor(group, preview.assets, seat)
+      : avatar(group, new T.Group(), seat)
+    const pulse = new T.Mesh(glint.geometry, glint.material.clone())
+    group.add(pulse)
+    return (pose, now) => {
+      const changed = draw(kicked(pose), now)
+      flash(pose, group, pulse)
+      return changed
+    }
+  }
+  function kicked(pose) {
+    return pose?.kick ? { ...pose, pitch: pose.pitch + pose.kick * 0.085 } : pose
+  }
+  let outline,
+    drawSquad,
+    inTeams = false
   const foreground = new T.Scene(),
     handcam = new T.PerspectiveCamera(preview ? 57 : 65, 1, 0.01, preview ? 35 : 4)
   const view = preview?.firstPerson(
@@ -261,15 +281,28 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
         camera.fov = lens
         camera.updateProjectionMatrix()
       }
-      // Refresh the world shadow only as the visible character changes.
-      if (other?.kick) other = { ...other, pitch: other.pitch + other.kick * 0.085 }
       if (!!match?.challenge !== crowned && preview?.assets?.flint) {
         crowned = !!match?.challenge
         champion(preview.assets.flint, crowned)
         renderer.shadowMap.needsUpdate = true
       }
-      if (opponent(other, now)) renderer.shadowMap.needsUpdate = true
-      flash(other)
+      const teams = Array.isArray(other)
+      if (teams !== inTeams) {
+        if (teams) {
+          opponent(null, now)
+          glint.visible = false
+          drawSquad ??= squad(scene, member)
+        } else drawSquad(null, p, camera, now, [])
+        renderer.shadowMap.needsUpdate = true
+        inTeams = teams
+      }
+      if (teams) {
+        if (drawSquad(other, p, camera, now, match?.effects ?? []))
+          renderer.shadowMap.needsUpdate = true
+      } else {
+        if (opponent(kicked(other), now)) renderer.shadowMap.needsUpdate = true
+        flash(other, other?.seat ? preview?.assets.flint : preview?.assets.rival, glint)
+      }
       markArmor(match?.armorSpot, now)
       const veil = drawUtility(
         match?.effects ?? [],

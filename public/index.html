@@ -38,7 +38,7 @@
     <section id="startup" aria-labelledby="startup-name">
       <div class="startup-maps" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="startup-copy">
-        <p id="startup-context">Private 1v1</p>
+        <p id="startup-context">Private match</p>
         <div id="startup-name"><i aria-hidden="true"></i>Breakline</div>
         <div class="startup-track" aria-hidden="true"></div>
         <p id="startup-status" role="status">Starting game…</p>
@@ -57,6 +57,7 @@
         <div><b id="theirs">0</b> <span id="other-label">RIVAL</span></div>
       </div>
       <div id="notice"></div>
+      <div id="spectating" role="status" hidden></div>
       <section id="recap" hidden role="status">
         <div><i></i><strong id="outcome"></strong><i></i></div>
         <span id="finisher"></span>
@@ -186,38 +187,48 @@
         </div>
       </nav>
       <article>
-        <div id="type" class="eyebrow">Private 1v1 &nbsp; / &nbsp; First to 5</div>
+        <div id="type" class="eyebrow">Private match &nbsp; / &nbsp; First to 5</div>
         <h1 id="title">BREAKLINE</h1>
         <p id="sub">Loading the arena…</p>
         <div id="arena-heading">
           <span id="arena-label">Arena</span>
+          <div id="team-size" role="group" aria-label="Players per team" hidden>
+            <button data-size="1" aria-pressed="true">1v1</button>
+            <button data-size="2" aria-pressed="false">2v2</button>
+            <button data-size="3" aria-pressed="false">3v3</button>
+            <button data-size="4" aria-pressed="false">4v4</button>
+          </div>
           <label id="utility-rule" hidden
             ><input type="checkbox" id="grenades" /> Grenades <small id="utility-status"></small
           ></label>
         </div>
         <div id="maps" role="group" aria-label="Arena" hidden>
           <button data-map="spillway">
-            <img src="./arena-spillway.png" alt="" /><span>Spillway<small>Balanced</small></span>
+            <img src="./arena-spillway.png" alt="" /><span>Spillway<small>1v1 · Works</small></span>
           </button>
           <button data-map="mercato">
-            <img src="./arena-mercato.png" alt="" /><span>Mercato<small>Close quarters</small></span>
+            <img src="./arena-mercato.png" alt="" /><span>Mercato<small>1v1 · Market</small></span>
           </button>
           <button data-map="highline">
-            <img src="./arena-highline.png" alt="" /><span>Highline<small>Long lanes</small></span>
+            <img src="./arena-highline.png" alt="" /><span>Highline<small>2v2 · Rail</small></span>
           </button>
-          <button data-map="summit" class="large-map">
-            <img src="./arena-summit.png" alt="" />
-            <span>Summit<small>Large<span> · 40 × 58 m</span></small></span>
+          <button data-map="summit">
+            <img src="./arena-summit.png" alt="" /><span>Summit<small>3v3 · Bridge</small></span>
           </button>
-          <button data-map="breakwater" class="large-map">
-            <img src="./arena-breakwater.png" alt="" />
-            <span>Breakwater<small>Extra large<span> · 44 × 64 m</span></small></span>
+          <button data-map="breakwater">
+            <img src="./arena-breakwater.png" alt="" /><span>Breakwater<small>4v4 · Port</small></span>
           </button>
           <button data-map="flare">
-            <img src="./arena-flare.png" alt="" /><span>Flare<small>Refinery</small></span>
+            <img src="./arena-flare.png" alt="" /><span>Flare<small>1v1 · Refinery</small></span>
           </button>
           <button data-map="canopy">
-            <img src="./arena-canopy.png" alt="" /><span>Canopy<small>Glasshouse</small></span>
+            <img src="./arena-canopy.png" alt="" /><span>Canopy<small>2v2 · Garden</small></span>
+          </button>
+          <button data-map="vault">
+            <img src="./arena-vault.png" alt="" /><span>Vault<small>3v3 · Bank</small></span>
+          </button>
+          <button data-map="ridgeline">
+            <img src="./arena-ridgeline.png" alt="" /><span>Ridgeline<small>4v4 · Hills</small></span>
           </button>
         </div>
         <div id="invite" hidden>
@@ -427,7 +438,7 @@
       let resources
       const context = document.getElementById('startup-context')
       if (location.hash) context.textContent = 'Room invitation'
-      else if (location.pathname.startsWith('/friends/')) context.textContent = 'Online 1v1'
+      else if (location.pathname.startsWith('/friends/')) context.textContent = 'Online match'
       try {
         // Paint the welcome screen while the game's styles download in parallel.
         const styles = Array.from(document.querySelectorAll('link[as="style"]'), (link) =>

@@ -1,7 +1,12 @@
 import { protocol } from './public/build.js'
 import { advanceStride, walkBit } from './public/gait.js'
 import { primaryChoices } from './public/gear-names.js'
-import { throwUtility, advanceUtility, utilityRecoveryMs, atUtilityLimit } from './public/utility.js'
+import {
+  throwUtility,
+  advanceUtility,
+  utilityRecoveryMs,
+  atUtilityLimit,
+} from './public/utility.js'
 import { maps, armorSpots } from './public/maps.js'
 import { applyKick, recoverKick, damageFor, shotBloom } from './public/balance.js'
 import { dt, spawn, trace, validMap } from './public/arena.js'
@@ -34,8 +39,19 @@ const counters = (config, style) => ({
   reloadTotal: 0,
   reloadSniper: false,
 })
+// Keep the original duel starts. Each extra pair joins the same spawn row
+// in opposite lanes. Highline's centre track has an open sightline, so its
+// second and fourth pairs start behind the other freight car.
+function start(i, map) {
+  const team = i % 2
+  const pose = spawn(team, map)
+  const offsets = map === 'highline' ? [0, 4.5, -1.85, 6.35] : [0, 1.85, -1.85, 3.7]
+  pose.x += (team ? -1 : 1) * offsets[Math.floor(i / 2)]
+  pose.seat = i
+  return pose
+}
 const player = (i, config, style, map) => ({
-  ...spawn(i, map),
+  ...start(i, map),
   hp: 100,
   armor: 0,
   utilities: [],
@@ -70,20 +86,19 @@ const dummy = (i, map) => ({
 const ticksPerSecond = Math.round(1 / dt)
 const defaultUtilities = () => ['smoke', 'flash']
 export class Game {
-  online = [false, false]
-  appearance = [null, null]
-  ready = [false, false]
   scores = [0, 0]
   config = { ...defaults }
-  constructor(map) {
+  constructor(map, teamSize = 1) {
+    this.teamSize = [1, 2, 3, 4].includes(teamSize) ? teamSize : 1
     this.map = validMap(map) ? map : 'spillway'
     this.armorSpot = armorSpots[this.map]
-    this.players = [0, 1].map((i) => player(i, this.config, null, this.map))
+    this.online = Array(this.teamSize * 2).fill(false)
+    this.appearance = this.online.map(() => null)
+    this.picks = this.online.map(defaultUtilities)
+    this.resetPlayers()
   }
-  picks = [defaultUtilities(), defaultUtilities()]
   effects = []
   practice = null
-  held = [false, false]
   random = Math.random
   next = { ...defaults }
   phase = 'warmup'
@@ -91,20 +106,25 @@ export class Game {
   winner = -1
   round = 1
   epoch = 0
-  queues = [[], []]
-  cool = [0, 0]
-  regenCredit = [0, 0]
+  validSeat(i) {
+    return Number.isInteger(i) && i >= 0 && i < this.online.length
+  }
   connect(i, otherReserved = false) {
+    if (!this.validSeat(i)) return
     this.online[i] = true
-    if (otherReserved && this.phase === 'warmup') this.reset('paused')
+    if (otherReserved && this.teamSize === 1 && this.phase === 'warmup') this.reset('paused')
+    if (this.practice && i !== this.practice.owner && !this.online.every(Boolean))
+      this.reset('warmup')
     if (this.online.every(Boolean) && (this.phase === 'paused' || this.phase === 'warmup'))
       this.reset('ready')
   }
   disconnect(i) {
+    if (!this.validSeat(i)) return
+    this.queues[i].length = 0
     this.online[i] = false
     this.players[i].utility = null
     this.stopBurst(i)
-    this.ready = [false, false]
+    this.ready = this.online.map(() => false)
     // Keep a finished scoreboard, but discard votes sent before a departure.
     if (this.phase === 'match') this.epoch++
     if (['live', 'countdown', 'ready', 'result'].includes(this.phase)) {
@@ -113,6 +133,7 @@ export class Game {
     }
   }
   leave(i) {
+    if (!this.validSeat(i)) return
     this.picks[i] = defaultUtilities()
     this.appearance[i] = null
     this.online[i] = false
@@ -131,17 +152,20 @@ export class Game {
     this.config = { ...this.next }
     this.effects = []
     this.armorSpot = armorSpots[this.map]
-    this.players = this.appearance.map((gear, i) => player(i, this.config, gear?.style, this.map))
-    this.refreshUtilities()
+    this.resetPlayers()
     this.practice = null
-    this.held = [false, false]
-    this.queues = [[], []]
-    this.cool = [0, 0]
-    this.regenCredit = [0, 0]
     this.phase = phase
-    this.ready = [false, false]
     this.winner = -1
     this.ticks = phase === 'countdown' ? this.config.pickSeconds * 60 : 0
+  }
+  resetPlayers() {
+    this.players = this.appearance.map((gear, i) => player(i, this.config, gear?.style, this.map))
+    this.refreshUtilities()
+    this.held = this.online.map(() => false)
+    this.queues = this.online.map(() => [])
+    this.cool = this.online.map(() => 0)
+    this.regenCredit = this.online.map(() => 0)
+    this.ready = this.online.map(() => false)
   }
   takeArmor() {
     if (!this.armorSpot) return
@@ -205,7 +229,9 @@ export class Game {
     }
   }
   setPractice(i, mode) {
-    if (this.phase !== 'warmup' || !this.online[i] || this.online[1 - i]) return
+    if (this.phase !== 'warmup' || !this.online[i] || this.online.filter(Boolean).length !== 1)
+      return
+    if (this.teamSize > 1 && i !== 0) return
     if (mode === 'off') {
       this.practice = null
       return
@@ -269,11 +295,12 @@ export class Game {
       this.startReload(i)
   }
   input(i, m) {
+    if (!this.validSeat(i)) return
     if (m.type === 'map') {
       if (
         i !== 0 ||
         !this.online[0] ||
-        this.online[1] ||
+        this.online.some((on, seat) => seat !== 0 && on) ||
         this.phase !== 'warmup' ||
         m.epoch !== this.epoch ||
         !validMap(m.map) ||
@@ -380,6 +407,7 @@ export class Game {
     }
     if (!this.online[i] || m.epoch !== this.epoch || !['warmup', 'live'].includes(this.phase))
       return
+    if (!this.players[i].hp) return
     if (m.type === 'practice') return this.setPractice(i, m.mode)
     if (m.type === 'reload') return this.requestReload(i)
     if (m.type !== 'move') return
@@ -412,13 +440,51 @@ export class Game {
   finish(i) {
     this.effects = []
     for (const p of this.players) p.utility = null
-    this.stopBurst(0)
-    this.stopBurst(1)
+    this.players.forEach((_, seat) => this.stopBurst(seat))
     this.winner = i
     if (i >= 0) this.scores[i]++
     this.phase = i >= 0 && this.scores[i] >= this.config.goal ? 'match' : 'result'
     this.ticks = 150
-    this.ready = [false, false]
+    this.ready = this.online.map(() => false)
+  }
+  // Evaluate the entire ray against the same set of living players for each
+  // shot in this tick. A teammate can shield an opponent but takes no damage.
+  resolveShot(i, direction, previousHP) {
+    const p = this.players[i]
+    if (this.phase !== 'live') {
+      const dummy = this.practice?.target
+      return { impact: trace(p, dummy?.hp ? dummy : null, direction) }
+    }
+    let impact, victim
+    for (const [seat, other] of this.players.entries()) {
+      if (seat === i || !previousHP[seat]) continue
+      const target = equipped(other)
+      const hit = trace(
+        p,
+        {
+          ...target,
+          reloadProgress: target.reload ? 1 - target.reload / target.reloadTotal : 1,
+          reloadTail: finishFraction(this.config, target.reloadTotal),
+        },
+        direction,
+      )
+      if (
+        !impact ||
+        hit.distance < impact.distance ||
+        (hit.hit && hit.distance === impact.distance && seat % 2 === i % 2)
+      ) {
+        impact = hit
+        victim = seat
+      }
+    }
+    if (!impact) impact = trace(p, null, direction)
+    if (impact.hit && this.teamSize > 1) {
+      if (victim % 2 === i % 2) {
+        impact.blockedBy = victim
+        impact.hit = impact.headshot = impact.legshot = false
+      } else impact.target = victim
+    }
+    return { impact, victim }
   }
   tick() {
     if (['paused', 'ready', 'match'].includes(this.phase)) return
@@ -441,6 +507,10 @@ export class Game {
     const commands = this.queues.map((q) => q.shift())
     this.players.forEach((p, i) => {
       const m = commands[i]
+      if (!p.hp) {
+        if (p.shot && p.shotAge < 60) p.shotAge++
+        return
+      }
       if (this.cool[i] > 0) this.cool[i]--
       if (p.throwRecovery > 0) p.throwRecovery--
       if (p.shot && p.shotAge < 60) p.shotAge++
@@ -499,7 +569,7 @@ export class Game {
     const previousArmor = this.players.map((p) => p.armor)
     this.players.forEach((p, i) => {
       const m = commands[i]
-      if (!this.online[i] || (!m && !p.burst)) return
+      if (!this.online[i] || !previousHP[i] || (!m && !p.burst)) return
       // Keep the edge across gaps in network input. A held press during a cycle
       // or reload must never turn into an automatic shot when the timer expires.
       const fresh = m?.fire && !this.held[i]
@@ -512,7 +582,11 @@ export class Game {
       if (p.knife || cooling || equipped(p).reload || !p[ammo]) return
       // Once accepted, a tap runs on the simulation clock with the latest aim.
       const startingBurst = surge && !p.burst
-      if (!p.burst && (!m?.fire || ((sniper || surge || p.sidearm || style === 'Deagle') && !fresh))) return
+      if (
+        !p.burst &&
+        (!m?.fire || ((sniper || surge || p.sidearm || style === 'Deagle') && !fresh))
+      )
+        return
       if (startingBurst) p.burst = Math.min(burstSize, p.ammo)
       if (surge) p.burst--
       if (p.sidearm) p.handgunCool = shotTicks(this.config, style)
@@ -526,19 +600,10 @@ export class Game {
       if (--p[ammo] === 0) this.startReload(i)
       else if (sniper) p.cycle = cycleTicks
       const practice = this.practice
-      const other = equipped(this.players[1 - i])
-      const target =
-        this.phase === 'live'
-          ? {
-              ...other,
-              reloadProgress: other.reload ? 1 - other.reload / other.reloadTotal : 1,
-              reloadTail: finishFraction(this.config, other.reloadTotal),
-            }
-          : practice?.target.hp > 0
-            ? practice.target
-            : null
       const bloom = shotBloom(style, m?.scoped, p.bloom)
-      p.impact = trace(p, target, shotDirection({ ...p, bloom }, this.random))
+      const direction = shotDirection({ ...p, bloom }, this.random)
+      const { impact, victim } = this.resolveShot(i, direction, previousHP)
+      p.impact = impact
       // Apply after tracing so the first shot always starts at the current aim.
       applyKick(p, style, startingBurst ? 0 : undefined)
       if (p.impact.hit) {
@@ -554,15 +619,15 @@ export class Game {
         if (practice) this.hitDummy(amount)
         else {
           const torso = !p.impact.headshot && !p.impact.legshot
-          const lost = this.damage(1 - i, amount, torso)
-          if (lost && !this.players[1 - i].hp)
-            this.players[1 - i].fatal = {
+          const lost = this.damage(victim, amount, torso)
+          if (lost && !this.players[victim].hp)
+            this.players[victim].fatal = {
               owner: i,
               weapon: style,
               zone: p.impact.headshot ? 'head' : torso ? 'body' : 'legs',
               distance: p.impact.distance,
             }
-          if (sniper && torso) this.players[1 - i].armor = 0
+          if (sniper && torso) this.players[victim].armor = 0
         }
       }
     })
@@ -573,19 +638,31 @@ export class Game {
           this.players[victim].fatal = { owner, zone: 'fire' }
       })
     if (this.phase === 'live') {
-      // Resolve both hits first so damage cancels healing due on the same tick.
+      // Resolve the whole volley before eliminating anyone. Mutual
+      // knockouts remain possible regardless of seat order.
+      const totals = [0, 0]
       this.players.forEach((p, i) => {
+        if (!p.hp) {
+          if (this.teamSize > 1 && previousHP[i]) {
+            this.queues[i].length = 0
+            this.stopBurst(i)
+            p.utility = null
+            p.vx = p.vy = p.vz = 0
+          }
+          return
+        }
         if (p.hp === previousHP[i] && p.armor >= previousArmor[i]) this.stepHealth(p, i)
+        totals[i % 2] += p.hp
       })
-      const [a, b] = this.players
-      if (--this.ticks === 0 || !a.hp || !b.hp)
-        this.finish(a.hp === b.hp ? -1 : a.hp > b.hp ? 0 : 1)
+      const [a, b] = totals
+      if (--this.ticks === 0 || !a || !b) this.finish(a === b ? -1 : a > b ? 0 : 1)
     }
   }
   state() {
     const { players, ready, scores, config, next, phase, winner, round, epoch, ticks } = this
     return {
       protocol,
+      teamSize: this.teamSize,
       map: this.map,
       armorSpot: this.armorSpot,
       effects: this.effects,

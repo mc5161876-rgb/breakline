@@ -131,18 +131,14 @@
   width: 15px;
   height: 15px;
 }
-/* Two rows keep the map previews and play controls together. */
+/* Three rows keep the map previews and play controls together. */
 #menu #maps {
-  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(7px, 0.75vw, 14px);
   margin: 0 0 clamp(16px, 2.8vh, 34px);
   max-width: 100%;
 }
-#menu #maps button:nth-child(-n + 3) {
-  grid-column: span 4;
-}
 #menu #maps button {
-  grid-column: span 3;
   border: 1px solid #d5e8ec63;
   padding: 9px 11px;
   border-radius: 4px;
@@ -846,13 +842,13 @@
   }
 }
 
-/* Keep all seven arenas and the play controls in reach on short screens. */
+/* Keep all nine arenas and the play controls in reach on short screens. */
 @media (max-height: 650px) and (min-width: 540px) {
   #menu article:has(#maps:not([hidden])) {
     width: min(100%, 805px);
   }
   #menu #maps {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-template-columns: repeat(20, minmax(0, 1fr));
     gap: 5px;
   }
   #menu #maps button,
@@ -909,30 +905,86 @@
   }
 }
 
-#menu #maps .large-map small span {
-  display: none;
+#menu #maps button:nth-child(n) {
+  font-size: clamp(16px, 1.8vw, 26px);
+  height: clamp(54px, 8.1vh, 98px);
+  padding: 5px 9px;
+  letter-spacing: 0;
 }
-@media (min-height: 651px) and (min-width: 760px) {
-  #menu #maps .large-map small span {
-    display: inline;
-  }
-  #menu #maps button:nth-child(n + 4) {
-    padding-inline: 6px;
-    font-size: clamp(18px, 1.66vw, 27px);
-  }
-  #menu #maps .large-map small { font-size: 10px; }
-}
+#menu #maps {gap: 5px;}
+#menu #maps small {font-size: 11px; margin-top: 2px;}
 @media (max-width: 759px) {
-  #menu #maps button:nth-child(n + 4) {
-    padding-inline: 3px;
-    font-size: clamp(12px, 3.65vw, 17px);
-    letter-spacing: 0;
-  }
-  #menu #maps button:nth-child(n + 4) small { font-size: 9px; }
+  #menu #maps button:nth-child(n) {padding: 4px; font-size: clamp(14px, 4.1vw, 19px);}
+  #menu #maps small {font-size: 9px;}
 }
 @media (max-height: 650px) and (min-width: 540px) {
   #menu #maps button:nth-child(n) {
-    font-size: clamp(12px, 2.15vw, 17px);
-    padding-inline: 2px;
+    grid-column: span 5;
+    height: clamp(32px, 7.9vh, 52px);
+    font-size: clamp(14px, 2.15vw, 18px);
+    padding: 2px 4px;
   }
+  #menu #maps button:nth-child(-n + 5) {grid-column: span 4;}
+  #menu #maps small {font-size: 9px; margin-top: 0;}
+}
+@media (max-height: 490px) {
+  #menu #maps small {display: none;}
+}
+@media (max-height: 660px) and (max-width: 539px) {
+  #menu #maps button:nth-child(n) {height: 43px;}
+}
+
+#menu #team-size {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 4px;
+  background: #031017b3;
+  border: 1px solid #d5e8ec4d;
+}
+#menu #team-size button {
+  font: 700 16px/1 Barlow, sans-serif;
+  text-transform: uppercase;
+  padding: 5px clamp(7px, 0.8vw, 14px);
+  min-height: 0;
+  background: transparent;
+  border: 0;
+  color: #e7edef;
+  border-radius: 2px;
+}
+#menu #team-size button:hover { background: #ffffff24; }
+#menu #team-size button[aria-pressed="true"] {
+  background: var(--bright);
+  color: #131d23;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+#menu #team-size[hidden], #hud[data-out] :is(#ammo,#health,#utilities,#input-help) { display: none; }
+#spectating {
+  position: absolute;
+  bottom: 9%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 16px;
+  border-bottom: 2px solid var(--bright);
+  background: #07141ee3;
+  color: white;
+  text-transform: uppercase;
+  font: 700 19px/1 Barlow, sans-serif;
+  letter-spacing: .05em;
+  white-space: nowrap;
+}
+@media (max-width: 530px) {
+  #menu #arena-heading:has(#team-size:not([hidden])) #arena-label { display:none; }
+  #menu #arena-heading { gap: 3px; }
+  #menu #team-size button { font-size: 14px; padding-inline: 7px; }
+  #menu #arena-heading:has(#team-size:not([hidden])) #utility-status { display:none; }
+}
+@media (max-height: 520px) {
+  #menu #team-size button { padding-block: 2px; }
+}
+@media (max-height: 355px) and (min-width: 540px) {
+  #menu.room #invite :is(input,button), #menu.room .actions button {min-height: 40px; height: 40px;}
+  #menu.room #invite, #menu.room #maps {margin-bottom: 4px;}
+  #menu.room #arena-heading {margin-bottom: 2px;}
 }

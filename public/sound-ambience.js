@@ -73,6 +73,8 @@ async function decode(map) {
 // layer audible. No requests are made from a lobby or a silent game.
 // Share the coastal and mountain recordings. Reflections use the actual arena.
 function ambienceSource(space) {
+  if (space === 'vault') return 'highline'
+  if (space === 'ridgeline') return 'highline'
   if (space === 'canopy') return 'mercato'
   if (space === 'flare' || space === 'gallery') return 'highline'
   if (space === 'summit' || space === 'underpass') return 'highline'

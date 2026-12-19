@@ -200,8 +200,8 @@ export function matchSound() {
       const target = m.practice.target
       movement(2, target, old.practice?.target, { space, ...spatial(listener, target) }, m.map)
     }
-    if (m.phase !== old.phase) {
-      if (m.phase === 'live') sound.play('start')
+    if (m.phase !== old.phase || (m.teamSize > 1 && m.players.some((p,i) => !p.hp && old.players[i].hp))) {
+      if (m.phase === 'live' && old.phase !== 'live') sound.play('start')
       roundEndSound(sound, m, old, me, space)
     }
   }

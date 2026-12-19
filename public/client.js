@@ -2,6 +2,7 @@ import { version as currentVersion, protocol, localPort, previousPreview } from 
 import { fallDirection, roundEnd } from './round-end.js'
 import { walkBit } from './gait.js'
 import { interpolateBody, viewPosition } from './jump.js'
+import { squadView, occupied, alive, side, tag } from './team-view.js'
 import { remoteMotion } from './remote-motion.js'
 import { vitals } from './vitals.js'
 import { challengeSummary, saveResult } from './challenge.js'
@@ -229,6 +230,14 @@ let dragMode = false,
   prior = null,
   received = 0
 const remote = remoteMotion()
+const squad = squadView()
+let teamSize = 1
+for (const b of $('team-size').children) b.onclick = () => {
+  const size = Number(b.dataset.size)
+  if (state) send({ type: 'teamSize', teamSize: size, epoch: state.epoch })
+  else teamSize = size
+  display()
+}
 const arrows = new Set()
 const held = new Set()
 // A direction can be held across the server acknowledgement for practice or a round.
@@ -483,6 +492,16 @@ function display() {
   $('kit-actions').hidden = !canChoose()
   $('watch').hidden = !!s && !waiting
   const onStart = !s && !socket && !room && !dead
+  const teams = s?.teamSize > 1
+  const team = me % 2
+  const out = teams && !s.players[me].hp
+  if (s) teamSize = s.teamSize ?? 1
+  const sizeName = teamSize + 'v' + teamSize
+  const hostAlone = waiting && me === 0 && occupied(s) === 1 && !s.reserved?.some(Boolean)
+  $('team-size').hidden = !onStart && !(hostAlone && connected && !s.practice)
+  if (!$('team-size').hidden)
+    for (const b of $('team-size').children) b.setAttribute('aria-pressed', Number(b.dataset.size) === teamSize)
+  if (teams && !hostAlone) $('maps').hidden = true
   $('challenge').hidden = !onStart
   $('record').hidden = !s?.challenge || phase !== 'match'
   $('open-replay').hidden = !connected || !finishedFrame || !replay.available
@@ -508,7 +527,13 @@ function display() {
     text('finisher', detail)
     $('aim').hidden = down
   }
-  touch.show(!$('hud').hidden && !showing, !!camera, s?.practice)
+  $('spectating').hidden = !(out && phase === 'live' && playing)
+  $('hud').toggleAttribute('data-out', !!out)
+  if (out) {
+    $('aim').hidden = true
+    text('spectating', squad.watching == null ? 'Eliminated' : 'Spectating  ·  ' + tag(squad.watching))
+  }
+  touch.show(!$('hud').hidden && !showing && !out, !!camera, s?.practice)
   menu.classList.toggle('room', !!s || !!room)
   $('extras').hidden = !s || !connected || !!s.challenge
   $('leave').hidden = !s || !connected
@@ -518,10 +543,10 @@ function display() {
   menu.toggleAttribute('data-inviting', online && !$('invite').hidden)
   $('action').disabled = false
   let title = 'Breakline',
-    type = online ? 'Online 1v1   /   First to 5' : 'Private 1v1   /   First to 5',
+    type = (online ? 'Online ' : 'Private ') + sizeName + '   /   First to 5',
     sub = 'Choose an arena and invite a friend, or practice solo.',
     button = 'Create room'
-  const canPractice = !dead && ((!socket && !room) || (waiting && connected))
+  const canPractice = !dead && !teams && ((!socket && !room) || (waiting && connected))
   $('practice').hidden = !canPractice
   $('practice').lastElementChild.textContent = s?.practice ? 'End practice' : 'Practice solo'
   const practiceKey = $('practice').querySelector('kbd')
@@ -538,10 +563,19 @@ function display() {
     type = 'Invitation closed'
     sub =
       warning === 'Room full'
-        ? 'Both seats are taken or reserved for reconnecting players.'
+        ? 'All seats are taken or reserved for reconnecting players.'
         : 'The room is no longer available. Create a fresh invitation.'
     action = home
     button = 'Back to start'
+    if (warning === 'Seat expired') {
+      sub = 'Your reservation ended. Rejoin if a spot is open.'
+      button = 'Rejoin room'
+      action = () => {
+        warning = ''
+        dead = false
+        connect(false)
+      }
+    }
     if (warning === 'Room not confirmed') {
       type = 'Connection lost'
       sub = 'No invitation arrived. Check your connection and try again.'
@@ -629,10 +663,31 @@ function display() {
       sub = online
         ? 'Send them the room link again. They have 60 seconds to reopen it in the same browser and keep the score.'
         : 'Their seat is reserved for 60 seconds. They can rejoin in the original tab. Your score is saved.'
-      button = 'Waiting for friend'
+      button = teams ? 'Waiting for players' : 'Waiting for friend'
       $('action').disabled = true
     }
-    if (phase === 'ready') {
+    if (teams) {
+      const count = occupied(s)
+      const total = s.players.length
+      const votes = s.ready.filter(Boolean).length
+      type = sizeName + '  /  ' + tag(me) + '  /  ' + maps[mapId].name
+      if (waiting) {
+        title = 'Room open'
+        sub = count + ' of ' + total + ' connected. ' + (local ? 'This invite works on this computer only.' : 'Share this link with the other players.')
+        localText = warning || 'Players alternate between Alpha and Bravo as they join.'
+      }
+      if (phase === 'ready' || phase === 'match') {
+        const final = phase === 'match'
+        const full = count === total
+        const score = s.scores[team] + ' – ' + s.scores[1 - team]
+        title = final ? (s.winner === team ? 'Team victory' : 'Team defeat') : voted ? 'You’re ready' : total + ' connected'
+        sub = (final ? 'Final score  ' + score : 'First to ' + s.config.goal) +
+          '  ·  ' + votes + ' of ' + total + (final ? ' voted for rematch' : ' ready')
+        button = !full ? 'Player offline' : voted ? 'Waiting for team' : final ? 'Rematch' : 'Ready up'
+        $('action').disabled = voted || !full
+        localText = warning || (full ? 'You’re ' + tag(me) + '. Teammates have numbered markers.' : 'Disconnected seats are reserved for 60 seconds.')
+      }
+    } else if (phase === 'ready') {
       title = voted ? 'You’re ready' : 'Two connected'
       sub = voted
         ? 'Waiting for your friend to choose Ready up. Movement starts after the countdown.'
@@ -643,14 +698,14 @@ function display() {
       $('action').disabled = voted
       localText = warning || ''
     }
-    if (phase === 'match') {
-      title = s.winner === me ? 'You won' : 'Rival won'
+    if (!teams && phase === 'match') {
+      title = s.winner === team ? 'You won' : 'Rival won'
       sub =
         (headshot ? 'Headshot · ' : '') +
         'Final score  ' +
-        s.scores[me] +
+        s.scores[team] +
         ' – ' +
-        s.scores[1 - me] +
+        s.scores[1 - team] +
         '. ' +
         (!s.online[1 - me]
           ? 'Your friend disconnected. Their seat is reserved for 60 seconds.'
@@ -712,11 +767,11 @@ function display() {
   $('action').lastElementChild.hidden = $('action').disabled
   if (!playing) return
   const practice = s.practice && !camera ? s.practice : null
-  text('mine-label', practice ? 'Hits' : 'You')
-  text('other-label', practice ? 'Downs' : s.challenge ? 'God Bot' : 'Rival')
-  text('mine', practice ? practice.hits : s.scores[me])
-  text('theirs', practice ? practice.downs : s.scores[1 - me])
-  text('round', waiting ? 'Solo' : s.challenge ? 'One life' : 'Round ' + s.round)
+  text('mine-label', practice ? 'Hits' : teams ? side(team) + ' · ' + alive(s, team) : 'You')
+  text('other-label', practice ? 'Downs' : teams ? side(1 - team) + ' · ' + alive(s, 1 - team) : s.challenge ? 'God Bot' : 'Rival')
+  text('mine', practice ? practice.hits : s.scores[team])
+  text('theirs', practice ? practice.downs : s.scores[1 - team])
+  text('round', teams ? tag(me) : waiting ? 'Solo' : s.challenge ? 'One life' : 'Round ' + s.round)
   text(
     'time',
     waiting
@@ -762,7 +817,7 @@ function display() {
             : phase === 'countdown'
               ? 'Starts in ' + s.left
               : phase === 'result'
-                ? (s.winner === -1 ? 'Draw' : s.winner === me ? 'Round won' : 'Round lost') +
+                ? (s.winner === -1 ? 'Draw' : s.winner === team ? 'Round won' : 'Round lost') +
                   (headshot ? '   /   Headshot' : '') +
                   '   /   ' +
                   s.left
@@ -836,7 +891,16 @@ function protectMatch(s) {
   if (needed) addEventListener('beforeunload', confirmExit)
   else removeEventListener('beforeunload', confirmExit)
 }
+function forgetSeat() {
+  if (!room) return
+  try { sessionStorage.removeItem(room) } catch {}
+  const entry = { ...history.state }
+  delete entry.seat
+  history.replaceState(entry, '', location.href)
+  seatToken = null
+}
 function home() {
+  forgetSeat()
   dead = true
   protectMatch(null)
   clearTimeout(retry)
@@ -862,6 +926,7 @@ function connect(create = false) {
       create
         ? {
             type: 'create',
+            teamSize: challengeRequested || startPractice ? 1 : teamSize,
             map: mapId,
             challenge: challengeRequested,
             resumeHost: quickStart && !challengeRequested,
@@ -903,6 +968,7 @@ function connect(create = false) {
         retrySeatUntil ||= performance.now() + 13000
         if (performance.now() < retrySeatUntil) return
       }
+      if (m.reason === 'Seat expired') forgetSeat()
       warning = m.reason
       dead = true
       state = null
@@ -947,6 +1013,8 @@ function update(m, firstSnapshot) {
   const p = m.players[me],
     old = state,
     arrived = performance.now()
+  const watching = squad.watching
+  if (m.teamSize > 1) squad.observe(m, me, arrived, firstSnapshot, yaw, pitch)
   replay.observe(m)
   sound.update(m, firstSnapshot ? null : old, me)
   if (m.practice?.target.hp === 0) {
@@ -963,6 +1031,10 @@ function update(m, firstSnapshot) {
     ending = null
   } else if (!ending && old.phase === 'live' && active && m.players.some((player) => !player.hp)) {
     ending = roundEnd(m, me, arrived, yaw, pitch)
+    if (m.teamSize > 1) {
+      ending.report.title = m.winner < 0 ? 'Draw' : side(m.winner) + ' wins'
+      ending.report.detail = m.scores[me % 2] + ' – ' + m.scores[1 - me % 2] + '  ·  ' + tag(me)
+    }
     ending.show = true
     pending = []
     previousStep = null
@@ -972,7 +1044,7 @@ function update(m, firstSnapshot) {
         display()
       }, 2150)
     }
-  } else if (ending && !m.online[1 - me]) {
+  } else if (ending && !m.online.every(Boolean)) {
     ending.show = false
     clearTimeout(revealResults)
   }
@@ -1005,10 +1077,10 @@ function update(m, firstSnapshot) {
   } else {
     // A confirmed pulse may already be one simulation tick old by the
     // time it appears in a snapshot. Never restart it on later snapshots.
-    const rival = m.players[1 - me]
-    if (!m.practice && rival.shot > old.players[1 - me].shot)
+    const rival = m.players[me ^ 1]
+    if (!m.practice && rival.shot > old.players[me ^ 1].shot)
       rivalKickAt = arrived - (rival.shotAge ?? 0) * dt * 1000
-    prior = old.practice?.target ?? old.players[1 - me]
+    prior = old.practice?.target ?? old.players[me ^ 1]
     if (p.hp < old.players[me].hp || p.armor < old.players[me].armor) hurtAt = performance.now()
     if (p.shot > old.players[me].shot) {
       kickAt = arrived - (p.shotAge ?? 0) * dt * 1000
@@ -1018,7 +1090,7 @@ function update(m, firstSnapshot) {
   }
   if (
     (m.phase === 'match' &&
-      (old?.phase !== 'match' || (old.online[1 - me] && !m.online[1 - me]))) ||
+      (old?.phase !== 'match' || (old.online.every(Boolean) && !m.online.every(Boolean)))) ||
     (m.phase === 'paused' && old?.phase !== 'paused')
   )
     unlock()
@@ -1028,7 +1100,12 @@ function update(m, firstSnapshot) {
       fillRules(m.next)
   }
   received = performance.now()
-  remote.observe(m, me, arrived, firstSnapshot)
+  if (!(m.teamSize > 1)) remote.observe(m, me, arrived, firstSnapshot)
+  if (!p.hp && m.teamSize > 1) {
+    pending = []
+    previousStep = null
+    scope.close(true)
+  }
   state = m
   protectMatch(m)
   if (grenade && !grenade.until) {
@@ -1100,6 +1177,7 @@ function update(m, firstSnapshot) {
     old?.phase !== m.phase ||
     old?.left !== m.left ||
     old?.players[me].hp !== p.hp ||
+    (m.teamSize > 1 && (watching !== squad.watching || m.players.some((v,i) => !!v.hp !== !!old?.players[i]?.hp))) ||
     old?.ready.join() !== m.ready.join() ||
     m.next.grenades !== old?.next.grenades ||
     m.config.goal !== old?.config.goal ||
@@ -1263,10 +1341,10 @@ function roomSettings() {
     me
       ? 'Only Player 01 can change room rules.'
       : (['warmup', 'ready'].includes(state.phase)
-          ? 'Changes apply to both players right away.'
+          ? 'Changes apply to everyone right away.'
           : state.phase === 'match'
             ? 'Changes apply to the rematch.'
-            : 'Changes apply to both players next round.') +
+            : 'Changes apply to everyone next round.') +
           (minimum > 1 ? ' Set wins to ' + minimum + ' or more.' : ''),
   )
   $('fields').disabled = !!me
@@ -1858,7 +1936,7 @@ function frame(now) {
   }
   while (budget >= dt) {
     budget -= dt
-    if (!active || !connected || !['live', 'warmup'].includes(state.phase)) continue
+    if (!active || !connected || !state.players[me].hp || !['live', 'warmup'].includes(state.phase)) continue
     if (arrows.size) {
       // Short taps make fine corrections. A held arrow accelerates into a turn.
       turning = Math.min(1, turning + dt / 0.36)
@@ -1898,7 +1976,7 @@ function frame(now) {
     stepPlayer(pose, cmd.k, state.config, cmd.knife)
   }
   let rival = null
-  if (state.online[1 - me] || (state.practice && !camera)) {
+  if (!(state.teamSize > 1) && (state.online[1 - me] || (state.practice && !camera))) {
     rival = state.practice
       ? { ...state.practice.target, knife: true }
       : {
@@ -1941,7 +2019,9 @@ function frame(now) {
     reloadTail,
     cycleProgress: cycle,
   }
-  if (ending && !camera) {
+  if (state.teamSize > 1) {
+    rival = squad.frame(state, me, view, now, received, reloadProgress, cycleProgress, reduceMotion.matches)
+  } else if (ending && !camera) {
     view.scopeZoom = scope.zoom
     ending.render(view, rival, now, reduceMotion.matches)
   }

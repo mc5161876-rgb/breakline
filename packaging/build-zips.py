@@ -189,14 +189,14 @@ Keep Play Breakline beside the Game folder.
 1. Your online room opens automatically in your default browser.
    The first launch downloads and verifies a Cloudflare helper.
    A temporary link can take a few minutes to work.
-2. Choose Copy link. Send it privately to your opponent. Anyone with
-   the link can open it. Your friend only needs a desktop browser.
-3. Both players choose Ready up. Keep this computer awake and the
+2. Choose 1v1, 2v2, 3v3 or 4v4 and a map. Click Copy link and share it
+   privately. Friends join in a desktop browser, alternating teams.
+3. All players choose Ready up. Keep this computer awake and the
    terminal open while you play.
 
 Tab closed? Keep the launcher running. Reopen the invite in the same
 browser profile within 60 seconds. The host can reopen Play Breakline.
-Both players choose Ready up. Your match score stays intact.
+All players choose Ready up. Your match score stays intact.
 
 For grenades, the host enables Grenades before the match. Press 4 or 5
 during play to equip one. Aim and left-click to throw, or Q to cancel.

@@ -6,9 +6,18 @@
 
 1. Extract the whole ZIP. On Windows, right-click it and choose **Extract All**.
 2. Open **Play Breakline** in the new folder. Keep the launcher window open. Your browser will open a room automatically.
-3. Click **Copy link** and send the invite privately to your friend. Both players click **Ready up**.
+3. Choose a team size and map before anyone joins. Click **Copy link** and send it privately to your friends. When the room is full, everyone clicks **Ready up**.
 
-Choose one of five arenas while you wait. First to five wins. Both players can vote for a rematch.
+Players join Alpha and Bravo in turn, starting with the host on Alpha. Look for numbered markers above teammates. After an elimination you can follow a surviving teammate until the next round. First to five wins by default. Everyone can vote for a rematch.
+
+All nine arenas work at every size. Try these first.
+
+| Mode | Arenas |
+| --- | --- |
+| 1v1 | Flare for the refinery tower, Mercato for tight alleys, Spillway for a quick duel |
+| 2v2 | Canopy for greenhouse crossfire, Highline for rail lanes |
+| 3v3 | Vault for bank corridors and a back route around the safe, Summit for the bridge |
+| 4v4 | Ridgeline for uneven hilltops and a low crossing, Breakwater for long port lanes |
 
 After an elimination, the final shot plays out from your side of the fight. The recap shows the weapon, hit location and distance for gunfire. The next round starts on the same schedule. The final match recap can be skipped with Enter or Escape. System reduced-motion settings tone down the camera movement.
 
@@ -28,7 +37,7 @@ For a group, use **Game → Extras → Open Lobby** and choose **Copy lobby link
 
 ## Play solo
 
-Open **Game → Extras → Play Solo**. Choose **Practice solo** for a stationary or moving dummy, or **God Bot** for one life against a fast opponent. In the challenge, beat the bot and survive within 45 seconds. A red outline tracks God Bot through walls. Stripes mark the parts behind cover, where shots are blocked. Only the human player gets this view in the challenge. You can watch the final four seconds from either player's perspective.
+Open **Game → Extras → Play Solo**. Choose **Practice solo** for a stationary or moving dummy, or **God Bot** for one life against a fast opponent. In the challenge, beat the bot and survive within 45 seconds. God Bot carries a Gold Deagle. A red outline tracks God Bot through walls. Stripes mark the parts behind cover, where shots are blocked. Only the human player gets this view in the challenge. You can watch the final four seconds from either player's perspective.
 
 | Spillway | Mercato | Highline |
 | --- | --- | --- |
@@ -57,7 +66,7 @@ Use **Keybinds** to change controls. If the pointer stays visible, click the gam
 
 ## Rejoin a match
 
-Keep the launcher running. If the game disconnects, wait for it to reconnect. If a tab closes, reopen the room link in the **same browser profile within 60 seconds**. The host can also reopen **Play Breakline**. Both players can ready up again with the score intact. **Leave room** immediately releases the seat.
+Keep the launcher running. If the game disconnects, wait for it to reconnect. If a tab closes, reopen the room link in the **same browser profile within 60 seconds**. The host can also reopen **Play Breakline**. All players can ready up again with the score intact. **Leave room** immediately releases the seat.
 
 ## Hosting and privacy
 

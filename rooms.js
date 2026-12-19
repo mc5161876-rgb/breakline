@@ -4,12 +4,23 @@ import { randomBytes } from 'node:crypto'
 import { WebSocketServer } from 'ws'
 const key = () => randomBytes(18).toString('base64url')
 
+const validTeamSize = (n) => Number.isInteger(n) && n >= 1 && n <= 4
+const hasGuests = (room) => room.seats.some((seat, i) => i !== 0 && seat)
+
 export function rooms(server, Game, grace = 60000, path = '/play') {
   const all = new Map()
   const sockets = new WebSocketServer({
     server,
     path,
     maxPayload: 2048,
+    // Negotiate independently per socket. Don't retain prior frames or
+    // spend cycles compressing small messages such as votes and inputs.
+    perMessageDeflate: {
+      serverNoContextTakeover: true,
+      clientNoContextTakeover: true,
+      zlibDeflateOptions: { level: 1 },
+      threshold: 3000,
+    },
     verifyClient: ({ origin, req }) =>
       !origin ||
       origin === 'http://' + req.headers.host ||
@@ -40,12 +51,46 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
   sockets.on('error', (err) => {
     if (err.code !== 'EADDRINUSE') throw err
   })
-  const send = (ws, msg) => {
-    if (ws?.readyState === 1 && ws.bufferedAmount < 65536) ws.send(JSON.stringify(msg))
+  const writable = (ws) => ws?.readyState === 1 && ws.bufferedAmount < 65536
+  function send(ws, msg) {
+    if (writable(ws)) ws.send(JSON.stringify(msg))
   }
   function sync(room) {
+    if (!room.seats.some((s) => writable(s?.ws))) return
+    // Every recipient gets the same snapshot. Keep tokens and browser keys
+    // on the server and serialize the state only once even in an 8-seat game.
     const online = room.seats.map((s, i) => !!s?.ws || (room.challenge && i === 1))
-    for (const seat of room.seats) send(seat?.ws, { type: 'state', online, ...room.game.state() })
+    const reserved = room.seats.map((s) => !!s && !s.ws)
+    const frame = JSON.stringify({ type: 'state', online, reserved, ...room.game.state() })
+    // Keep duel and challenge broadcasts uncompressed even during large effects.
+    const options = { compress: room.seats.length > 2 }
+    for (const seat of room.seats) if (writable(seat?.ws)) seat.ws.send(frame, options)
+  }
+  function resize(room, m) {
+    const previous = room.game
+    if (
+      room.challenge ||
+      !validTeamSize(m.teamSize) ||
+      room.seats.length === 2 * m.teamSize ||
+      previous.phase !== 'warmup' ||
+      previous.practice ||
+      hasGuests(room) ||
+      (m.epoch !== undefined && m.epoch !== previous.epoch)
+    )
+      return
+
+    // Keep the existing invitation and host identity. A new epoch retires
+    // inputs from the old roster, even when switching back to its size.
+    const game = new Game(previous.map, m.teamSize)
+    game.next = { ...previous.next }
+    game.appearance[0] = previous.appearance[0]
+    game.picks[0] = [...previous.picks[0]]
+    game.epoch = previous.epoch
+    game.reset('warmup')
+    game.connect(0)
+    room.game = game
+    room.seats = [room.seats[0], ...Array(2 * m.teamSize - 1).fill(null)]
+    sync(room)
   }
   function drop(room, i) {
     room.seats[i] = null
@@ -68,6 +113,7 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
     ws.on('pong', () => (alive = true))
     ws.on('error', () => ws.terminate())
     ws.on('message', (buf) => {
+      if (ws.readyState !== 1) return
       if (Date.now() - start > 1000) {
         count = 0
         start = Date.now()
@@ -88,10 +134,15 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
           ws.close()
           return
         }
+        if (m.type === 'teamSize') {
+          if (i === 0) resize(room, m)
+          return
+        }
         room.game.input(i, m)
         return
       }
       const reject = (reason) => {
+        room = null
         send(ws, { type: 'error', reason })
         ws.close()
       }
@@ -99,9 +150,9 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
       const reserved = (s) => belongs(s) && !s.ws && s.expires > Date.now()
       if (m.type === 'create' && m.resumeHost === true && !m.challenge && returnKey) {
         // A fresh Play Breakline tab has no room fragment. Only resume the
-        // last active duel hosted by this browser, never a solo practice room.
+        // last hosted match. A team guest may occupy any non-host seat.
         const matches = [...all.values()].filter(
-          (r) => !r.challenge && r.seats[1] && belongs(r.seats[0]),
+          (r) => !r.challenge && belongs(r.seats[0]) && hasGuests(r),
         )
         room = matches
           .filter((r) => reserved(r.seats[0]))
@@ -112,11 +163,13 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
       if (!resumeHost && m.type === 'create') {
         const id = key()
         const challenge = m.challenge === true
+        const size = challenge || m.teamSize === undefined ? 1 : m.teamSize
+        if (!validTeamSize(size)) return reject('Invalid team size')
         room = {
           id,
           challenge,
-          seats: [null, null],
-          game: challenge ? new GodDuel(m.map) : new Game(m.map),
+          seats: Array(2 * size).fill(null),
+          game: challenge ? new GodDuel(m.map) : new Game(m.map, size),
         }
         all.set(id, room)
       } else if (m.type === 'join') {
@@ -124,31 +177,31 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
         if (!room) return reject('Room expired')
       } else if (!resumeHost) return reject('Invalid invitation')
       i = resumeHost ? 0 : room.seats.findIndex((s) => s && s.token === m.token)
+      // A tab that lost its reservation must not silently join a different
+      // seat, even when another tab shares its browser return cookie.
+      if (i < 0 && m.type === 'join' && m.token != null) return reject('Seat expired')
       if (i < 0 && !room.challenge && returnKey) {
-        // In a two-tab game with both seats disconnected, the invite is
-        // for Player 02. Player 01 can also return from the host launcher.
+        // When several tabs share a cookie, guests return via the invitation.
+        // The host can return explicitly through the launcher.
         i = room.seats.findLastIndex(reserved)
         if (i < 0 && room.seats.every(Boolean) && room.seats.some(belongs)) {
-          room = null
           return reject('Seat busy')
         }
       }
       // A fast reload can open before the previous network connection closes.
       // Keep that seat reserved. Never move a returning host into a guest slot.
       if (i >= 0 && room.seats[i].ws) {
-        room = null
         return reject('Seat busy')
       }
       if (i < 0 && (!room.challenge || m.type === 'create')) i = room.seats.indexOf(null)
       if (i < 0) {
-        room = null
         return reject('Room full')
       }
       seat = room.seats[i] ??= { token: key() }
       seat.browser = returnKey
       seat.ws = ws
-      const other = room.seats[1 - i]
-      room.game.connect(i, !!other && !other.ws)
+      const otherReserved = room.seats.some((s) => s && !s.ws)
+      room.game.connect(i, otherReserved)
       send(ws, { type: 'welcome', id: room.id, i, token: seat.token })
       sync(room)
     })

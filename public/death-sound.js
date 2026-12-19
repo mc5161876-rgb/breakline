@@ -7,14 +7,14 @@ export function roundEndSound(sound, m, old, me, space) {
   if (
     old?.phase !== 'live' ||
     m.epoch !== old.epoch ||
-    (m.phase !== 'result' && m.phase !== 'match')
+    (m.phase !== 'result' && m.phase !== 'match' && !(m.teamSize > 1 && m.phase === 'live'))
   )
     return
   const down = (i) => m.players[i].hp === 0 && old.players[i].hp > 0
   // On a simultaneous knockout each player hears their own fall.
-  const seat = down(me) ? me : down(1 - me) ? 1 - me : null
-  if (seat === null) {
-    if (m.winner !== -1) sound.play(m.winner === me ? 'win' : 'loss')
+  const seat = down(me) ? me : m.players.findIndex((_, i) => down(i))
+  if (seat < 0) {
+    if (m.winner !== -1) sound.play(m.winner === me % 2 ? 'win' : 'loss')
     return
   }
   sound.cancelInspect()
@@ -46,5 +46,5 @@ export function roundEndSound(sound, m, old, me, space) {
     )
   }
   // Let the last shot and the floor contact breathe before the score cue.
-  if (m.winner !== -1) sound.play(m.winner === me ? 'win' : 'loss', { gain: 0.52 }, now + 1.04)
+  if (m.winner !== -1) sound.play(m.winner === me % 2 ? 'win' : 'loss', { gain: 0.52 }, now + 1.04)
 }

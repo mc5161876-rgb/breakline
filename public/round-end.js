@@ -32,12 +32,20 @@ export function fallDirection(p, other, round) {
   return { side, head: p.fatal?.zone === 'head', dx, dz, floor }
 }
 
+function opponent(state, me) {
+  if (!(state.teamSize > 1)) return 1 - me
+  const own = state.players[me].fatal?.owner
+  if (Number.isInteger(own) && own !== me) return own
+  const victim = state.players.findIndex((p, i) => i % 2 !== me % 2 && p.fatal?.owner === me)
+  return victim >= 0 ? victim : me ^ 1
+}
+
 export function recap(state, me) {
   const down = state.players[me].hp === 0
-  const victim = down ? me : 1 - me
+  const victim = down ? me : opponent(state, me)
   const hit = state.players[victim].fatal
   const trade = state.players.every((p) => p.hp === 0)
-  const won = state.winner === me
+  const won = state.winner === me % 2
   const stage = state.phase === 'match' ? 'Match' : 'Round'
   const title = trade
     ? 'Double KO'
@@ -83,7 +91,7 @@ function followThrough(player) {
 
 export function roundEnd(state, me, now, yaw, pitch) {
   const player = state.players[me]
-  const rival = state.players[1 - me]
+  const rival = state.players[opponent(state, me)]
   const down = player.hp === 0
   const mine = down ? fallDirection(player, rival, state.round) : null
   const theirs = rival.hp === 0 ? fallDirection(rival, player, state.round) : null

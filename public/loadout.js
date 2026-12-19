@@ -1,4 +1,5 @@
-import { goldPistol, muzzle, pistolAction } from './deagle.js'
+import { clone as cloneRig } from './utils/SkeletonUtils.js'
+import { goldPistol, muzzle, pistolAction, pistolKick } from './deagle.js'
 import { dt } from './arena.js'
 import { carryMotion } from './carry.js'
 import { duelDefaults, finishMs, isSniper } from './duel.js'
@@ -62,6 +63,10 @@ export async function loadKit() {
     gold: () => (pistol ??= goldPistol(kit.environment)).clone(),
   }
   kit.daylight = finish(kit)
+  // Preserve unposed, unarmed source skeletons. A clone of the live duel
+  // actors might inherit a dropped weapon, a bent spine or the bot helmet.
+  const originals = [cloneRig(rival), cloneRig(flint)]
+  kit.cloneMember = (seat) => cloneRig(originals[seat % 2])
   return kit
 }
 
@@ -162,7 +167,7 @@ function rigArms(body, seat) {
           leftLower.rotation.set(1.277 - 0.51 * dip, 0.224, -0.028, 'YXZ')
         }
         if (gold) {
-          const kick = player.kick || 0
+          const kick = pistolKick(player.kick || 0)
           rightLower.rotation.x += 0.158 * kick
           leftLower.rotation.x += 0.132 * kick
         }
@@ -188,9 +193,11 @@ function rigArms(body, seat) {
   }
 }
 
-export function actor(scene, assets) {
-  // Only the other seat needs a full body. Keep one copy of its gear.
-  const bodies = [assets.rival, assets.flint]
+export function actor(scene, assets, teamSeat) {
+  // A duel can swap the two roles for replay. Each team actor keeps a
+  // separate skeleton for its seat and shares all meshes and textures.
+  const bodies = teamSeat === undefined ? [assets.rival, assets.flint] : []
+  if (teamSeat !== undefined) bodies[teamSeat] = assets.cloneMember(teamSeat)
   let body, legs, arms, pelvis, torso, equipment, fall, fallTime
   const rigs = new Map()
   const pad = document.createElement('canvas')
@@ -245,7 +252,7 @@ export function actor(scene, assets) {
       body = next
       torso = body.getObjectByName('Torso')
       pelvis = body.getObjectByName('Pelvis')
-      arms = rigArms(body, p.seat)
+      arms = rigArms(body, p.seat % 2)
       if (!equipment) {
         arrangeRival({ rival: body, props: assets.props })
         equipment = body.getObjectByName('RivalLooks')
@@ -253,7 +260,7 @@ export function actor(scene, assets) {
       if (!rigs.has(body))
         rigs.set(body, {
           legs: [-1, 1].map((side) => rigLeg(T, body, side)),
-          fall: fallRig(T, body, equipment, contacts, p.seat),
+          fall: fallRig(T, body, equipment, contacts, p.seat % 2),
         })
       legs = rigs.get(body).legs
       fall = rigs.get(body).fall
@@ -624,6 +631,7 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
     swing: gesture.swing,
     cancelGesture: gesture.cancel,
     setSeat(id) {
+      id %= 2
       if (seat === id) return
       seat = id
       hands.visible = id === 0
@@ -697,19 +705,19 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
       const cycle = scoped ? cycleMotion(cycleProgress, t) : null
       const { lift, reach, dip, settle, grasp, pull, returnKick } = cycle ?? motion(t, tail)
       const gold = style === 'Deagle'
-      const recoil = gold ? 1.42 * kick * (1.8 - 0.8 * kick) : kick * (visualKick[style] ?? 1)
+      const recoil = gold ? 1.91 * pistolKick(kick) : kick * (visualKick[style] ?? 1)
       if (gold) pistolAction(item, kick, player?.ammo, dip)
       if (sidearm || gold) {
         // Pose the whole prop with the right glove. The left palm follows
         // a separate arc, closing back under the wrist as the pose settles.
         group.position.set(
-          (1.26 - 0.19 * lift) * offset,
-          -1.03 + 0.16 * lift - 0.13 * dip + 0.11 * recoil - 0.06 * settle,
-          -5.54 + 0.11 * lift + 0.19 * recoil,
+          ((gold ? 1.31 : 1.26) - 0.19 * lift) * offset,
+          (gold ? -1.09 : -1.03) + 0.16 * lift - 0.13 * dip + 0.11 * recoil - 0.06 * settle,
+          (gold ? -4.865 : -5.54) + 0.11 * lift + 0.19 * recoil,
         )
         group.rotation.set(
           0.123 + 0.115 * recoil + 0.11 * lift - 0.075 * dip,
-          0.315 + 0.32 * lift,
+          (gold ? 0.334 : 0.315) + 0.32 * lift,
           -0.06 - 0.36 * lift + 0.06 * settle,
           'YXZ',
         )

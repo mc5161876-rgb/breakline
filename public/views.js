@@ -12,6 +12,32 @@ export const fov = 72
 export function viewsFor(id) {
   if (id === 'spillway') return views
   const { deck, spawnX, spawnZ } = maps[id]
+  if (id === 'vault' || id === 'ridgeline') {
+    const points =
+      id === 'vault'
+        ? [
+            ['South vestibule', -spawnX, spawnZ, 0, -0.28],
+            ['Archive aisle', -6, 8.5, 0, -0.28],
+            ['Safe door', -3, -1, 0, -1.62],
+            ['Security gates', 6, -9, 0, 2.55],
+            ['North vestibule', spawnX, -spawnZ, 0, 2.84],
+          ]
+        : [
+            ['South trail', -spawnX, spawnZ, 0, 0.4],
+            ['West summit', -15.5, -2, 8.4, -1.87, -0.25],
+            ['Saddle', 0, 0, 0, 1.42, 0.36],
+            ['East ridge', 14, 5.4, 5.6, 1.31, 0.1],
+            ['North trail', spawnX, -spawnZ, 0, 2.49],
+          ]
+    return points.map(([name, x, z, h, yaw, pitch = 0]) => ({
+      name,
+      x,
+      z,
+      y: h + 1.62,
+      yaw,
+      pitch,
+    }))
+  }
   if (id === 'mercato')
     return [
       { name: 'Citrus court', x: -2.2, y: 1.62, z: spawnZ, yaw: -0.12, pitch: 0.07 },
@@ -32,12 +58,24 @@ export function viewsFor(id) {
       pitch: -0.085,
     },
     { name: 'East platform', x, y: 1.62 + deck.top, z: 0.2, yaw: 1.28, pitch: -0.2 },
-    { name: ({ summit: 'Underpass', breakwater: 'Berth', flare: 'Pipe gallery', canopy: 'Garden court' })[id] ?? 'Tracks', x: 0, y: 1.62, z: 0, yaw: 1.15, pitch: -0.075 },
+    {
+      name:
+        { summit: 'Underpass', breakwater: 'Berth', flare: 'Pipe gallery', canopy: 'Garden court' }[
+          id
+        ] ?? 'Tracks',
+      x: 0,
+      y: 1.62,
+      z: 0,
+      yaw: 1.15,
+      pitch: -0.075,
+    },
     { name: 'North return', x: spawnX, y: 1.62, z: -spawnZ, yaw: 2.94, pitch: -0.05 },
   ]
 }
 
 const plazas = {
+  vault: { x: -3, y: 2.3, z: -1, yaw: -1.62, pitch: 0.04, fov: 56 },
+  ridgeline: { x: 16, y: 11, z: 18, yaw: 0.78, pitch: -0.25, fov: 55 },
   flare: { x: -11.5, y: 7.2, z: 13.7, yaw: -0.67, pitch: -0.13, fov: 57 },
   canopy: { x: -12, y: 6.6, z: 14.5, yaw: -0.57, pitch: -0.19, fov: 53 },
   spillway: { x: -10, y: 4.8, z: 4, yaw: -1.07, pitch: -0.065, fov: 54 },

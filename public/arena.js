@@ -1,3 +1,4 @@
+import { ridgeHeight, ridgeTrace } from './ridgeline.js'
 import { maps } from './maps.js'
 import { headCenter } from './pose.js'
 
@@ -9,6 +10,7 @@ export const eye = 1.62,
 export const { boxes, deck } = maps.spillway
 export const validMap = (id) => typeof id === 'string' && Object.hasOwn(maps, id)
 export function ground(x, z, margin = 0, map = 'spillway') {
+  if (maps[map].terrain) return ridgeHeight(x, z)
   const { deck } = maps[map]
   if (Math.abs(x) + margin < deck.inner || Math.abs(x) - margin > deck.outer) return 0
   if (deck.single && Math.sign(x) * z < -deck.flat - margin) return 0
@@ -111,16 +113,28 @@ export function move(p, k, speed = 5.6) {
     if (!dx && !dz && wasOn) crateJump(p, p.vx, p.vz)
     else crateJump(p, dx, dz)
   }
-  const d = maps[p.map ?? 'spillway'].deck
+  const { deck: d, terrain } = maps[p.map ?? 'spillway']
   const rise = Math.max(0.055, (Math.abs(p.vz) * dt * d.top) / (d.end - d.flat) + 1e-6)
+  // Terrain uses the actual horizontal displacement, so a slow walk
+  // cannot climb a steeper face than a sprint. Box ledges retain the same
+  // step limit on level ground. Evaluate each axis from its own start.
+  const hiking = terrain && p.on
   const canStep = p.y + (p.on ? rise : 0.001)
+  const onSlope = hiking && Math.abs(p.y - ridgeHeight(p.x, p.z)) < 1e-6
+  const grade = 0.62
   const x = p.x + p.vx * dt,
     z = p.z + p.vz * dt
   const ledgeX = floor(x, p.z, p.map, p.y)
-  if (ledgeX <= canStep) p.x = x
+  const limitX =
+    onSlope && ledgeX === ridgeHeight(x, p.z) ? p.y + grade * Math.abs(x - p.x) + 1e-6 : canStep
+  if (ledgeX <= limitX) p.x = x
   else p.vx = edgeVelocity(p, ledgeX, p.vx, dx, speed)
   const ledgeZ = floor(p.x, z, p.map, p.y)
-  if (ledgeZ <= canStep) p.z = z
+  const limitZ =
+    onSlope && ledgeZ === ridgeHeight(p.x, z)
+      ? ridgeHeight(p.x, p.z) + grade * Math.abs(z - p.z) + 1e-6
+      : canStep
+  if (ledgeZ <= limitZ) p.z = z
   else p.vz = edgeVelocity(p, ledgeZ, p.vz, dz, speed)
   p.vy -= gravity * dt
   let nextHeight = p.y + p.vy * dt
@@ -136,7 +150,8 @@ export function move(p, k, speed = 5.6) {
   }
   p.y = nextHeight
   const h = floor(p.x, p.z, p.map, p.y)
-  p.on = p.vy <= 0 && p.y <= h + (p.on ? rise : 0)
+  const settle = hiking ? Math.max(rise, grade * Math.hypot(p.vx, p.vz) * dt + 1e-6) : rise
+  p.on = p.vy <= 0 && p.y <= h + (p.on ? settle : 0)
   // Shared body weight for the visible rig and the match pose. The feet
   // still meet the exact supporting plane, including the edge of a crate.
   if (p.on) {
@@ -193,31 +208,33 @@ function headRay(o, d, center) {
 }
 export function trace(p, target, d = direction(p)) {
   const o = [p.x, p.y + eye, p.z]
-  const { boxes, deck } = maps[p.map ?? 'spillway']
+  const { boxes, deck, terrain } = maps[p.map ?? 'spillway']
   const slope = deck.top / (deck.end - deck.flat)
   let wall = 100
   for (const b of boxes) wall = Math.min(wall, ray(o, d, b))
+  if (terrain) wall = ridgeTrace(o, d, wall)
   // Deck ramps are triangular prisms. Clip a ray against the two slopes and flat top.
-  for (const s of [-1, 1]) {
-    let lo = 0,
-      hi = 100
-    for (const [x, y, z, limit] of [
-      [-s, 0, 0, -deck.inner],
-      [s, 0, 0, deck.outer],
-      [0, 1, 0, deck.top],
-      [0, 1, s * slope, deck.end * slope],
-      deck.single ? [0, 0, -s, deck.flat] : [0, 1, -s * slope, deck.end * slope],
-      [0, -1, 0, 0],
-    ]) {
-      const a = limit - x * o[0] - y * o[1] - z * o[2],
-        v = x * d[0] + y * d[1] + z * d[2]
-      if (Math.abs(v) < 1e-8) {
-        if (a < 0) hi = -1
-      } else if (v > 0) hi = Math.min(hi, a / v)
-      else lo = Math.max(lo, a / v)
+  else
+    for (const s of [-1, 1]) {
+      let lo = 0,
+        hi = 100
+      for (const [x, y, z, limit] of [
+        [-s, 0, 0, -deck.inner],
+        [s, 0, 0, deck.outer],
+        [0, 1, 0, deck.top],
+        [0, 1, s * slope, deck.end * slope],
+        deck.single ? [0, 0, -s, deck.flat] : [0, 1, -s * slope, deck.end * slope],
+        [0, -1, 0, 0],
+      ]) {
+        const a = limit - x * o[0] - y * o[1] - z * o[2],
+          v = x * d[0] + y * d[1] + z * d[2]
+        if (Math.abs(v) < 1e-8) {
+          if (a < 0) hi = -1
+        } else if (v > 0) hi = Math.min(hi, a / v)
+        else lo = Math.max(lo, a / v)
+      }
+      if (lo <= hi) wall = Math.min(wall, lo)
     }
-    if (lo <= hi) wall = Math.min(wall, lo)
-  }
   if (d[1] < 0) wall = Math.min(wall, -o[1] / d[1])
   let body = Infinity,
     head = Infinity

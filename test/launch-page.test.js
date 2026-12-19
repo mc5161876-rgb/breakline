@@ -40,7 +40,7 @@ test('the launcher displays progress only on its own loopback route and stops cl
   assert.equal(home.headers.get('referrer-policy'), 'no-referrer')
   assert.equal(home.headers.get('cache-control'), 'no-store')
   assert.match(home.headers.get('content-security-policy'), /frame-ancestors 'none'/)
-  assert.match(await home.text(), /Starting your 1v1/)
+  assert.match(await home.text(), /Starting your room/)
   const status = new URL('status', base)
   assert.equal((await fetch(status, { method: 'POST' })).status, 404)
   ui.show('Testing startup')

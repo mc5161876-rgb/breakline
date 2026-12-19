@@ -448,7 +448,7 @@ export function impactFX(scene, onImpact) {
     for (const e of particles) if (e.life) e.age += deltaSeconds
     for (let i = 0; i < state.players.length; i++) {
       const p = state.players[i]
-      if (p.shot > last[i]) burst(p, i)
+      if (p.shot > last[i] && p.impact?.blockedBy == null) burst(p, i)
       last[i] = p.shot
     }
     for (const e of decals) {

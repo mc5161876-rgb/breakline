@@ -67,13 +67,17 @@ function exposure(e, p) {
   return Math.min(1, (e.radius - d) / 7) * (0.12 + 0.88 * facing)
 }
 
+// Teammates are protected. The thrower can still be caught in the blast.
+const teammate = (e, seat) => Number.isInteger(seat) && seat !== e.owner && seat % 2 === e.owner % 2
+
 function activate(game, e) {
   delete e.velocity
   e.age = 0
   e.active = true
   e.life = ticks(duration[e.kind])
   e.radius = radius[e.kind]
-  if (e.kind === 'flash') e.exposure = game.players.map((p) => exposure(e, p))
+  if (e.kind === 'flash')
+    e.exposure = game.players.map((p, seat) => (teammate(e, seat) ? 0 : exposure(e, p)))
 }
 
 function fly(game, e) {
@@ -116,7 +120,7 @@ export function advanceUtility(game, damage) {
     else if (e.age >= e.life) game.effects.splice(i, 1)
     else if (e.kind === 'molotov' && e.age % ticks(0.25) === 0) {
       const visit = (p, seat) => {
-        if (p.hp > 0 && onPatch(e, p.x, p.y, p.z)) damage(seat, 6, e.owner)
+        if (!teammate(e, seat) && p.hp > 0 && onPatch(e, p.x, p.y, p.z)) damage(seat, 6, e.owner)
       }
       if (game.phase === 'live') game.players.forEach(visit)
       else if (game.practice && !game.practice.respawn) visit(game.practice.target, 'dummy')

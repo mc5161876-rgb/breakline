@@ -233,7 +233,7 @@ async function host(control) {
           reveal(link, progress)
           console.log(
             quick
-              ? 'In the game, choose Copy link and send it to your friend. Both players click Ready up.'
+              ? 'Choose team size and map, then Copy link. Share privately. Everyone clicks Ready up.'
               : 'Share the lobby for separate rooms. Choose Create room and Copy link for one opponent.',
           )
           console.log(

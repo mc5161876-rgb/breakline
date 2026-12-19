@@ -185,8 +185,19 @@ export function horizon(group, map, sun, hemi) {
     hemi.intensity = desert ? 1.46 : 1.75
     scene.fog.far = desert ? 77 : 90
   }
+  if (map.terrain) {
+    scene.fog.far = 184
+    sun.position.set(-36, 33, -22)
+    sun.color.set(0xffe1b7)
+    hemi.groundColor.set(0xb6ae88)
+  } else if (map.interior) {
+    scene.fog.far = 144
+    hemi.intensity = 2.15
+    hemi.groundColor.set(0xc3b59e)
+    hemi.color.set(0xfff1df)
+  }
   const time = { value: 0 }
   sky(group, sun, alpine, market, time, desert, garden)
-  mountains(group, alpine, market || garden)
+  mountains(group, alpine, market || garden || !!map.terrain)
   return time
 }

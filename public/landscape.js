@@ -1,3 +1,5 @@
+import { ridgelineScenery } from './land-ridgeline.js'
+import { vaultScenery } from './land-vault.js'
 import { flareScenery } from './land-flare.js'
 import { canopyScenery } from './land-canopy.js'
 import { summitScenery } from './land-summit.js'
@@ -193,15 +195,17 @@ export function buildLandscape(scene, map, pilot, sun, hemi, keep) {
     market = map.id === 'mercato'
   const clock = horizon(scene, map, sun, hemi)
   const k = kit(scene, keep)
-  ground(scene, k, map, market, alpine)
+  if (!map.terrain && !map.interior) ground(scene, k, map, market, alpine)
   if (market) marketScenery(k, map)
   else if (map.id === 'summit') summitScenery(k, map)
   else if (map.id === 'breakwater') breakwaterScenery(k, map)
   else if (map.id === 'flare') flareScenery(k, map)
   else if (map.id === 'canopy') canopyScenery(k, map)
+  else if (map.id === 'ridgeline') ridgelineScenery(k, map)
+  else if (map.id === 'vault') vaultScenery(k, map)
   else worksScenery(k, map, pilot, scene)
   k.finish()
-  decking(scene, map, keep)
+  if (!map.terrain && !map.interior) decking(scene, map, keep)
   trackBed(scene, map, keep)
   const freeVolume = lightVolume(scene, map)
   const living = life(scene, map)
