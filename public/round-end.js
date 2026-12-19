@@ -42,6 +42,17 @@ function opponent(state, me) {
 
 export function recap(state, me) {
   const down = state.players[me].hp === 0
+  if (state.mode === 'flag' && ['result', 'match'].includes(state.phase)) {
+    const tie = state.winner === -1
+    const won = state.winner === me % 2
+    return {
+      title: tie ? 'Time up' : won ? 'Flag captured' : 'Enemy capture',
+      detail: tie ? 'No capture this round' : (state.winner === 0 ? 'Alpha' : 'Bravo') + ' scored',
+      down,
+      trade: false,
+      head: false,
+    }
+  }
   const victim = down ? me : opponent(state, me)
   const hit = state.players[victim].fatal
   const trade = state.players.every((p) => p.hp === 0)
@@ -50,12 +61,18 @@ export function recap(state, me) {
   const title = trade
     ? 'Double KO'
     : state.challenge
-      ? won ? 'Bot defeated' : 'Eliminated'
+      ? won
+        ? 'Bot defeated'
+        : 'Eliminated'
       : stage + (won ? ' won' : ' lost')
   const detail = !hit
-    ? down ? 'Eliminated' : 'Elimination'
+    ? down
+      ? 'Eliminated'
+      : 'Elimination'
     : hit.zone === 'fire'
-      ? hit.owner === victim ? 'Own Molotov' : 'Molotov'
+      ? hit.owner === victim
+        ? 'Own Molotov'
+        : 'Molotov'
       : [
           gearName(hit.weapon),
           { head: 'Headshot', body: 'Body hit', legs: 'Leg hit' }[hit.zone],
@@ -90,6 +107,8 @@ function followThrough(player) {
 }
 
 export function roundEnd(state, me, now, yaw, pitch) {
+  if (state.mode === 'flag' && ['result', 'match'].includes(state.phase))
+    return { report: recap(state, me), start: now, render() {} }
   const player = state.players[me]
   const rival = state.players[opponent(state, me)]
   const down = player.hp === 0
@@ -148,9 +167,14 @@ export function roundEnd(state, me, now, yaw, pitch) {
       view.x = player.x + mine.dx * travel * slide
       view.z = player.z + mine.dz * travel * slide
       view.y = h + lift - (h - floor - 0.225) * descent + bounce * 0.092
-      view.roll = side * (0.076 * impulse + 0.33 * descent - 0.12 * smooth(0.72, 1.6, time) + 0.054 * bounce)
-      view.pitch = pitch + (aim - pitch) * focus + impulse * 0.105 -
-        0.055 * Math.sin(Math.PI * descent) + 0.046 * bounce
+      view.roll =
+        side * (0.076 * impulse + 0.33 * descent - 0.12 * smooth(0.72, 1.6, time) + 0.054 * bounce)
+      view.pitch =
+        pitch +
+        (aim - pitch) * focus +
+        impulse * 0.105 -
+        0.055 * Math.sin(Math.PI * descent) +
+        0.046 * bounce
       view.yaw = yaw + turn * focus + side * (0.034 * impulse + 0.038 * Math.sin(Math.PI * slide))
       view.zoom += focus * (smooth(3, 23, distance) * 0.68 + 0.13 * smooth(0.52, 2.46, time))
     },

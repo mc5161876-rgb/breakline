@@ -305,6 +305,7 @@ export function impactFX(scene, onImpact) {
     pos = new T.Vector3(),
     face = new T.Vector3()
   const last = [0, 0]
+  const life = []
   let mark = 0,
     next = 0,
     map,
@@ -433,12 +434,26 @@ export function impactFX(scene, onImpact) {
       last.fill(0)
       if (state?.players) {
         if (!probe || map !== state.map) probe = terrain(scene, state.map)
-        state.players.forEach((p, i) => (last[i] = p.shot))
+        state.players.forEach((p, i) => {
+          last[i] = p.shot
+          life[i] = p.life
+        })
       } else probe = null
       map = state?.map
       epoch = state?.epoch
       layer.finish()
       return
+    }
+    // A skipped frame can contain both the respawn and the first new shot.
+    // Preserve everyone else's recent impacts when just one counter restarts.
+    if (state.mode === 'flag') {
+      for (let i = 0; i < state.players.length; i++) {
+        const current = state.players[i].life
+        if (life[i] !== current) {
+          life[i] = current
+          last[i] = 0
+        }
+      }
     }
     // No GPU upload on frames with neither new events nor visible remnants.
     if (!layer.active && state.players.every((p, i) => p.shot === last[i])) return

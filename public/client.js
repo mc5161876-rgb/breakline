@@ -1,3 +1,4 @@
+import { flagUI } from './flag-ui.js'
 import { version as currentVersion, protocol, localPort, previousPreview } from './build.js'
 import { fallDirection, roundEnd } from './round-end.js'
 import { walkBit } from './gait.js'
@@ -268,6 +269,10 @@ let lastFrame = performance.now(),
 const send = (m) => {
   if (socket?.readyState === 1) socket.send(JSON.stringify(m))
 }
+const flags = flagUI(send, display)
+// A flag duel, like a team game, needs independent fall animations while
+// the clock and any surviving players continue moving.
+const independentLives = (s) => s?.teamSize > 1 || s?.mode === 'flag'
 const text = (id, v) => {
   if ($(id).textContent !== String(v)) $(id).textContent = v
 }
@@ -287,6 +292,7 @@ const clear = () => {
     send({
       type: 'move',
       epoch: state.epoch,
+      life: state.players[me].life,
       seq: ++seq,
       k: 0,
       yaw,
@@ -481,7 +487,7 @@ function display() {
   const s = state,
     phase = s?.phase,
     waiting = phase === 'warmup'
-  const headshot = s?.players.some((p) => p.fatal?.zone === 'head')
+  const headshot = s?.mode !== 'flag' && s?.players.some((p) => p.fatal?.zone === 'head')
   const showing =
     !!ending?.show && (active || phase === 'match') && connected && !watch.active && !replay.active
   const inLobby = phase === 'ready' || phase === 'match'
@@ -494,7 +500,7 @@ function display() {
   const onStart = !s && !socket && !room && !dead
   const teams = s?.teamSize > 1
   const team = me % 2
-  const out = teams && !s.players[me].hp
+  const out = independentLives(s) && !s.players[me].hp
   if (s) teamSize = s.teamSize ?? 1
   const sizeName = teamSize + 'v' + teamSize
   const hostAlone = waiting && me === 0 && occupied(s) === 1 && !s.reserved?.some(Boolean)
@@ -527,7 +533,7 @@ function display() {
     text('finisher', detail)
     $('aim').hidden = down
   }
-  $('spectating').hidden = !(out && phase === 'live' && playing)
+  $('spectating').hidden = !(out && s.mode !== 'flag' && phase === 'live' && playing)
   $('hud').toggleAttribute('data-out', !!out)
   if (out) {
     $('aim').hidden = true
@@ -546,7 +552,8 @@ function display() {
     type = (online ? 'Online ' : 'Private ') + sizeName + '   /   First to 5',
     sub = 'Choose an arena and invite a friend, or practice solo.',
     button = 'Create room'
-  const canPractice = !dead && !teams && ((!socket && !room) || (waiting && connected))
+  const canPractice = !dead && !teams && (s?.mode ?? flags.mode(mapId)) !== 'flag' &&
+    ((!socket && !room) || (waiting && connected))
   $('practice').hidden = !canPractice
   $('practice').lastElementChild.textContent = s?.practice ? 'End practice' : 'Practice solo'
   const practiceKey = $('practice').querySelector('kbd')
@@ -765,7 +772,9 @@ function display() {
   text('local', localText)
   $('action').firstElementChild.textContent = button
   $('action').lastElementChild.hidden = $('action').disabled
-  if (!playing) return
+  const updateFlags = () =>
+    flags.update(s, mapId, me, onStart || (hostAlone && connected && !s.practice), !!s?.challenge || challengeRequested)
+  if (!playing) return updateFlags()
   const practice = s.practice && !camera ? s.practice : null
   text('mine-label', practice ? 'Hits' : teams ? side(team) + ' · ' + alive(s, team) : 'You')
   text('other-label', practice ? 'Downs' : teams ? side(1 - team) + ' · ' + alive(s, 1 - team) : s.challenge ? 'God Bot' : 'Rival')
@@ -823,6 +832,7 @@ function display() {
                   s.left
                 : '',
   )
+  updateFlags()
 }
 // Only guard real online duels. Explicit Leave room, the lobby and solo
 // sessions never prompt. Browsers decide whether to show the confirmation.
@@ -928,6 +938,7 @@ function connect(create = false) {
             type: 'create',
             teamSize: challengeRequested || startPractice ? 1 : teamSize,
             map: mapId,
+            mode: challengeRequested || startPractice ? undefined : flags.mode(mapId),
             challenge: challengeRequested,
             resumeHost: quickStart && !challengeRequested,
           }
@@ -1014,7 +1025,9 @@ function update(m, firstSnapshot) {
     old = state,
     arrived = performance.now()
   const watching = squad.watching
-  if (m.teamSize > 1) squad.observe(m, me, arrived, firstSnapshot, yaw, pitch)
+  const newLife = m.mode === 'flag' && old?.epoch === m.epoch && old.players[me].life !== p.life
+  if (independentLives(m))
+    squad.observe(m, me, arrived, firstSnapshot, yaw, pitch)
   replay.observe(m)
   sound.update(m, firstSnapshot ? null : old, me)
   if (m.practice?.target.hp === 0) {
@@ -1029,9 +1042,14 @@ function update(m, firstSnapshot) {
   if (!finalPhase || firstSnapshot || m.epoch !== old?.epoch) {
     clearTimeout(revealResults)
     ending = null
-  } else if (!ending && old.phase === 'live' && active && m.players.some((player) => !player.hp)) {
+  } else if (
+    !ending &&
+    old.phase === 'live' &&
+    active &&
+    (m.mode === 'flag' || m.players.some((player) => !player.hp))
+  ) {
     ending = roundEnd(m, me, arrived, yaw, pitch)
-    if (m.teamSize > 1) {
+    if (m.teamSize > 1 && m.mode !== 'flag') {
       ending.report.title = m.winner < 0 ? 'Draw' : side(m.winner) + ' wins'
       ending.report.detail = m.scores[me % 2] + ' – ' + m.scores[1 - me % 2] + '  ·  ' + tag(me)
     }
@@ -1056,7 +1074,7 @@ function update(m, firstSnapshot) {
       (!grenade.until && p.utilities[grenade.slot] !== grenade.kind))
   )
     cancelUtility()
-  if (m.epoch !== old?.epoch) {
+  if (m.epoch !== old?.epoch || newLife) {
     scope.close(true)
     viewRecoil = viewRecoilYaw = 0
     rivalKickAt = -500
@@ -1065,6 +1083,17 @@ function update(m, firstSnapshot) {
     // A refreshed solo browser can return to a seat with hours of acknowledged input.
     seq = p.seq
     pending = []
+    if (newLife) {
+      // The room, pointer lock and held directions survive a respawn. Clear
+      // the previous life's queued inputs, scope and weapon actions only.
+      clearTrigger()
+      cancelUtility()
+      sound.cancelInspect()
+      pressed = 0
+      keys &= ~16
+      turning = budget = 0
+      point = camera = null
+    }
     if (scene.view) equipSlot(0)
     yaw = p.yaw
     pitch = p.pitch
@@ -1072,7 +1101,7 @@ function update(m, firstSnapshot) {
     previousStep = null
     // A practice reset can happen while exploring. Keep the current cursor
     // and held directions, including any pressed before the room opened.
-    if (m.phase !== 'countdown' && !(startPractice && m.phase === 'warmup')) unlock()
+    if (!newLife && m.phase !== 'countdown' && !(startPractice && m.phase === 'warmup')) unlock()
     warning = ''
   } else {
     // A confirmed pulse may already be one simulation tick old by the
@@ -1100,8 +1129,14 @@ function update(m, firstSnapshot) {
       fillRules(m.next)
   }
   received = performance.now()
-  if (!(m.teamSize > 1)) remote.observe(m, me, arrived, firstSnapshot)
-  if (!p.hp && m.teamSize > 1) {
+  if (!independentLives(m)) remote.observe(m, me, arrived, firstSnapshot)
+  if (!p.hp && independentLives(m)) {
+    if (m.mode === 'flag' && (firstSnapshot || old?.players[me].hp || newLife)) {
+      clearTrigger()
+      cancelUtility()
+      sound.cancelInspect()
+      scene.view?.cancelGesture()
+    }
     pending = []
     previousStep = null
     scope.close(true)
@@ -1177,6 +1212,10 @@ function update(m, firstSnapshot) {
     old?.phase !== m.phase ||
     old?.left !== m.left ||
     old?.players[me].hp !== p.hp ||
+    old?.mode !== m.mode ||
+    newLife ||
+    old?.scores[0] !== m.scores[0] ||
+    old?.scores[1] !== m.scores[1] ||
     (m.teamSize > 1 && (watching !== squad.watching || m.players.some((v,i) => !!v.hp !== !!old?.players[i]?.hp))) ||
     old?.ready.join() !== m.ready.join() ||
     m.next.grenades !== old?.next.grenades ||
@@ -1255,7 +1294,7 @@ function toggleScope() {
 $('action').onclick = () => action()
 $('leave').onclick = home
 function practice() {
-  if ($('practice').hidden) return
+  if ($('practice').hidden || (state?.mode ?? flags.mode(mapId)) === 'flag') return
   startPractice = !state?.practice
   if (!state) return connect(true)
   send({ type: 'practice', mode: startPractice ? 'still' : 'off', epoch: state.epoch })
@@ -1578,6 +1617,14 @@ function press(code, id = controls.action(code)) {
   if (!state || !connected) return
   if (id === 'feedback') return show('feedback')
   if (!active && !camera) return
+  if (state.mode === 'flag' && !state.players[me].hp) {
+    // Track held movement, never a buffered shot, throw, jump or look delta.
+    if (active && keyBits[id] && id !== 'jump') {
+      held.add(code)
+      keys |= keyBits[id]
+    }
+    return
+  }
   if (active && (keyBits[id] || id.startsWith('look') || id === 'fire')) {
     held.add(code)
     if (id === 'fire') return primary()
@@ -1743,6 +1790,7 @@ addEventListener('blur', () => {
   clear()
 })
 function look(dx, dy) {
+  if (state?.mode === 'flag' && !state.players[me].hp) return
   if (picking || !active || !['warmup', 'live', 'countdown'].includes(state.phase)) return
   const next = prefs.look(yaw, pitch, dx / scope.zoom, dy / scope.zoom)
   yaw = next.yaw
@@ -1946,6 +1994,7 @@ function frame(now) {
     const cmd = {
       type: 'move',
       epoch: state.epoch,
+      life: state.players[me].life,
       seq: ++seq,
       yaw,
       pitch,
@@ -1976,7 +2025,7 @@ function frame(now) {
     stepPlayer(pose, cmd.k, state.config, cmd.knife)
   }
   let rival = null
-  if (!(state.teamSize > 1) && (state.online[1 - me] || (state.practice && !camera))) {
+  if (!independentLives(state) && (state.online[1 - me] || (state.practice && !camera))) {
     rival = state.practice
       ? { ...state.practice.target, knife: true }
       : {
@@ -2019,7 +2068,7 @@ function frame(now) {
     reloadTail,
     cycleProgress: cycle,
   }
-  if (state.teamSize > 1) {
+  if (independentLives(state)) {
     rival = squad.frame(state, me, view, now, received, reloadProgress, cycleProgress, reduceMotion.matches)
   } else if (ending && !camera) {
     view.scopeZoom = scope.zoom
@@ -2082,6 +2131,7 @@ function frame(now) {
     ctx.restore()
   }
   drawVitals(pose, state.config, now - hurtAt)
+  flags.frame(state, me, view)
 }
 // Pasting a different invitation on the same origin changes only the
 // fragment. Start a fresh room connection instead of keeping the old seat.

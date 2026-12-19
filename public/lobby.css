@@ -1025,5 +1025,46 @@
 }
 @media (max-height: 600px) and (max-width: 365px) {
   #menu.room #maps { gap: 3px; }
-  #menu.room #maps button:nth-child(n) { height: 36px; }
+  #menu.room #maps button:nth-child(n) { height: 34px; }
+}
+
+#arena-heading[data-flag-choice] #arena-label,
+#arena-heading[data-flag-choice] #utility-status { display: none; }
+#menu #flag-mode {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 8px;
+  min-height: 29px;
+  font: 700 16px/1 Barlow,sans-serif;
+  letter-spacing: .02em;
+  border: 1px solid #aebfc899;
+  border-radius: 4px;
+  background: #06141ccf;
+  color: #fff;
+  white-space: nowrap;
+}
+#menu #flag-mode[aria-pressed=true] { background: var(--bright); color: #0d181f; text-decoration: underline; }
+#menu #flag-mode b { font: 700 11px system-ui; text-transform: uppercase; }
+#menu #flag-mode:hover { border-color: white; }
+#hud #flag-status {
+  grid-area: 2 / 1 / 3 / -1;
+  display: flex; align-items: center; gap: 8px;
+  color: white; background: var(--ink);
+  border-radius: 3px; padding: 6px 12px;
+  font: 700 17px/1.1 Barlow, sans-serif;
+  text-align: center;
+}
+#flag-status b { color: var(--bright); font: 800 19px/1 system-ui; }
+#hud:has(#flag-status:not([hidden])) #notice, #menu #flag-mode[hidden],
+#hud #flag-status[hidden], #hud[data-final] #flag-status { display: none; }
+@media (max-width: 760px) {
+  #menu #flag-mode {font-size: 14px; gap: 3px; padding-inline: 4px;}
+  #menu #flag-mode svg {display: none;}
+  #menu #arena-heading[data-flag-choice] {flex-wrap: wrap; gap:4px;}
+  #hud #flag-status {font-size: 15px; padding: 4px 8px;}
+}
+@media (max-height: 440px) {
+  #menu #flag-mode {min-height: 20px; padding-block: 3px;}
 }

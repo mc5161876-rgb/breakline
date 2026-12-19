@@ -81,7 +81,7 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
 
     // Keep the existing invitation and host identity. A new epoch retires
     // inputs from the old roster, even when switching back to its size.
-    const game = new Game(previous.map, m.teamSize)
+    const game = new Game(previous.map, m.teamSize, previous.mode)
     game.next = { ...previous.next }
     game.appearance[0] = previous.appearance[0]
     game.picks[0] = [...previous.picks[0]]
@@ -138,6 +138,7 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
           if (i === 0) resize(room, m)
           return
         }
+        if ((m.type === 'mode' || m.type === 'map') && hasGuests(room)) return
         room.game.input(i, m)
         return
       }
@@ -169,7 +170,7 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
           id,
           challenge,
           seats: Array(2 * size).fill(null),
-          game: challenge ? new GodDuel(m.map) : new Game(m.map, size),
+          game: challenge ? new GodDuel(m.map) : new Game(m.map, size, m.mode),
         }
         all.set(id, room)
       } else if (m.type === 'join') {

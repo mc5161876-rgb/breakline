@@ -171,7 +171,11 @@ export function matchSound() {
     for (const [i, raw] of m.players.entries()) {
       const p = equipped(raw)
       if (!m.online[i]) continue
-      const prev = equipped(old.players[i], p.sidearm)
+      // Respawning restarts the weapon counters, not the room epoch. Skip
+      // comparisons to the old life but keep a real first shot or reload.
+      const prev = p.life === old.players[i].life
+        ? equipped(old.players[i], p.sidearm)
+        : { ...p, shot: 0, cycle: 0, swing: 0, reload: 0 }
       const local = i === me
       const appearance = m.appearance?.[i]
       const location = {
@@ -200,7 +204,10 @@ export function matchSound() {
       const target = m.practice.target
       movement(2, target, old.practice?.target, { space, ...spatial(listener, target) }, m.map)
     }
-    if (m.phase !== old.phase || (m.teamSize > 1 && m.players.some((p,i) => !p.hp && old.players[i].hp))) {
+    if (
+      m.phase !== old.phase ||
+      ((m.teamSize > 1 || m.mode === 'flag') && m.players.some((p, i) => !p.hp && old.players[i].hp))
+    ) {
       if (m.phase === 'live' && old.phase !== 'live') sound.play('start')
       roundEndSound(sound, m, old, me, space)
     }

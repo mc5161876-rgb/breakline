@@ -4,6 +4,7 @@ import { botVision } from './bot-vision.js'
 import { champion } from './champion.js'
 import { impactFX } from './impact-fx.js'
 import { utilityFX } from './utility-fx.js'
+import { flagMarker } from './flag-marker.js'
 import { armorMarker } from './armor-marker.js'
 import * as T from './three.js'
 import { maps } from './maps.js'
@@ -203,6 +204,7 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
   }
   const drawUtility = utilityFX(scene, preview?.assets.props)
   const markArmor = armorMarker(scene)
+  let markFlag
   const bot = preview ? preview.assets.flint : new T.Group()
   const opponent = preview ? preview.actor(scene, preview.assets) : avatar(scene, bot)
   function member(group, seat) {
@@ -303,7 +305,10 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
         if (opponent(kicked(other), now)) renderer.shadowMap.needsUpdate = true
         flash(other, other?.seat ? preview?.assets.flint : preview?.assets.rival, glint)
       }
-      markArmor(match?.armorSpot, now)
+      const flagMode = !home && mapId === 'flare' && match?.mode === 'flag' && !match.practice
+      markArmor(flagMode ? null : match?.armorSpot, now)
+      if (flagMode && match.flag) markFlag ??= flagMarker(scene)
+      markFlag?.(flagMode ? match : null, p, other, now)
       const veil = drawUtility(
         match?.effects ?? [],
         p,

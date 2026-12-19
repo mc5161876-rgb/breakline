@@ -7,9 +7,10 @@ import {
   utilityRecoveryMs,
   atUtilityLimit,
 } from './public/utility.js'
+import { flagHome } from './public/flag-home.js'
 import { maps, armorSpots } from './public/maps.js'
 import { applyKick, recoverKick, damageFor, shotBloom } from './public/balance.js'
-import { dt, spawn, trace, validMap } from './public/arena.js'
+import { dt, ground, radius, spawn, trace, validMap } from './public/arena.js'
 import {
   burstRecoveryTicks,
   burstSize,
@@ -85,13 +86,39 @@ const dummy = (i, map) => ({
 })
 const ticksPerSecond = Math.round(1 / dt)
 const defaultUtilities = () => ['smoke', 'flash']
+const neutralFlag = () => ({ ...armorSpots.flare, carrier: null, returnTicks: 0 })
+
+// Project a death onto the ramp, tower bridge, yard or jumpable crates.
+// Reject out-of-bounds points, inaccessible roofs and obstructed drops.
+function droppedFlag({ x, y, z }) {
+  const { width, depth, boxes } = maps.flare
+  if (
+    ![x, y, z].every(Number.isFinite) ||
+    Math.abs(x) > width / 2 - radius ||
+    Math.abs(z) > depth / 2 - radius
+  )
+    return neutralFlag()
+  let level = ground(x, z, radius, 'flare')
+  for (const b of boxes) {
+    const dx = Math.max(0, Math.abs(x - b.x) - b.w / 2)
+    const dz = Math.max(0, Math.abs(z - b.z) - b.d / 2)
+    if (Math.hypot(dx, dz) >= radius - 1e-5) continue
+    const top = b.y + b.h
+    if (b.y > y + 1.86) continue
+    if (top > y + 0.06 || !['bridge', 'pale'].includes(b.material)) return neutralFlag()
+    level = Math.max(level, top)
+  }
+  if (y < level - 0.06 || y > level + 1.3) return neutralFlag()
+  return { x, y: level, z, carrier: null, returnTicks: 10 * ticksPerSecond }
+}
+
 export class Game {
   scores = [0, 0]
   config = { ...defaults }
-  constructor(map, teamSize = 1) {
+  constructor(map, teamSize = 1, mode = 'elimination') {
     this.teamSize = [1, 2, 3, 4].includes(teamSize) ? teamSize : 1
     this.map = validMap(map) ? map : 'spillway'
-    this.armorSpot = armorSpots[this.map]
+    this.mode = this.map === 'flare' && mode === 'flag' ? 'flag' : 'elimination'
     this.online = Array(this.teamSize * 2).fill(false)
     this.appearance = this.online.map(() => null)
     this.picks = this.online.map(defaultUtilities)
@@ -151,7 +178,6 @@ export class Game {
     this.epoch++
     this.config = { ...this.next }
     this.effects = []
-    this.armorSpot = armorSpots[this.map]
     this.resetPlayers()
     this.practice = null
     this.phase = phase
@@ -159,13 +185,56 @@ export class Game {
     this.ticks = phase === 'countdown' ? this.config.pickSeconds * 60 : 0
   }
   resetPlayers() {
+    this.flag = this.mode === 'flag' ? neutralFlag() : null
+    this.armorSpot = this.flag ? null : armorSpots[this.map]
     this.players = this.appearance.map((gear, i) => player(i, this.config, gear?.style, this.map))
+    if (this.flag)
+      for (const p of this.players) {
+        p.life = 0
+        p.respawnTicks = 0
+      }
     this.refreshUtilities()
     this.held = this.online.map(() => false)
     this.queues = this.online.map(() => [])
     this.cool = this.online.map(() => 0)
     this.regenCredit = this.online.map(() => 0)
     this.ready = this.online.map(() => false)
+  }
+  stepRespawns() {
+    if (this.flag.returnTicks && --this.flag.returnTicks === 0) this.flag = neutralFlag()
+    this.players.forEach((p, i) => {
+      if (!p.respawnTicks || --p.respawnTicks) return
+      const fresh = player(i, this.config, this.appearance[i]?.style, this.map)
+      fresh.life = p.life + 1
+      fresh.respawnTicks = 0
+      fresh.utilities = this.config.grenades ? [...this.picks[i]] : []
+      this.players[i] = fresh
+      this.queues[i].length = 0
+      this.held[i] = false
+      this.cool[i] = this.regenCredit[i] = 0
+    })
+  }
+  stepFlag() {
+    const f = this.flag
+    if (f.carrier === null) {
+      let best = 1.2
+      for (const p of this.players) {
+        if (!this.online[p.seat] || !p.hp || Math.abs(p.y - f.y) > 0.75) continue
+        const d = Math.hypot(p.x - f.x, p.z - f.z)
+        if (d < best - 1e-6) {
+          f.carrier = p.seat
+          best = d
+        } else if (Math.abs(d - best) < 1e-6) f.carrier = null
+      }
+      if (f.carrier === null) return
+      f.returnTicks = 0
+    }
+    const { x, y, z } = this.players[f.carrier]
+    Object.assign(f, { x, y, z })
+    const team = f.carrier % 2
+    const home = flagHome(team)
+    if (Math.abs(y - home.y) < 1 && Math.hypot(x - home.x, z - home.z) <= home.radius)
+      this.finish(team)
   }
   takeArmor() {
     if (!this.armorSpot) return
@@ -211,6 +280,10 @@ export class Game {
     p.armor -= absorbed
     const lost = Math.min(p.hp, Math.round(amount) - absorbed)
     p.hp -= lost
+    if (!p.hp && this.flag) {
+      p.respawnTicks = 3 * ticksPerSecond
+      if (this.flag.carrier === i) this.flag = droppedFlag(p)
+    }
     p.regenWait = p.hp && this.config.regen ? 6 * ticksPerSecond : 0
     this.regenCredit[i] = 0
     return lost
@@ -229,6 +302,7 @@ export class Game {
     }
   }
   setPractice(i, mode) {
+    if (this.flag) return
     if (this.phase !== 'warmup' || !this.online[i] || this.online.filter(Boolean).length !== 1)
       return
     if (this.teamSize > 1 && i !== 0) return
@@ -296,17 +370,29 @@ export class Game {
   }
   input(i, m) {
     if (!this.validSeat(i)) return
-    if (m.type === 'map') {
+    if (m.type === 'map' || m.type === 'mode') {
       if (
         i !== 0 ||
         !this.online[0] ||
         this.online.some((on, seat) => seat !== 0 && on) ||
         this.phase !== 'warmup' ||
-        m.epoch !== this.epoch ||
-        !validMap(m.map) ||
-        this.map === m.map
+        m.epoch !== this.epoch
       )
         return
+      if (m.type === 'mode') {
+        if (
+          this.map !== 'flare' ||
+          this.practice ||
+          !['elimination', 'flag'].includes(m.mode) ||
+          m.mode === this.mode
+        )
+          return
+        this.mode = m.mode
+        this.reset('warmup')
+        return
+      }
+      if (!validMap(m.map) || this.map === m.map) return
+      this.mode = 'elimination'
       const mode = this.practice?.mode
       this.map = m.map
       if (mode) {
@@ -392,7 +478,7 @@ export class Game {
     }
     if (
       m.type === 'ready' &&
-      (m.epoch === undefined || m.epoch === this.epoch) &&
+      ((!this.flag && m.epoch === undefined) || m.epoch === this.epoch) &&
       ['ready', 'match'].includes(this.phase) &&
       this.online.every(Boolean)
     ) {
@@ -408,6 +494,8 @@ export class Game {
     if (!this.online[i] || m.epoch !== this.epoch || !['warmup', 'live'].includes(this.phase))
       return
     if (!this.players[i].hp) return
+    // Other seats stay in the same epoch when only one player respawns.
+    if (this.flag && (m.life ?? 0) !== this.players[i].life) return
     if (m.type === 'practice') return this.setPractice(i, m.mode)
     if (m.type === 'reload') return this.requestReload(i)
     if (m.type !== 'move') return
@@ -502,6 +590,7 @@ export class Game {
       }
       return
     }
+    if (this.flag && this.phase === 'live') this.stepRespawns()
     const previousHP = this.players.map((p) => p.hp)
     this.stepPractice()
     const commands = this.queues.map((q) => q.shift())
@@ -643,7 +732,7 @@ export class Game {
       const totals = [0, 0]
       this.players.forEach((p, i) => {
         if (!p.hp) {
-          if (this.teamSize > 1 && previousHP[i]) {
+          if ((this.teamSize > 1 || this.flag) && previousHP[i]) {
             this.queues[i].length = 0
             this.stopBurst(i)
             p.utility = null
@@ -654,6 +743,12 @@ export class Game {
         if (p.hp === previousHP[i] && p.armor >= previousArmor[i]) this.stepHealth(p, i)
         totals[i % 2] += p.hp
       })
+      if (this.flag) {
+        // Finish the volley first: a carrier killed on the line cannot score.
+        this.stepFlag()
+        if (this.phase === 'live' && --this.ticks === 0) this.finish(-1)
+        return
+      }
       const [a, b] = totals
       if (--this.ticks === 0 || !a || !b) this.finish(a === b ? -1 : a > b ? 0 : 1)
     }
@@ -663,6 +758,8 @@ export class Game {
     return {
       protocol,
       teamSize: this.teamSize,
+      mode: this.mode,
+      flag: this.flag,
       map: this.map,
       armorSpot: this.armorSpot,
       effects: this.effects,

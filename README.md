@@ -64,6 +64,12 @@ Cut through the stalls to reach armor by the Christmas tree, or flank along the 
 
 Hollow and Blackout feature animated horror scenes and unsettling sounds. Enable reduced motion on your system to hold the apparitions, lights and snow still.
 
+### Capture the flag
+
+Select **Flare**, then turn on **Capture the flag** before inviting players. The standard elimination rules stay available when the switch is off. The flag replaces armor at the top of the central platform. Take a ramp or face the ladder, look up and hold W. Touch the flag and return to your own pad, **A** for Alpha or **B** for Bravo.
+
+A capture wins the round. Eliminations drop the flag, and players respawn after three seconds. A dropped flag returns to the tower after ten seconds. If time runs out without a capture, neither team scores.
+
 ### At sea and in the oilfield
 
 | Flare | Solstice | Freighter |
