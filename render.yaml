@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: breakline
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: node hosted.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: 24.14.0

@@ -68,8 +68,8 @@ async function gameFiles() {
 
 // The tunnel connects only to this independent loopback server. A new
 // random route and an empty set of rooms are created on every launch.
-export async function startOnlineGame() {
-  const prefix = '/friends/' + randomBytes(21).toString('base64url')
+export async function startOnlineGame({ hosted = false, port = 0, host = '127.0.0.1' } = {}) {
+  const prefix = hosted ? '/friends/lobby' : '/friends/' + randomBytes(21).toString('base64url')
   const resources = await gameFiles()
   const server = createServer((req, res) => {
     const path = req.url.split('?')[0]
@@ -79,6 +79,11 @@ export async function startOnlineGame() {
     res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive')
     res.setHeader('X-Frame-Options', 'DENY')
     res.setHeader('Cache-Control', 'no-store')
+    if (hosted && path === '/healthz') return res.end('ok')
+    if (hosted && path === '/' && (method === 'GET' || method === 'HEAD')) {
+      res.writeHead(307, { Location: prefix + '/' + req.url.slice(1) })
+      return res.end()
+    }
     if (path === prefix && (method === 'GET' || method === 'HEAD')) {
       res.writeHead(307, { Location: prefix + '/' })
       return res.end()
@@ -91,7 +96,7 @@ export async function startOnlineGame() {
     }
     const compressed = file.compressed && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '')
     const data = compressed ? file.compressed : file.bytes
-    if (relative !== '/') res.setHeader('Cache-Control', 'private, max-age=3600, immutable')
+    if (relative !== '/') res.setHeader('Cache-Control', hosted ? 'private, no-cache' : 'private, max-age=3600, immutable')
     if (compressed) res.setHeader('Content-Encoding', 'gzip')
     res.writeHead(200, {
       'Content-Type': file.type,
@@ -101,7 +106,7 @@ export async function startOnlineGame() {
     res.end(method === 'HEAD' ? undefined : data)
   })
   const closeRooms = rooms(server, Game, 60000, prefix + '/play')
-  server.listen(0, '127.0.0.1')
+  server.listen(port, host)
   await once(server, 'listening')
   return {
     server,

@@ -660,7 +660,7 @@ function display() {
     sub = retrySeatUntil
       ? 'Waiting for your previous connection to close. Your seat is reserved.'
       : online && state
-        ? 'Trying to reconnect automatically. Keep the host’s launcher open. If hosting ended, ask for a fresh link.'
+        ? 'Trying to reconnect automatically. If the room has closed, open the lobby to start a new match.'
         : 'Waiting for the game server…'
     button = 'Back to start'
     action = home

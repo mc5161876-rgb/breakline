@@ -3,7 +3,7 @@ import { once } from 'node:events'
 import { start } from '../server.js'
 import { startOnlineGame } from '../online-game.js'
 export async function setup({ wifi = false, friends = false } = {}) {
-  const { server, stop, prefix = '' } = friends ? await startOnlineGame() : start(0)
+  const { server, stop, prefix = '' } = friends ? await startOnlineGame({ hosted: process.env.BREAKLINE_HOSTED_TEST === '1' }) : start(0)
   if (!friends) await once(server, 'listening')
   // A reserved .test host exercises plain HTTP restrictions while the
   // server remains bound to loopback. No Wi-Fi interface is opened in QA.
