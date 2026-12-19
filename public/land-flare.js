@@ -1,3 +1,5 @@
+import { canvas, texture, seeded } from './land-surface.js'
+import { derrick } from './derrick.js'
 import * as T from './three.js'
 import { timberCrate } from './works-detail.js'
 
@@ -6,98 +8,13 @@ const coal = 0x342f30,
   steel = 0x4e5657,
   zinc = 0x9c9f96,
   iron = 0x793f28
-const clay = 0xc94921,
-  amber = 0xffa62a,
-  ivory = 0xffedcb,
-  teal = 0x13777c
+const clay = 0x965734,
+  amber = 0xb58d45,
+  ivory = 0xb5a184,
+  teal = 0x55665f
 const cement = 0xc7a57e
 const signs = [-1, 1]
 
-// The two grey support plinths continue through the deck into the
-// distillation columns. The contact faces remain square at player height.
-function column({ local, box, label, pipe }, { x, y, z, w, h, d }, tint, name) {
-  local(x, y, z, 0, () => {
-    box(0, 1.39, 0, w, 2.78, d, tint, 'steel')
-    box(0, 0.19, 0, w + 0.05, 0.38, d + 0.05, coal, 'steel')
-    box(0, 2.67, 0, w + 0.05, 0.22, d + 0.05, steel, 'steel')
-    pipe([0, 2.76, 0], [0, h, 0], 1.18, amber, 'steel')
-    for (const level of [2.84, 3.05, 4.93, 5.15, 7.33, 7.68])
-      pipe([0, level - 0.05, 0], [0, level + 0.05, 0], 1.23, level === 5.15 ? ivory : iron, 'steel')
-    for (let i = 0; i < 4; i++)
-      local(0, 0, 0, i * right, () => {
-        const f = d / 2
-        for (const side of signs) {
-          box(side * 1.11, 1.48, f, 0.12, 2.24, 0.065, iron, 'steel')
-          for (const a of [0.52, 1.48, 2.45])
-            box(side * 1.11, a, f + 0.04, 0.061, 0.061, 0.035, zinc)
-        }
-        box(0, 2.29, f, 1.88, 0.32, 0.05, coal, 'steel')
-        for (let n = -4; n <= 4; n++)
-          box(n * 0.2, 2.29, f + 0.028, 0.101, 0.282, 0.009, amber, 'grain', 0, 0, -0.5)
-        if (i % 2 === 0) {
-          label(0, 1.44, f + 0.007, 1.6, 1.06, name)
-          label(0, 0.7, f + 0.007, 1.33, 0.24, 'PRESSURE')
-        } else {
-          box(0, 1.23, f, 1.6, 1.34, 0.06, coal, 'steel')
-          for (let j = 0; j < 9; j++)
-            box(0, 0.67 + j * 0.14, f + 0.04, 1.55, 0.051, 0.075, steel, 'steel', 0, -0.3)
-        }
-        const outer = 1.235
-        for (const side of signs) {
-          pipe([side * 0.58, 2.7, 1.105], [side * 0.58, h, 1.105], 0.07, coal)
-          pipe([side * 0.58, h, 1.105], [side * 0.58, h, 0.68], 0.07, coal)
-          box(side * 1.18, h - 0.38, outer, 0.095, 0.9, 0.095, iron, 'steel')
-        }
-        if (i % 2 === 0) {
-          box(0, 4.05, 1.15, 1.71, 1.13, 0.135, coal, 'steel')
-          label(0, 4.05, 1.22, 1.56, 0.59, 'FLARE')
-        } else {
-          for (const side of signs) box(side * 0.36, 5.26, 1.19, 0.06, 5.1, 0.065, coal, 'steel')
-          for (let j = 0; j < 16; j++) box(0, 2.91 + j * 0.309, 1.19, 0.76, 0.044, 0.062, zinc)
-        }
-        for (const level of [h - 0.66, h - 0.18])
-          box(0, level, outer, 2.45, 0.072, 0.063, iron, 'steel')
-      })
-    box(0, h - 0.89, 0, 2.63, 0.11, 2.63, steel, 'steel')
-    pipe([0, h, 0], [0, h + 0.092, 0], 1.02, coal, 'steel')
-  })
-}
-
-function span({ box, local, label, pipe }, b) {
-  const { w, h, d, y } = b
-  box(0, y + h / 2, 0, w, h, d, steel, 'steel')
-  for (let x = -9; x <= 9; x++) {
-    box(x, y + 0.072, 0, 0.085, 0.154, d + 0.06, coal, 'steel')
-    box(x, y + h + 0.001, 0, 0.022, 0.004, d, coal)
-  }
-  for (const s of signs)
-    local(0, 0, 0, s > 0 ? 0 : Math.PI, () => {
-      const f = d / 2
-      box(0, y + 0.21, f, w, 0.34, 0.08, iron, 'steel')
-      box(0, y + 0.406, f, w, 0.102, 0.104, amber, 'steel')
-      box(0, y + 0.212, f + 0.045, 4.5, 0.4, 0.032, coal, 'steel')
-      label(0, y + 0.215, f + 0.064, 3.5, 0.3, 'TRANSFER  /  04', ivory)
-      for (let i = -18; i <= 18; i++) {
-        if (Math.abs(i) >= 5)
-          box(i * 0.5, y + 0.21, f + 0.046, 0.17, 0.3, 0.01, amber, 'grain', 0, 0, -0.5)
-        box(i * 0.5, y + h + 0.008, f - 0.17, 0.26, 0.007, 0.14, amber, 'grain', 0.39)
-      }
-      for (const x of [-2, 2]) box(x, y + h + 0.009, 0.72, 0.062, 0.008, 1.3, ivory)
-      box(0, y + h + 0.009, 1.45, 4, 0.008, 0.06, ivory)
-      // Overhead lines are suspended above the entry, under the deck.
-      for (const [z, r, tint] of [
-        [0.66, 0.095, iron],
-        [0.98, 0.15, clay],
-        [1.28, 0.07, amber],
-      ]) {
-        pipe([-9.5, y - 0.18, z], [9.5, y - 0.18, z], r, tint, 'steel')
-        for (let i = -8; i <= 8; i += 4)
-          pipe([i - 0.065, y - 0.18, z], [i + 0.065, y - 0.18, z], r + 0.045, steel, 'steel')
-      }
-    })
-}
-
-// Corrugated compressor housings with replaceable radiator banks.
 function compressor({ box, local, label }, b, tint) {
   const { x, z, w, h, d, y } = b
   local(x, y, z, 0, () => {
@@ -142,54 +59,15 @@ function compressor({ box, local, label }, b, tint) {
   })
 }
 
-function boundary({ box, pipe, label, local }, b, side, tint) {
-  const { x, z, w, d, h } = b
-  const span = side ? d : w
-  const turn = side ? -right * Math.sign(x) : z > 0 ? Math.PI : 0
-  local(x, 0, z, turn, () => {
-    box(0, h / 2, 0, span, h, 0.6, cement, 'cast')
-    box(0, 0.5, 0.31, span, 1, 0.04, iron, 'cast')
-    box(0, h - 0.074, 0, span, 0.148, 0.73, iron, 'steel')
-    box(0, h - 1, 0.3, span, 1.36, 0.034, tint, 'steel')
-    const n = Math.round(span / 4)
-    for (let i = 1; i < n; i++) {
-      const u = span * (i / n - 0.5)
-      box(u, h / 2, 0.322, 0.218, h, 0.065, steel, 'steel')
-      for (const level of [1.08, h - 1.8]) box(u, level, 0.36, 0.26, 0.23, 0.043, zinc, 'steel')
-    }
-    if (side) {
-      for (const u of [-12, 0, 12]) label(u, h - 1, 0.322, 2.9, 0.661, 'PIPELINE')
-    } else {
-      box(0, 1.88, 0.324, 6.06, 3.76, 0.081, coal, 'steel')
-      for (let i = 0; i < 19; i++) box(0, 0.11 + i * 0.18, 0.368, 5.7, 0.16, 0.033, steel, 'steel')
-      for (const u of signs) {
-        box(2.94 * u, 1.61, 0.37, 0.12, 3.22, 0.065, amber, 'steel')
-        label(u * 7.1, h - 1, 0.325, 1.83, 0.94, tint === teal ? '02' : '01')
-      }
-    }
-    for (const [y, r, color] of [
-      [h + 0.36, 0.185, zinc],
-      [h + 0.81, 0.23, iron],
-    ]) {
-      pipe([-span / 2, y, -0.6], [span / 2, y, -0.6], r, color, 'steel')
-      for (let x = -span / 2 + 1; x < span / 2; x += 4) {
-        pipe([x - 0.06, y, -0.6], [x + 0.06, y, -0.6], r + 0.06, coal, 'steel')
-        box(x, y - 0.285, -0.6, 0.091, 0.61, 0.08, steel)
-      }
-    }
-  })
-}
-
-// The perimeter breaks into larger refinery silhouettes beyond the fence.
 function skyline({ add, box, pipe, local, label }) {
   const tank = new T.CylinderGeometry(0.5, 0.5, 1, 24)
   const lid = new T.CylinderGeometry(0.23, 0.5, 1, 24)
   for (const s of signs)
     local(0, 0, 0, s > 0 ? 0 : Math.PI, () => {
       for (const [x, z, h, d] of [
-        [-10, -25, 10, 7.4],
+        [-10, -32, 10, 7.4],
         [-1, -31, 7, 10],
-        [23, 1, 11, 8.8],
+        [30, 1, 11, 8.8],
       ]) {
         add(tank, x, h / 2, z, d, h, d, ivory, 'steel')
         add(lid, x, h + 0.59, z, d, 1.18, d, zinc, 'steel')
@@ -223,45 +101,186 @@ function skyline({ add, box, pipe, local, label }) {
       // A service gantry with triangular bracing and elevated pipe runs.
       for (let j = 0; j < 6; j++) {
         const x = -18 + j * 6
-        for (const u of [-1, 1]) box(x, 3.5, -21 + u * 0.74, 0.19, 7, 0.21, iron, 'steel')
-        box(x, 7, -21, 0.28, 0.32, 2.2, coal)
+        for (const u of [-1, 1]) box(x, 3.5, -25 + u * 0.74, 0.19, 7, 0.21, iron, 'steel')
+        box(x, 7, -25, 0.28, 0.32, 2.2, coal)
         if (j === 5) continue
-        for (const u of signs) pipe([x + 3, 4, -20.26], [x + 3 + u * 3, 7, -20.26], 0.095, iron)
+        for (const u of signs) pipe([x + 3, 4, -24.26], [x + 3 + u * 3, 7, -24.26], 0.095, iron)
       }
-      for (const z of [-21.57, -20.65])
-        pipe([-21, 7.46, z], [18, 7.46, z], 0.31, z === -21.57 ? amber : clay, 'steel')
+      for (const z of [-25.57, -24.65])
+        pipe([-25, 7.46, z], [18, 7.46, z], 0.31, z === -25.57 ? amber : clay, 'steel')
     })
 }
 
-export function flareScenery(k, map) {
-  const { box, local, label } = k
-  const top = map.deck.top
-  skyline(k)
-  for (const b of map.boxes) {
-    const { x, y, z, w, h, d, material: m } = b
-    const tint = m === 'blue' || (m !== 'clay' && z < 0) ? teal : clay
-    if (w > map.width || d === map.depth) boundary(k, b, d === map.depth, tint)
-    else if (m === 'bridge') span(k, b)
-    else if (m === 'tower') column(k, b, tint, z > 0 ? 'A' : 'B')
-    else if (m === 'pale') timberCrate(k, x, y, z, w, h, d)
-    else if (m === 'parapet') {
-      box(x, y + h / 2, z, w, h, d, tint, 'steel')
-      box(x, y + h - 0.063, z, w, 0.126, d + 0.04, coal, 'steel')
-      for (const t of [-1, 0, 1])
-        box(x + t * (w / 2 - 0.09), y + h / 2, z, 0.135, h, d + 0.054, amber, 'steel')
-    } else if (m === 'pier' || m === 'stone') {
-      box(x, y + h / 2, z, w, h, d, cement, 'cast')
-      box(x, y + 0.31, z, w + 0.04, 0.62, d + 0.04, iron, 'cast')
-      box(x, y + h * 0.65, z, w + 0.02, 0.24, d + 0.02, amber)
-      if (m === 'stone') box(x, y + h - 0.05, z, w + 0.034, 0.098, d + 0.034, steel, 'steel')
-    } else compressor(k, b, tint)
+function oilfield(scene, map) {
+  const r = seeded(1728),
+    c = canvas(1520, 1680)
+  c.fillStyle = '#b6976c'
+  c.fillRect(0, 0, 1520, 1680)
+  c.scale(40, 40)
+  c.translate(19, 21)
+  for (let i = 0; i < 3700; i++) {
+    c.fillStyle = i % 2 ? '#6c54321a' : '#e3c69021'
+    c.beginPath()
+    c.ellipse(
+      r() * 38 - 19,
+      r() * 42 - 21,
+      0.2 + r() * 1.33,
+      0.08 + r() * 0.37,
+      r() * 4,
+      0,
+      2 * Math.PI,
+    )
+    c.fill()
   }
-  for (const s of signs)
-    local(0, 0, 0, s > 0 ? 0 : Math.PI, () => {
-      label(-2.4, 0.008, 14, 2.55, 1.3, s > 0 ? '01' : '02', ivory, 0, -right)
-      for (let i = 0; i < 16; i++)
-        box(-4.57 + i * 0.411, 0.005, 8.96, 0.17, 0.008, 0.6, amber, 'grain', 0.35)
-      for (let i = 0; i < 7; i++) box(6.67, 0.005, 2 * i + 0.7, 0.08, 0.008, 1.18, ivory)
-      for (let i = 0; i < 5; i++) box(11.95, top + 0.003, 2 * i - 4, 0.08, 0.008, 1.18, amber)
-    })
+  for (const s of signs) {
+    c.save()
+    c.rotate(s > 0 ? 0 : Math.PI)
+    for (let i = -159; i < 159; i++) {
+      const z = i * 0.136,
+        x = 6.2 + 0.46 * Math.sin(z * 0.43 + 0.32)
+      for (const side of signs) {
+        c.fillStyle = '#59473433'
+        c.fillRect(x + side * 0.81, z, 0.26, 0.065)
+        c.fillRect(x + side * 0.81 + 0.07, z - 0.08, 0.115, 0.08)
+      }
+    }
+    c.restore()
+  }
+  for (const { x, z, w, d, y } of map.boxes) {
+    if (y) continue
+    for (let i = 1; i <= 18; i++) {
+      const pad = 0.005 * i * i
+      c.fillStyle = '#3627170f'
+      c.fillRect(x - w / 2 - pad, z - d / 2 - pad, w + pad * 2, d + pad * 2)
+    }
+  }
+  for (let i = 0; i < 16000; i++) {
+    const x = r() * 38 - 19,
+      z = r() * 42 - 21,
+      w = 0.01 + 0.094 * r() ** 3
+    c.fillStyle = '#503b2460'
+    c.fillRect(x, z, w, 0.55 * w)
+    c.fillStyle = '#f4e0bc80'
+    c.fillRect(x, z, w, 0.22 * w)
+  }
+  const data = c.getImageData(0, 0, 1520, 1680)
+  for (let i = 0; i < data.data.length; i += 4) {
+    const v = (r() - 0.5) * 37
+    for (let j = 0; j < 3; j++) data.data[i + j] += v
+  }
+  c.putImageData(data, 0, 0)
+  const floor = new T.Mesh(
+    new T.PlaneGeometry(38, 42),
+    new T.MeshStandardMaterial({ map: texture(c), roughness: 0.99 }),
+  )
+  floor.rotation.x = -right
+  floor.receiveShadow = true
+  floor.name = 'landscape • sand'
+  scene.add(floor)
+}
+
+function fence({ box, local, pipe }, b) {
+  const { x, z, w, d, h } = b,
+    side = !!x,
+    span = side ? d : w
+  local(x, 0, z, side ? -right * Math.sign(x) : z > 0 ? Math.PI : 0, () => {
+    box(0, 0.46, 0, span, 0.92, 0.6, cement, 'cast')
+    box(0, (h + 0.92) / 2, 0.075, span, h - 0.92, 0.32, z < 0 ? 0x89735d : 0x998768, 'steel')
+    for (let u = -span / 2; u < span / 2; u += 0.194) {
+      box(u, (h + 0.92) / 2, 0.244, 0.058, h - 0.92, 0.072, 0x806348, 'steel')
+    }
+    for (let u = -span / 2; u <= span / 2; u += 3.2) {
+      box(u, h * 0.5, 0.28, 0.19, h, 0.14, iron, 'steel')
+      pipe([u, h, 0.28], [u, h + 0.7, 0.07], 0.034, steel)
+    }
+    for (const y of [1.16, h - 0.35]) box(0, y, 0.29, span, 0.092, 0.081, iron, 'steel')
+    for (const y of [0.22, 0.45, 0.67])
+      pipe([-span / 2, h + y, 0.28 - y * 0.3], [span / 2, h + y, 0.28 - y * 0.3], 0.012, coal)
+  })
+}
+
+export function flareScenery(k, map, scene) {
+  const { local, box, pipe, add, rand } = k
+  oilfield(scene, map)
+  skyline(k)
+  derrick(k, map, scene)
+  const stone = new T.DodecahedronGeometry(1)
+  const stalk = new T.ConeGeometry(1, 1, 3)
+  // Small dry clumps in the lee of heavy equipment.
+  function scrub(x, z) {
+    const h = 0.18 + rand() * 0.33
+    for (let j = 0; j < 24; j++) {
+      const theta = rand() * 6.28
+      const l = h * (0.54 + 0.62 * rand()),
+        a = l * (0.14 + rand() * 0.49)
+      add(
+        stalk,
+        x + a * Math.sin(theta),
+        l * 0.37,
+        z + a * Math.cos(theta),
+        0.017,
+        l,
+        0.019,
+        j % 3 ? 0x846139 : 0xc5a275,
+        'grain',
+        theta,
+        0.22 + rand() * 0.87,
+      )
+    }
+  }
+  for (const b of map.boxes) {
+    const { x, z, w, h, d, material: m } = b
+    if (w >= map.width || d >= map.depth) fence(k, b)
+    else if (m === 'pale') timberCrate(k, x, 0, z, w, h, d)
+    else if (m === 'pipes') {
+      local(x, 0, z, 0, () => {
+        box(0, h / 2, 0, w, h, d - 0.32, coal, 'steel')
+        for (let i = 0; i < 3; i++) {
+          const y = ((i + 0.5) * h) / 3
+          for (const a of signs) {
+            const u = a * (d / 2 - 0.39)
+            pipe([-w / 2, y, u], [w / 2, y, u], 0.395, i === 1 ? iron : 0x705340, 'steel')
+            for (const t of signs) {
+              pipe([t * (w / 2 - 0.14), y, u], [t * (w / 2 + 0.028), y, u], 0.41, steel, 'steel')
+              pipe([t * (w / 2 + 0.029), y, u], [t * (w / 2 + 0.035), y, u], 0.313, 0x291f18)
+            }
+          }
+        }
+        for (const a of signs)
+          box(a * w * 0.32, h / 2, 0, 0.15, h + 0.04, d + 0.04, 0x695442, 'steel')
+      })
+    } else if (m === 'shed') {
+      box(x, h / 2, z, w, h, d, 0xa39073, 'steel')
+      for (const a of signs) {
+        box(x + a * (w / 2 + 0.012), 2.36, z, 0.07, 0.97, d - 0.6, 0x303432, 'steel')
+        for (let j = -3; j <= 3; j++)
+          box(x + a * (w / 2 + 0.054), 2.36, z + j * 0.75, 0.056, 1, 0.055, steel, 'steel')
+        box(x, h + 0.032, z + a * d * 0.26, w + 0.22, 0.065, d * 0.53, iron, 'steel', 0, 0.04 * a)
+        box(x - 0.31, 1.32, z + a * d * 0.5, 1.45, 2.64, 0.08, 0x493428, 'oak')
+      }
+    } else if (m === 'blue' || m === 'clay') compressor(k, b, m === 'blue' ? teal : clay)
+    if (['pipes', 'shed', 'clay', 'blue', 'pale'].includes(m)) {
+      for (const s of signs) scrub(x + s * w * 0.41, z + s * (d / 2 + 0.16))
+    }
+    if (!b.y)
+      for (let i = 0; i < 28; i++) {
+        const u = x + (rand() - 0.5) * (w + 0.78),
+          v = z + (rand() > 0.5 ? 1 : -1) * (d / 2 + rand() * 0.54)
+        const a = rand() ** 3 * 0.12 + 0.018
+        add(
+          stone,
+          u,
+          0.011,
+          v,
+          a,
+          a * 0.42,
+          a * 0.75,
+          rand() > 0.5 ? 0x82694b : 0xb19064,
+          'grain',
+          rand() * 6,
+        )
+      }
+  }
+  stone.dispose()
+  stalk.dispose()
 }

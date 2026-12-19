@@ -144,7 +144,7 @@ export function challenger(id, random = Math.random, seat = 1) {
     heard = gain > 0.055
   })
   const origin = spawn(1 - seat, id)
-  const lane = { highline: 6, mercato: 4.5, breakwater: 7.6, flare: 6, ridgeline: 4, vault: 6, blackout: 6, hollow: 4.7 }[id] ?? 7
+  const lane = { highline: 6, mercato: 4.5, breakwater: 7.6, flare: 6, ridgeline: 4, vault: 6, blackout: 6, hollow: 4.7, noel: 4.1 }[id] ?? 7
   const flank = { x: (random() < 0.5 ? -1 : 1) * lane, z: 0, y: 0 }
   const sweep = grid.patrol.slice(1).map((p) => (seat === 1 ? p : { x: -p.x, z: -p.z, y: p.y }))
   const visit = [...(random() < 0.65 ? [flank] : []), origin, ...sweep]

@@ -36,7 +36,7 @@ for (const map of Object.values(maps)) {
     map.name + ' low boxes support a jump, a quiet walk and a clean dismount on both halves',
     () => {
       const lids = map.boxes.filter((b) => b.material === 'pale')
-      assert.equal(lids.length, map.id === 'mercato' ? 8 : 6)
+      assert.equal(lids.length, ['mercato', 'noel'].includes(map.id) ? 8 : 6)
       for (const b of lids) {
         const label = map.id + ' at ' + b.x + ', ' + b.z
         const lanes = approaches(map.id, b)

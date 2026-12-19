@@ -1,5 +1,8 @@
 import { ridgeline } from './ridgeline.js'
 import { vault } from './vault.js'
+import { noel } from './noel.js'
+import { solstice } from './solstice.js'
+import { freighter } from './freighter.js'
 import { hollow } from './hollow.js'
 import { blackout } from './blackout.js'
 import { flare } from './flare.js'
@@ -111,10 +114,16 @@ export const maps = {
   ridgeline: ridgeline(),
   blackout: blackout(),
   hollow: hollow(),
+  noel: noel(),
+  solstice: solstice(),
+  freighter: freighter(),
 }
 
 // A contested pickup, collected only at the specified walking level.
 export const armorSpots = {
+  solstice: { x: 0, y: 0, z: 0 },
+  freighter: { x: 0, y: 0, z: 0 },
+  noel: { x: 0, y: 0, z: 0 },
   blackout: { x: 0, y: 0, z: 0 },
   hollow: { x: 0, y: 0, z: 0 },
   vault: { x: 0, y: 0, z: 0 },

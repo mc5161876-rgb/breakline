@@ -10,14 +10,14 @@
 
 Players join Alpha and Bravo in turn, starting with the host on Alpha. Look for numbered markers above teammates. After an elimination you can follow a surviving teammate until the next round. First to five wins by default. Everyone can vote for a rematch.
 
-All eleven arenas work at every size. Try these first.
+All fourteen arenas work at every size. Try these first.
 
 | Mode | Arenas |
 | --- | --- |
 | 1v1 | Flare for the refinery tower, Mercato for tight alleys, Spillway for a quick duel |
-| 2v2 | Hollow for an abandoned mansion with raised library galleries, Canopy for greenhouse crossfire, Highline for rail lanes |
-| 3v3 | Blackout for hospital wards and operating rooms, Vault for bank corridors and a back route around the safe, Summit for the bridge |
-| 4v4 | Ridgeline for uneven hilltops and a low crossing, Breakwater for long port lanes |
+| 2v2 | Solstice for the yacht deck, Hollow for an abandoned mansion with raised library galleries, Canopy for greenhouse crossfire, Highline for rail lanes |
+| 3v3 | Noël for snowy market lanes, Blackout for hospital wards and operating rooms, Vault for bank corridors and a back route around the safe, Summit for the bridge |
+| 4v4 | Freighter for container lanes, Ridgeline for uneven hilltops and a low crossing, Breakwater for long port lanes |
 
 After an elimination, the final shot plays out from your side of the fight. The recap shows the weapon, hit location and distance for gunfire. The next round starts on the same schedule. The final match recap can be skipped with Enter or Escape. System reduced-motion settings tone down the camera movement.
 
@@ -55,6 +55,23 @@ Open **Game → Extras → Play Solo**. Choose **Practice solo** for a stationar
 | Ridgeline | Blackout | Hollow |
 | --- | --- | --- |
 | ![Ridgeline mountain pass](public/arena-ridgeline.png) | ![Blackout hospital](public/arena-blackout.png) | ![Hollow mansion](public/arena-hollow.png) |
+
+### Noël
+
+![Christmas market at dusk](public/arena-noel.png)
+
+Cut through the stalls to reach armor by the Christmas tree, or flank along the chalet fronts. Snow softens your steps. The holiday market is also available in practice and the God Bot challenge.
+
+Hollow and Blackout feature animated horror scenes and unsettling sounds. Enable reduced motion on your system to hold the apparitions, lights and snow still.
+
+### At sea and in the oilfield
+
+| Flare | Solstice | Freighter |
+| --- | --- | --- |
+| ![Derrick](public/arena-flare.png) | ![Yacht](public/arena-solstice.png) | ![Container ship](public/arena-freighter.png) |
+| Take a ramp or face a ladder, look up and hold W to climb to armor. | Run the teak promenades around the raised salon. | Cut between staggered stacks under the deck cranes. |
+
+Both ships travel through animated water. Players, shots and grenades use the same stable deck coordinates for everyone in the room.
 
 ## Controls
 

@@ -12,6 +12,31 @@ export const fov = 72
 export function viewsFor(id) {
   if (id === 'spillway') return views
   const { deck, spawnX, spawnZ } = maps[id]
+  if (id === 'solstice' || id === 'freighter' || id === 'flare') {
+    const tower = id === 'flare'
+    return [
+      { name: 'Arrival', x: -spawnX, y: 1.62, z: spawnZ, yaw: -0.33, pitch: 0.07 },
+      { name: 'Left turn', x: tower ? -6.9 : -5.35, y: 1.62, z: 11, yaw: -0.42, pitch: 0.14 },
+      {
+        name: tower ? 'Derrick' : 'Center',
+        x: 0,
+        y: 1.62 + deck.top,
+        z: 0,
+        yaw: -1.18,
+        pitch: -0.09,
+      },
+      { name: 'Right turn', x: tower ? 6.9 : 5.35, y: 1.62, z: -11, yaw: 2.73, pitch: 0.06 },
+      { name: 'Return', x: spawnX, y: 1.62, z: -spawnZ, yaw: 2.68, pitch: 0.12 },
+    ]
+  }
+  if (id === 'noel')
+    return [
+      { name: 'South square', x: -spawnX, y: 1.62, z: spawnZ, yaw: -0.47, pitch: 0.06 },
+      { name: 'West street', x: -14.5, y: 1.62, z: 9.4, yaw: -0.77, pitch: 0.06 },
+      { name: 'Tree', x: -2.4, y: 1.62, z: 3.65, yaw: -1.1, pitch: 0.35 },
+      { name: 'East street', x: 14.5, y: 1.62, z: -8, yaw: 2.35, pitch: 0.04 },
+      { name: 'North square', x: spawnX, y: 1.62, z: -spawnZ, yaw: 2.68, pitch: 0.12 },
+    ]
   if (id === 'hollow' || id === 'blackout') {
     const home = id === 'hollow'
     return [
@@ -95,11 +120,14 @@ export function viewsFor(id) {
 }
 
 const plazas = {
-  hollow: { x: 4.25, y: 2.15, z: 2.44, yaw: 1.04, pitch: 0.13, fov: 64 },
-  blackout: { x: -1.15, y: 1.68, z: 20.2, yaw: -0.08, pitch: 0.05, fov: 59 },
+  solstice: { x: 15, y: 8.5, z: 30, yaw: 0.56, pitch: -0.14, fov: 57 },
+  freighter: { x: -13.9, y: 9, z: -8, yaw: -2.55, pitch: -0.23, fov: 66 },
+  noel: { x: -2.7, y: 3.3, z: 8.4, yaw: -0.61, pitch: 0.1, fov: 63 },
+  hollow: { x: 0, y: 2.22, z: -0.65, yaw: Math.PI, pitch: 0.29, fov: 60 },
+  blackout: { x: -0.57, y: 1.72, z: 15.82, yaw: -0.15, pitch: 0.045, fov: 60 },
   vault: { x: -3, y: 2.3, z: -1, yaw: -1.62, pitch: 0.04, fov: 56 },
   ridgeline: { x: 16, y: 11, z: 18, yaw: 0.78, pitch: -0.25, fov: 55 },
-  flare: { x: -11.5, y: 7.2, z: 13.7, yaw: -0.67, pitch: -0.13, fov: 57 },
+  flare: { x: -8.91, y: 2.3, z: 10, yaw: -0.68, pitch: 0.422, fov: 70 },
   canopy: { x: -12, y: 6.6, z: 14.5, yaw: -0.57, pitch: -0.19, fov: 53 },
   spillway: { x: -10, y: 4.8, z: 4, yaw: -1.07, pitch: -0.065, fov: 54 },
   mercato: { x: -6.7, y: 4.8, z: -12, yaw: -2.61, pitch: -0.055, fov: 59 },

@@ -1,6 +1,9 @@
 // Early returns in milliseconds, followed by a diffuse stereo decay.
 // The covered passage in Mercato rings differently from the open square.
 const spaces = {
+  solstice: { taps: [21, 36, 76, 116], gain: .13, decay: .35, color: 2540, wash: .14 },
+  freighter: { taps: [25, 44, 78, 106], gain: .18, decay: .61, color: 3060, wash: .22 },
+  noel: { taps: [42, 72, 105, 162], gain: .12, decay: .44, color: 1870, wash: .15 },
   ridgeline: { taps: [58, 98, 145, 206], gain: 0.11, decay: 0.46, color: 2110, wash: 0.14 },
   hollow: { taps: [12, 24, 39, 67], gain: .17, decay: .53, color: 2130, wash: .21 },
   blackout: { taps: [16, 31, 49, 92], gain: .21, decay: .81, color: 3230, wash: .36 },

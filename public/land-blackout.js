@@ -1,3 +1,4 @@
+import { observationWindows, operatingTheatre } from './ward-horror.js'
 import * as T from './three.js'
 import { canvas, texture, seeded } from './land-surface.js'
 import { timberCrate } from './works-detail.js'
@@ -58,25 +59,28 @@ function doors(k, open) {
     box(0.76 * s, 1.06, 0.118, 1.19, 0.073, 0.084, black, 'steel')
     box(0.19 * s, 1.04, 0.162, 0.045, 0.52, 0.045, chrome, 'steel')
   }
-  if (!open) isolation(k)
-  if (!open)
-    for (const s of sides) {
-      box(0, 1.18, 0.225, 3.5, 0.18, 0.032, 0xd5a441, 'grain', 0, 0, s * 0.28)
-      for (let i = -6; i <= 6; i++)
-        box(
-          i * 0.25,
-          1.18 + s * i * 0.072,
-          0.244,
-          0.115,
-          0.183,
-          0.006,
-          black,
-          'grain',
-          0,
-          0,
-          s * 0.28,
-        )
-    }
+  if (!open) doorsTape(k)
+}
+function doorsTape(k) {
+  const { box } = k
+  isolation(k)
+  for (const s of sides) {
+    box(0, 1.18, 0.225, 3.5, 0.18, 0.032, 0xd5a441, 'grain', 0, 0, s * 0.28)
+    for (let i = -6; i <= 6; i++)
+      box(
+        i * 0.25,
+        1.18 + s * i * 0.072,
+        0.244,
+        0.115,
+        0.183,
+        0.006,
+        black,
+        'grain',
+        0,
+        0,
+        s * 0.28,
+      )
+  }
 }
 function partition(k, b) {
   const { x, z, h, w, d, material: m } = b,
@@ -125,7 +129,10 @@ function partition(k, b) {
         }
         if (m === 'triage') {
           const outward = s * z > 0
-          doors(k, !outward)
+          if (outward) {
+            k.box(0, 0.435, 0.073, 3.18, 0.87, 0.112, teal, 'steel')
+            k.local(0, -0.39, 0.035, 0, () => doorsTape(k))
+          } else doors(k, true)
           board(
             k,
             0,
@@ -461,9 +468,13 @@ function room(k, map) {
 }
 
 export function blackoutScenery(k, map, scene) {
-  if (scene) quarantine(scene)
+  if (scene) {
+    quarantine(scene)
+    observationWindows(k, scene)
+  }
   curtains(k)
   room(k, map)
+  operatingTheatre(k, scene)
   for (const b of map.boxes) {
     const { x, y, z, w, h, d, material: m } = b
     if (m === 'ceiling') continue
@@ -472,20 +483,20 @@ export function blackoutScenery(k, map, scene) {
     else if (m === 'bed') bed(k, b)
     else if (m === 'table') {
       k.box(x, 0.163, z, w * 0.94, 0.198, d * 0.84, chrome, 'steel')
-      k.box(x, 0.55, z, w * 0.69, 0.74, d * 0.756, 0x4b605c, 'steel')
+      k.box(x, 0.436, z, w * 0.69, 0.472, d * 0.756, 0x4b605c, 'steel')
       for (const a of sides) {
-        k.box(x + a * 0.42, 0.55, z, 0.069, 0.53, d * 0.53, chrome, 'steel')
+        k.box(x + a * 0.42, 0.439, z, 0.069, 0.384, d * 0.53, chrome, 'steel')
         k.pipe(
-          [x + a * 0.631, 0.849, z - 0.931],
-          [x + a * 0.631, 0.849, z + 0.931],
+          [x + a * 0.631, 0.641, z - 0.931],
+          [x + a * 0.631, 0.641, z + 0.931],
           0.035,
           chrome,
           'steel',
         )
         for (const t of sides) {
           k.pipe(
-            [x + a * 0.45, 0.849, z + t * 0.84],
-            [x + a * 0.631, 0.849, z + t * 0.84],
+            [x + a * 0.45, 0.641, z + t * 0.84],
+            [x + a * 0.631, 0.641, z + t * 0.84],
             0.029,
             chrome,
             'steel',
@@ -506,9 +517,9 @@ export function blackoutScenery(k, map, scene) {
           )
         }
       }
-      k.box(x, 0.96, z, w, 0.165, d, black, 'steel')
+      k.box(x, 0.649, z, w - 0.099, 0.119, d, black, 'steel')
       for (let j = -1; j <= 1; j++)
-        k.box(x, 1.073, z + j * 0.95, w - 0.08, 0.114, 0.91, teal, 'cast')
+        k.box(x, 0.721, z + j * 0.95, w - 0.14, 0.031, 0.91, teal, 'cast')
     } else partition(k, b)
   }
 }
@@ -769,7 +780,7 @@ function quarantine(scene) {
   for (const s of sides) {
     const angle = s === 1 ? 0 : pi
     for (const a of sides) {
-      mark(0, s * a * 0.6, 1.84, s * 12.418, -a * 0.5, 0.5, angle, false, a * 0.24)
+      mark(0, s * a * 0.6, 1.84, s * 23.86, -a * 0.5, 0.5, angle + pi, false, a * 0.24)
       mark(2, s * a * 1.99, 1.93, s * 12.311, -a * 0.56, 0.71, angle, false, a * 0.35)
       mark(2, s * a * 0.86, 1.81, s * 23.86, 0.72, 0.83, angle + pi, false, -a * 0.45)
     }
@@ -841,5 +852,20 @@ function curtains(k) {
       }
       for (const s of sides) k.pipe([s * w * 0.42, 1.94, 0], [s * w * 0.42, 2.6, 0], 0.019, chrome)
     })
+  }
+}
+
+// The light falls away before the eyes fade behind sealed glass. Nothing crosses a sightline or
+// leaves the recess and it stays visible at t=0 with reduced motion enabled.
+export function blackoutHaunting(group) {
+  const sight = group.getObjectByName('landscape • isolation')
+  if (!sight) return () => {}
+  const pulse = sight.userData.vigil
+  return (t) => {
+    const phase = t % 17
+    const still = t === 0
+    const surge = Math.exp(-Math.pow((phase - 12.74) * 2.9, 2))
+    const dim = Math.exp(-Math.pow((phase - 11.36) * 1.23, 4))
+    pulse.value = still ? 1 : 0.91 + 0.087 * Math.sin(t * 2.6) + 0.34 * surge - 0.71 * dim
   }
 }

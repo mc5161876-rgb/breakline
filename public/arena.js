@@ -101,6 +101,25 @@ export function move(p, k, speed = 5.6) {
   const v = speed / Math.max(1, Math.hypot(a, f)),
     c = Math.cos(p.yaw),
     s = Math.sin(p.yaw)
+  // Enter either derrick ladder by facing the rungs and walking up
+  // while looking up. Use the same contact check on server and client.
+  // Releasing forward or strafing lets go without a latched input state.
+  if (p.map === 'flare' && f > 0 && !a && p.pitch > 0.24 && p.y < maps.flare.deck.top) {
+    const side = p.z < 0 ? 1 : -1
+    const across = p.x + side * 1.14
+    if (Math.abs(across) < 0.39 && -side * c > 0.84 && -side * p.z >= 3.31 && -side * p.z <= 3.73) {
+      p.x -= across * 0.2
+      p.z = -side * 3.5
+      p.y = Math.min(maps.flare.deck.top, p.y + 3.85 * dt)
+      p.vx = p.vz = 0
+      p.on = p.y === maps.flare.deck.top
+      p.vy = p.on ? 0 : 3.85
+      p.air = p.on ? 0 : 1
+      p.landingLoad = 0
+      if (p.on) p.z = -side * 3.06
+      return
+    }
+  }
   const response = p.on ? 0.42 : 0.055
   const dx = (a * c - f * s) * v,
     dz = (-a * s - f * c) * v

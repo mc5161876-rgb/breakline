@@ -1,29 +1,33 @@
-// The two process towers sit on opposite corners of the central transfer
-// platform. The pipe gallery below stays traversable from either apron.
+// A single climbable steel derrick above a low service yard. The two
+// approaches are narrow, exposed and face opposite ends of the yard.
 export function flare(layout) {
-  return layout(
+  const arena = layout(
     'flare',
     'Flare',
-    32,
     38,
-    { inner: 9.5, outer: 16, flat: 5, end: 14, top: 3.4 },
-    2.4,
-    16.6,
-    10.2,
+    42,
+    { inner: 2.8, outer: 5.04, flat: 3.1, end: 17.1, top: 5.55, single: true },
+    0.55,
+    19,
+    13,
     (box, zone, s, top) => {
-      if (s === 1) box(0, 0, 19, 8.4, 0.46, 'bridge', top - 0.46)
-      box(3.2, 2.35, 2.45, 1.78, top - 0.46, 'pier')
-      box(-7.95, 3.38, 0.75, 0.82, top - 0.46, 'pier')
-      box(3.2, 2.35, 2.45, 2.45, 7.8, 'tower', top)
-      box(-3.1, 3.98, 4.85, 0.38, 0.95, 'parapet', top)
-      box(14.9, -3, 2.15, 1.95, 1.03, 'pale', top)
-      box(10.5, 2.55, 1.96, 3.4, 2.15, 'stone', top)
-      box(-14.87, -3.18, 1.85, 2.5, 2.6, zone, top)
-      box(-1.5, 7.3, 6.1, 2.4, 2.85, zone)
-      box(4.05, 9.2, 2.05, 2.65, 1.02, 'pale')
-      box(-7.88, 11.6, 2.16, 4.1, 2.7, 'stone')
-      box(7.95, 6.68, 2.12, 2.3, 1.08, 'pale')
-      box(9, 17.64, 4.2, 1.92, 3.3, zone)
+      if (s === 1) box(0, 0, 5.6, 6.2, 0.35, 'bridge', top - 0.35)
+      if (s === 1) box(0, 0.4, 4.02, 4.12, 2.96, 'control', 8.94)
+      box(2.36, 2.66, 0.64, 0.64, top - 0.35, 'pier')
+      box(-2.36, 2.66, 0.64, 0.64, top - 0.35, 'pier')
+      box(2.33, 2.58, 0.62, 0.72, 8.45, 'tower', top)
+      box(-2.33, 2.58, 0.62, 0.72, 8.45, 'tower', top)
+      box(-0.92, 2.93, 2.12, 0.29, 1.08, 'parapet', top)
+      box(0.12, 8.2, 3.94, 2.2, 2.35, zone)
+      box(-9.9, 13.1, 6.3, 2.35, 2.55, zone)
+      box(9.15, 10.8, 3.1, 5.9, 3.65, 'shed')
+      box(16.4, 7.8, 4.1, 2.35, 2.5, 'pipes')
+      box(-10.7, 3.45, 7.4, 2.1, 2.73, 'pipes')
+      box(-7.85, 8.8, 1.82, 2.2, 1.06, 'pale')
+      box(12.4, 1.03, 2.2, 1.65, 1.07, 'pale')
+      box(-15.3, 14.45, 2, 2, 1.06, 'pale')
     },
   )
+  for (const b of arena.boxes) if (b.d === arena.depth || b.w > arena.width) b.h = 3.28
+  return arena
 }

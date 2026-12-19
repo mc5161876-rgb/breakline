@@ -266,6 +266,27 @@ function moon(moonlit) {
   branch(-20, 376, 0.57, 116, 7)
   branch(64, 530, 0.16, 161, 7)
   if (moonlit) print(c)
+  // A punched-out corner retains long shards and a web of fine cracks.
+  c.fillStyle = '#080d16'
+  c.beginPath()
+  for (let i = 0; i < 28; i++) {
+    const a = (i * Math.PI) / 14,
+      d = i % 2 ? 18 + 24 * r() : 42 + 32 * r()
+    c.lineTo(88 + d * Math.cos(a), 264 + d * Math.sin(a))
+  }
+  c.fill()
+  for (let i = 0; i < 18; i++) {
+    const a = (i * Math.PI) / 9
+    c.beginPath()
+    for (let j = 0; j < 7; j++) {
+      const u = a + 0.16 * (r() - 0.5),
+        d = 19 * j + 29
+      c.lineTo(88 + d * Math.cos(u), 264 + d * Math.sin(u))
+    }
+    c.lineWidth = r() * 1.89
+    c.strokeStyle = '#9cbced'
+    c.stroke()
+  }
   wash(c, 5200)
   return texture(c)
 }
@@ -413,17 +434,18 @@ function mantle(k, p, side) {
     // Their depth creates real parallax as the viewer moves across the room.
     box(0, 4.302, 0.015, 0.96, 0.41, 0.01, 0x010104)
     for (const s of sides) {
-      add(
-        gem,
-        (s * 44 * 2.52) / 512,
-        4.302,
-        0.031,
-        0.028,
-        0.032,
-        0.011,
-        new T.Color(36, 21, 8),
-        'far',
-      )
+      if (side < 0)
+        add(
+          gem,
+          (s * 44 * 2.52) / 512,
+          4.302,
+          0.031,
+          0.028,
+          0.032,
+          0.011,
+          new T.Color(36, 21, 8),
+          'far',
+        )
     }
     box(0, 1, 0.035, 3.6, 2, 0.115, 0x675444, 'cast')
     box(0, 0.87, 0.1, 2.38, 1.74, 0.04, 0x12090a)
@@ -686,4 +708,536 @@ export function hollowScenery(k, map, scene) {
     }
   }
   p.finish()
+  stains(scene)
+}
+
+// The apparition and each suspended puppet use just one draw call per moving
+// part. Vary ring radii along each joint or lock of hair instead of scaling a
+// rigid cylinder. Their space is local to the wall, positive Z into the room.
+function sculpture() {
+  const positions = [],
+    colors = [],
+    indices = [],
+    r = seeded(3263)
+  const v = new T.Vector3(),
+    n = new T.Vector3(),
+    u = new T.Vector3(),
+    axis = new T.Vector3()
+  const tint = new T.Color()
+  function bands(rows, cols, point) {
+    const start = positions.length / 3
+    for (let i = 0; i <= rows; i++)
+      for (let j = 0; j < cols; j++) {
+        point(i, (j * 2 * Math.PI) / cols)
+        positions.push(v.x, v.y, v.z)
+        colors.push(tint.r, tint.g, tint.b)
+        if (i) {
+          const a = start + i * cols + j,
+            b = start + i * cols + ((j + 1) % cols)
+          indices.push(a - cols, b - cols, b, b, a, a - cols)
+        }
+      }
+  }
+  function strand(color, path, cols = 7) {
+    const pts = path.map(([x, y, z]) => new T.Vector3(x, y, z))
+    let last = -1
+    bands(path.length - 1, cols, (i, a) => {
+      if (i !== last) {
+        axis.subVectors(pts[Math.min(i + 1, path.length - 1)], pts[Math.max(i - 1, 0)]).normalize()
+        if (i === 0) u.set(Math.abs(axis.x) > 0.97 ? 0 : 1, Math.abs(axis.x) > 0.97 ? 1 : 0, 0)
+        n.crossVectors(axis, u).normalize()
+        u.crossVectors(n, axis)
+        last = i
+      }
+      const size = path[i][3]
+      v.copy(pts[i])
+        .addScaledVector(u, size * Math.cos(a))
+        .addScaledVector(n, size * Math.sin(a))
+      tint.set(color).multiplyScalar(0.71 + r() * 0.42)
+    })
+  }
+  function oval(color, x, y, z, w, h, d) {
+    bands(8, 12, (i, a) => {
+      const p = (Math.PI * i) / 8
+      v.set(
+        x + w * Math.cos(a) * Math.sin(p),
+        y + h * Math.cos(p),
+        z + d * Math.sin(a) * Math.sin(p),
+      )
+      tint.set(color)
+    })
+  }
+  function finish(group, name, x, y, z) {
+    const geo = new T.BufferGeometry()
+    geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+    geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+    geo.setIndex(indices)
+    geo.computeVertexNormals()
+    const mesh = new T.Mesh(
+      geo,
+      new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.84, side: T.DoubleSide }),
+    )
+    mesh.position.set(x, y, z)
+    mesh.name = name
+    group.add(mesh)
+    return mesh
+  }
+  return { strand, oval, bands, finish, tint, v, r }
+}
+const ash = 0xc4b8a2,
+  soot = 0x0d0b13,
+  bone = 0xe2ddc6
+
+function banshee(group) {
+  const { strand, bands, oval, finish, tint, v, r } = sculpture()
+  const spot = (x, y) => Math.exp(-x * x - y * y)
+  // Layer the planes of the temples, cheekbones, nasal bridge and hollow jaw
+  // into a continuous skin, with deep recesses under the brow.
+  bands(76, 104, (i, a) => {
+    const p = (Math.PI * i) / 76,
+      y = 0.675 * Math.cos(p)
+    const x = 0.503 * Math.sin(a) * Math.sin(p) * (1 + 0.27 * Math.min(y * 2, 0))
+    const w = Math.abs(x)
+    let z = 0.5 * Math.cos(a) * Math.sin(p)
+    tint.set(bone)
+    if (Math.cos(a) > 0) {
+      const brow = spot((w - 0.206) / 0.177, (y - 0.176 + 0.17 * w) / 0.059)
+      const socket = spot((w - 0.194) / 0.158, (y - 0.049 - 0.08 * w) / 0.108)
+      const cheek = spot((w - 0.272) / 0.128, (y + 0.107) / 0.093)
+      const nose = spot(x / 0.059, (y + 0.039) / 0.153)
+      const lip = spot(x / 0.202, (y + 0.372 - 0.22 * w) / 0.18)
+      const mouth = spot(x / 0.154, (y + 0.365 - 0.21 * w) / 0.135)
+      const shadow = spot(x / 0.083, (y + 0.143) / 0.025)
+      z +=
+        0.092 * brow -
+        0.146 * socket +
+        0.088 * cheek +
+        0.124 * nose +
+        0.039 * lip -
+        0.143 * mouth -
+        0.021 * shadow
+      const scar = spot((w - 0.204 - 0.01 * Math.cos(32 * y)) / 0.026, (y + 0.11) / 0.23)
+      tint.multiplyScalar(
+        Math.max(
+          0.002,
+          1 - 3.98 * socket - 4.7 * mouth - 0.83 * shadow - 0.71 * scar - 0.36 * lip - 0.28 * w,
+        ),
+      )
+    }
+    tint.multiplyScalar(0.67 + 0.4 * r())
+    v.set(x, y, z)
+  })
+  for (const s of sides) {
+    oval(0x07030a, s * 0.196, 0.061, 0.394, 0.095, 0.062, 0.063)
+    oval(new T.Color(18, 20, 15), s * 0.196, 0.061, 0.458, 0.022, 0.025, 0.018)
+    for (let j = 0; j < 5; j++) {
+      const x = s * (0.013 + j * 0.029),
+        y = -0.184 - (0.032 * j) / 5
+      strand(0xbcab8f, [
+        [x, y, 0.477 - 0.007 * j, 0.016],
+        [x, y - 0.057 - r() * 0.046, 0.469 - 0.007 * j, 0.004],
+      ])
+    }
+  }
+  // Dry strands fall forward across one side of the brow.
+  for (let j = 0; j < 16; j++) {
+    const x = 0.067 + 0.071 * r()
+    strand(
+      j % 3 ? soot : 0x443232,
+      [
+        [-0.15, 0.64, 0.178, 0.028],
+        [-0.19, 0.5, 0.398, 0.025],
+        [-x, 0.27, 0.504, 0.011],
+        [-x + 0.027, -0.15, 0.547, 0.006],
+        [-0.286, -0.38 - 0.21 * r(), 0.526, 0.001],
+      ],
+      4,
+    )
+  }
+  // Matted, asymmetric wet locks separate into individual wisps at the ends.
+  for (let i = 0; i < 146; i++) {
+    const s = i % 2 ? 1 : -1,
+      x = 0.405 + r() * 0.18,
+      z = 0.49 - r() * 0.83
+    const fall = 0.68 + 0.97 * r(),
+      l = 0.024 + r() * 0.046,
+      drift = 0.11 * (r() - 0.5)
+    const light = i % 8 === 0 ? 0x423335 : i % 3 ? soot : 0x241b23
+    const part = i < 12 ? 0.75 : 1
+    strand(
+      light,
+      [
+        [s * 0.025, 0.605, 0.07, l],
+        [s * 0.19, 0.634, z * 0.44, l * 1.84],
+        [s * x * 0.74, 0.489, z * 0.83, l * 1.61],
+        [s * x * part, 0.197, z, l * 1.33],
+        [s * (x + drift) * part, -0.13, z + 0.06, l],
+        [s * x * part, -fall * 0.4, z + 0.071, l * 0.77],
+        [s * (x + 0.084), -0.73 * fall, z + 0.15, l * 0.54],
+        [s * (x + drift), -fall, z + 0.19, 0.002],
+      ],
+      5,
+    )
+  }
+  const head = finish(group, 'The widow', 0, 4.26, 5.58)
+  // Long tresses lag the head and hang with gravity. Keep the skull rigid.
+  const hair = head.geometry.getAttribute('position').clone()
+  for (let i = 0; i < hair.count; i++) {
+    const drop = Math.max(0, -hair.getY(i) - 0.67)
+    hair.setX(i, hair.getX(i) - 1.26 * drop)
+  }
+  head.geometry.morphAttributes.position = [hair]
+  head.updateMorphTargets()
+  return head
+}
+
+function limbs(group) {
+  const { strand, oval, finish } = sculpture()
+  // Four dislocated arms brace the creature against the frame.
+  strand(
+    0x493c43,
+    [
+      [0, 3.17, -0.08, 0.34],
+      [0, 3.49, 0.13, 0.42],
+      [0, 3.97, 0.32, 0.57],
+      [0, 4.39, 0.33, 0.54],
+      [0, 4.45, 0.5, 0.42],
+      [0, 4.15, 0.87, 0.29],
+    ],
+    16,
+  )
+  for (const s of sides) {
+    for (let i = 0; i < 6; i++) {
+      const y = 4.09 - i * 0.117
+      strand(0x978371, [
+        [0, y, 0.835 - 0.049 * i, 0.02],
+        [s * 0.28, y + 0.014, 0.783 - 0.04 * i, 0.043],
+        [s * 0.48, y + 0.105, 0.57 - 0.031 * i, 0.018],
+      ])
+    }
+    for (const upper of [true, false]) {
+      const v = upper ? 1 : -1
+      const y = 4.17 + (upper ? 0.24 : -0.29)
+      const elbow = upper ? 6.125 : 3.16
+      const wrist = upper ? 5.36 : 2.83
+      const arm = upper ? 1.68 : 1.44
+      const j = s * 0.09
+      strand(
+        ash,
+        [
+          [s * 0.24, y, 0.38, 0.24],
+          [s * 0.69, y + v * 0.09, 0.57, 0.177],
+          [s * 0.96, y + v * 0.47, 0.69, 0.12],
+          [s * (arm - 0.16), elbow - 0.18 * v, 0.62, 0.084],
+          [s * arm, elbow + j, 0.58, 0.122],
+          [s * (arm + 0.18), elbow - 0.118 + j, 0.54, 0.074],
+          [s * 2.11, wrist + 0.172, 0.47, 0.114],
+          [s * 2.44, wrist + j, 0.31, 0.059],
+          [s * 2.61, wrist - 0.074 + j, 0.207, 0.116],
+          [s * 2.7, wrist - 0.153 + j, 0.154, 0.08],
+        ],
+        11,
+      )
+      oval(0xa49385, s * arm, elbow + j, 0.58, 0.091, 0.143, 0.108)
+      for (let f = 0; f < 5; f++) {
+        const z = 0.035 * f,
+          dx = f * 0.087,
+          dy = 0.16 * f
+        const a = wrist + j - 0.303 + f * 0.084,
+          b = 2.468 + dx
+        strand(bone, [
+          [s * 2.61, wrist - 0.085 + j, 0.198, 0.063],
+          [s * b, a, 0.194 + z, 0.044],
+          [s * (b + 0.066 + dx * 0.34), a - 0.207 + dy * 0.49, 0.291 + z, 0.024],
+          [s * (b + 0.114 + dx * 0.61), a - 0.33 + dy * 0.47, 0.237, 0.041],
+          [s * (b + 0.128 + dx * 0.79), a - 0.596 + dy * 0.51, 0.087, 0.016],
+          [s * (b + 0.08 + dx * 0.83), a - 0.688 + dy * 0.49, 0.036, 0.002],
+        ])
+      }
+    }
+  }
+  const body = finish(group, 'The broken frame', 0, 0, 6.7)
+  body.rotation.y = Math.PI
+}
+
+function puppet(group, x, y, z, turn) {
+  const { strand, oval, finish } = sculpture()
+  strand(black, [
+    [0, 3.7, 0, 0.014],
+    [0, 0.31, 0, 0.014],
+  ])
+  oval(ash, 0, 0.019, 0, 0.301, 0.342, 0.275)
+  strand(
+    0x602932,
+    [
+      [0, -0.22, 0, 0.112],
+      [0, -0.36, 0, 0.196],
+      [0, -0.63, 0, 0.148],
+      [0, -0.906, 0, 0.352],
+      [0, -0.925, 0, 0.003],
+    ],
+    15,
+  )
+  for (const s of sides) {
+    const bend = 0.251 * s
+    oval(soot, s * 0.128, 0.053, 0.234, 0.086, 0.084, 0.041)
+    oval(new T.Color(5, 2, 1), s * 0.128, 0.053, 0.277, 0.012, 0.012, 0.01)
+    oval(soot, s * 0.282, 0.197, -0.012, 0.111, 0.154, 0.155)
+    strand(black, [
+      [s * 0.011, 0.228, 0.218, 0.012],
+      [s * 0.09, 0.142, 0.246, 0.011],
+      [s * 0.037, 0.062, 0.277, 0.004],
+    ])
+    strand(ash, [
+      [0.16 * s, -0.32, 0, 0.072],
+      [0.414 * s, -0.511 + bend, 0.026, 0.055],
+      [0.499 * s, -0.72 + bend, 0.126, 0.046],
+    ])
+    strand(ash, [
+      [s * 0.129, -0.87, 0, 0.065],
+      [s * 0.156, -1.107, 0.085, 0.05],
+      [s * 0.21, -1.264 - bend * 0.6, 0.03, 0.031],
+    ])
+    oval(soot, s * 0.214, -1.282 - bend * 0.6, 0.058, 0.065, 0.057, 0.094)
+  }
+  strand(0x2f0d10, [
+    [-0.12, -0.088, 0.236, 0.008],
+    [0, -0.143, 0.253, 0.025],
+    [0.124, -0.095, 0.235, 0.006],
+  ])
+  const mesh = finish(group, 'Clockwork doll', x, y, z)
+  mesh.rotation.y = turn
+  return mesh
+}
+
+export function hollowHaunting(group) {
+  limbs(group)
+  const head = banshee(group)
+  const dolls = [
+    puppet(group, 2.47, 5.36, 8.66, 0.17),
+    puppet(group, -2.5, 5.05, -8.7, Math.PI - 0.28),
+    puppet(group, 10.48, 5.22, -2.82, -1.18),
+    puppet(group, -10.48, 5.22, 2.82, 1.96),
+  ]
+  const update = (t) => {
+    const tilt = 0.31 * Math.sin(t * 0.734) + 0.292 * Math.tanh(9 * Math.sin(0.49 * t + 1))
+    head.rotation.set(
+      0.192 + 0.077 * Math.sin(0.993 * t),
+      Math.PI + 0.366 * Math.sin(0.944 * t),
+      tilt,
+      'YXZ',
+    )
+    head.morphTargetInfluences[0] = tilt + 0.089 * Math.sin(2.67 * t)
+    head.position.y = 4.26 + 0.084 * Math.sin(0.963 * t)
+    dolls.forEach((d, i) => {
+      d.rotation.z = 0.137 * Math.sin(0.887 * t + i) + 0.09 * (i % 2 ? -1 : 1)
+      d.rotation.x = 0.157 * Math.cos(1.125 * t + i * 0.78)
+    })
+  }
+  update(0)
+  return update
+}
+// Paint strokes taper, split and run down the wallpaper. The same wheel
+// appears under the chandelier, in the library and around the fractured clock.
+function markings(kind) {
+  const c = canvas(768),
+    r = seeded(917 + kind)
+  c.scale(1.5, 1.5)
+  function scrape(x, y, w, h) {
+    const g = c.createLinearGradient(x, y, x, y + h)
+    g.addColorStop(0, '#7b0606')
+    g.addColorStop(1, '#41030370')
+    c.fillStyle = g
+    c.beginPath()
+    c.moveTo(x - w * 0.5, y)
+    c.lineTo(x + w * 0.5, y)
+    c.lineTo(x + 2, y + h)
+    c.lineTo(x - 0.8, y + h)
+    c.fill()
+  }
+  function stroke(points, width = 6) {
+    for (let i = 0; i < 6; i++) {
+      c.lineWidth = width * (0.15 + 0.72 * r())
+      c.strokeStyle = i === 1 ? '#9f1710' : '#630305b8'
+      c.beginPath()
+      let first = true
+      for (const [x, y] of points) {
+        const dx = (r() - 0.5) * width,
+          dy = (r() - 0.5) * width
+        if (first) c.moveTo(x + dx, y + dy)
+        else c.lineTo(x + dx, y + dy)
+        if (i === 0 && kind !== 2 && r() < 0.63) scrape(x, y, 1 + 4 * r(), r() * 123)
+        first = false
+      }
+      c.stroke()
+    }
+  }
+  const loop = (rad, count, step = 1, phase = 0) =>
+    stroke(
+      Array.from({ length: count + 1 }, (_, i) => {
+        const a = ((i * 2 * Math.PI) / count) * step + phase
+        return [256 + rad * Math.sin(a), 256 - rad * Math.cos(a)]
+      }),
+    )
+  if (kind === 1) {
+    c.translate(32, 120)
+    // Scratched letters, drawn with the same uneven brush as the sigils.
+    const letters = {
+      D: [
+        [
+          [0, 0],
+          [0, 90],
+          [38, 65],
+          [41, 25],
+          [0, 0],
+        ],
+      ],
+      O: [
+        [
+          [21, 0],
+          [1, 12],
+          [0, 78],
+          [19, 90],
+          [40, 76],
+          [41, 9],
+          [21, 0],
+        ],
+      ],
+      N: [
+        [
+          [0, 90],
+          [0, 0],
+          [41, 90],
+          [41, 0],
+        ],
+      ],
+      T: [
+        [
+          [0, 0],
+          [47, 0],
+        ],
+        [
+          [24, 0],
+          [24, 90],
+        ],
+      ],
+      L: [
+        [
+          [0, 0],
+          [0, 90],
+          [40, 90],
+        ],
+      ],
+      K: [
+        [
+          [0, 0],
+          [0, 90],
+        ],
+        [
+          [41, 0],
+          [0, 45],
+          [42, 90],
+        ],
+      ],
+      U: [
+        [
+          [0, 0],
+          [0, 79],
+          [22, 90],
+          [40, 78],
+          [40, 0],
+        ],
+      ],
+      P: [
+        [
+          [0, 90],
+          [0, 0],
+          [38, 4],
+          [41, 34],
+          [0, 48],
+        ],
+      ],
+      "'": [
+        [
+          [13, -15],
+          [9, 12],
+        ],
+      ],
+    }
+    for (const [text, x, y] of [
+      ["DON'T", 66, 0],
+      ['LOOK UP', 0, 127],
+    ]) {
+      c.save()
+      c.translate(x, y)
+      for (const letter of text) {
+        c.save()
+        c.translate(0, 20 * r())
+        c.rotate((r() - 0.5) * 0.23)
+        for (const line of letters[letter] ?? []) stroke(line, 9)
+        c.restore()
+        c.translate(letter === "'" ? 34 : 65, 0)
+      }
+      c.restore()
+    }
+  } else {
+    loop(211, 46)
+    loop(195, 46)
+    loop(186, 7, 3, 0.44)
+    loop(72, 24)
+    loop(31, 13)
+    for (let i = 0; i < 7; i++) {
+      c.save()
+      c.translate(256, 256)
+      c.rotate((i * 2 * Math.PI) / 7)
+      stroke(
+        [
+          [-15, -232],
+          [0, -208],
+          [15, -232],
+        ],
+        4,
+      )
+      c.restore()
+    }
+  }
+  for (let i = 0; i < 250; i++) {
+    c.fillStyle = '#7b0905a6'
+    c.beginPath()
+    c.arc(r() * 512, r() * 512, r() ** 4 * 5, 0, 7)
+    c.fill()
+  }
+  return texture(c)
+}
+
+function stains(group) {
+  const sigil = markings(0),
+    warning = markings(1),
+    floor = markings(2)
+  function decal(map, x, y, z, w, h, yaw, pitch = 0) {
+    const geom = new T.PlaneGeometry(w, h)
+    const mat = new T.MeshStandardMaterial({
+      map,
+      transparent: true,
+      depthWrite: false,
+      roughness: 0.5,
+      emissive: 0x100000,
+      emissiveMap: map,
+    })
+    const mesh = new T.Mesh(geom, mat)
+    mesh.rotation.set(pitch, yaw, 0, 'YXZ')
+    mesh.position.set(x, y, z)
+    group.add(mesh)
+  }
+  for (const s of sides) {
+    const angle = s > 0 ? Math.PI : 0
+    for (const x of sides) {
+      decal(sigil, 2.44 * x, 4.16, s * 6.662, 1.763, 2.52, angle)
+      decal(warning, 2.437 * x, 3.47, s * 8.137, 1.879, 2.034, angle + Math.PI)
+    }
+    decal(sigil, 0, 3.55, s * 15.95, 4.73, 4.73, angle)
+    decal(sigil, 11.97 * s, 3.66, 5.18 * s, 4.08, 4.08, -half * s)
+    decal(warning, 11.97 * s, 3.66, -5.18 * s, 3.72, 3.45, -half * s)
+  }
+  decal(floor, 0, 0.019, 0, 4.92, 4.92, 0, -half)
 }

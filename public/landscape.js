@@ -6,6 +6,9 @@ import { flareScenery } from './land-flare.js'
 import { canopyScenery } from './land-canopy.js'
 import { summitScenery } from './land-summit.js'
 import { breakwaterScenery } from './land-breakwater.js'
+import { noelScenery } from './land-noel.js'
+import { solsticeScenery } from './land-solstice.js'
+import { freighterScenery } from './land-freighter.js'
 import { decking } from './decking.js'
 import { trackBed } from './track-bed.js'
 import { life } from './life.js'
@@ -202,23 +205,32 @@ function ground(scene, k, map, market, alpine) {
 }
 
 function nightLights(scene, id) {
-  if (id !== 'hollow' && id !== 'blackout') return
+  if (id !== 'hollow' && id !== 'blackout' && id !== 'noel') return
   const manor = id === 'hollow'
-  const fixtures = manor
-    ? [
-        [0, 1.35, 5.9, 0xff7134, 42, 9],
-        [0, 2, -5.8, 0xffb45e, 24, 8],
-        [0, 4.3, 0, 0x8ca4e8, 14, 10],
-        [10.8, 4, 0, 0x7badff, 48, 11],
-        [-10.8, 4, 0, 0x7badff, 48, 11],
-      ]
-    : [
-        [0, 4.1, 0, 0x95edec, 46, 14],
-        [-13, 3.75, -0.85, 0x94f7ed, 47, 11],
-        [15.55, 3.24, 0, 0xff2716, 37, 10],
-        [0, 3.12, 12.62, 0xff331a, 34, 10],
-        [0, 3.12, -12.62, 0xff331a, 34, 10],
-      ]
+  const fixtures =
+    id === 'noel'
+      ? [
+          [2.7, 2.7, 1.4, 0xffb953, 54, 9],
+          [5.6, 3.5, -1.95, 0xff8f45, 49, 9],
+          [-3.2, 2.6, 0.5, 0xffb25f, 30, 8],
+          [0, 2.45, 12.18, 0xff9955, 42, 9],
+          [0, 2.45, -12.18, 0xff9955, 42, 9],
+        ]
+      : manor
+        ? [
+            [0, 1.35, 5.9, 0xff7134, 42, 9],
+            [0, 2, -5.8, 0xffb45e, 24, 8],
+            [0, 4.3, 0, 0x8ca4e8, 14, 10],
+            [10.8, 4, 0, 0x7badff, 48, 11],
+            [-10.8, 4, 0, 0x7badff, 48, 11],
+          ]
+        : [
+            [0, 4.1, 0, 0x95edec, 46, 14],
+            [-13, 3.75, -0.85, 0x94f7ed, 47, 11],
+            [15.55, 3.24, 0, 0xff2716, 37, 10],
+            [0, 3.12, 12.62, 0xff331a, 34, 10],
+            [0, 3.12, -12.62, 0xff331a, 34, 10],
+          ]
   const lights = fixtures.map(([x, y, z, color, power, range]) => {
     const light = new T.PointLight(color, power, range)
     light.position.set(x, y, z)
@@ -232,7 +244,10 @@ function nightLights(scene, id) {
       const power = (i, amount) => {
         lights[i].intensity = fixtures[i][4] * amount
       }
-      if (manor) {
+      if (id === 'noel') {
+        power(0, 0.9 + 0.1 * Math.cos(t * 1.9))
+        power(1, 0.93 + 0.07 * Math.sin(t * 1.37))
+      } else if (manor) {
         power(
           0,
           1 + 0.105 * Math.sin(t * 4.2) + 0.071 * Math.sin(t * 7.1) + 0.04 * Math.sin(t * 10.22),
@@ -262,11 +277,16 @@ export function buildLandscape(scene, map, pilot, sun, hemi, keep) {
     market = map.id === 'mercato'
   const clock = horizon(scene, map, sun, hemi)
   const k = kit(scene, keep)
-  if (!map.terrain && !map.interior) ground(scene, k, map, market, alpine)
-  if (market) marketScenery(k, map)
+  const standard =
+    !map.terrain && !map.interior && !['flare', 'noel', 'solstice', 'freighter'].includes(map.id)
+  if (standard) ground(scene, k, map, market, alpine)
+  if (map.id === 'noel') noelScenery(k, map, scene)
+  else if (map.id === 'solstice') solsticeScenery(k, map, scene)
+  else if (map.id === 'freighter') freighterScenery(k, map, scene)
+  else if (market) marketScenery(k, map)
   else if (map.id === 'summit') summitScenery(k, map)
   else if (map.id === 'breakwater') breakwaterScenery(k, map)
-  else if (map.id === 'flare') flareScenery(k, map)
+  else if (map.id === 'flare') flareScenery(k, map, scene)
   else if (map.id === 'canopy') canopyScenery(k, map)
   else if (map.id === 'ridgeline') ridgelineScenery(k, map)
   else if (map.id === 'vault') vaultScenery(k, map)
@@ -274,7 +294,7 @@ export function buildLandscape(scene, map, pilot, sun, hemi, keep) {
   else if (map.id === 'blackout') blackoutScenery(k, map, scene)
   else worksScenery(k, map, pilot, scene)
   k.finish()
-  if (!map.terrain && !map.interior) decking(scene, map, keep)
+  if (standard) decking(scene, map, keep)
   trackBed(scene, map, keep)
   const freeVolume = lightVolume(scene, map)
   // The terrain group owns only renderable geometry. Mount local lamps on
@@ -295,11 +315,14 @@ export function buildLandscape(scene, map, pilot, sun, hemi, keep) {
   }
   function release() {
     freeVolume()
-    for (const mesh of owned) {
-      mesh.geometry.dispose()
-      if (!mesh.material.map?.userData.sharedSurface) mesh.material.map?.dispose()
-      mesh.material.dispose()
+    // Window pairs and lamp clusters can share geometry and materials.
+    const resources = new Set()
+    for (const { geometry, material } of owned) {
+      resources.add(geometry)
+      if (material.map && !material.map.userData.sharedSurface) resources.add(material.map)
+      resources.add(material)
     }
+    for (const resource of resources) resource.dispose()
   }
   dispose.update = (now) => {
     clock.value = reduced?.matches ? 0 : now * 0.001

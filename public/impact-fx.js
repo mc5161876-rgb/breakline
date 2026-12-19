@@ -105,7 +105,7 @@ function terrain(scene, mapId) {
   // "grain" batches untyped geometry, from paint and trim to rail hardware.
   // Keep the frontmost point for the mark and track its substrate separately.
   const detail = -1
-  const materials = { grain: detail, steel, oak: wood }
+  const materials = { grain: detail, steel, oak: wood, teak: wood }
   const chunks = []
   const a = new T.Vector3(),
     b = new T.Vector3(),

@@ -6,7 +6,7 @@ import { maps } from '../public/maps.js'
 
 // Waypoints in metres, viewed from seat 0.
 const routes = {
-  flare: { turnZ: 15.3, groundX: [6, 6], rampX: 12.2, coverZ: 8.5 },
+  flare: { turnZ: 18.3, groundX: [6, 6], rampX: 3.92, coverZ: 9.3 },
   canopy: { turnZ: 17, groundX: [-7, -7], rampX: 13.35, coverZ: 10.1 },
   summit: { turnZ: 23, groundX: [7, 7], rampX: 16.5, coverZ: 12 },
   breakwater: { turnZ: 24.9, groundX: [-7.6, -7.6], rampX: 18.6, coverZ: 16.3 },
@@ -109,7 +109,11 @@ for (const [id, { turnZ, groundX, rampX, coverZ }] of Object.entries(routes)) {
   test(`${id}: sight and movement agree at cover, boundary walls and slopes`, () => {
     for (const s of [-1, 1]) {
       const p = spawn(0, id)
-      checkWall({ ...p, x: id === 'highline' ? -2.8 * s : -s, z: s * (coverZ + 1) }, 'z', s * coverZ)
+      checkWall(
+        { ...p, x: id === 'highline' ? -2.8 * s : -s, z: s * (coverZ + 1) },
+        'z',
+        s * coverZ,
+      )
       checkWall({ ...p, x: 0, z: s * (depth / 2 - 1) }, 'z', (s * depth) / 2)
       const sideX = s * (width / 2 - 1)
       checkWall({ ...p, x: sideX, y: ground(sideX, 0, 0, id), z: 0 }, 'x', (s * width) / 2)
@@ -299,5 +303,25 @@ test('both players can cross the Breakwater armor point without hitting cargo', 
     walkTo(p, 0, -4 * s)
     walkTo(p, 7.6 * s, -4 * s)
     walkTo(p, 7.6 * s, -24.9 * s)
+  }
+})
+
+test('Flare ladders support a full climb from both approaches and release on strafe', () => {
+  for (const side of [-1, 1]) {
+    const p = {
+      ...spawn(0, 'flare'),
+      x: -1.14 * side,
+      z: -4.34 * side,
+      yaw: side > 0 ? Math.PI : 0,
+      pitch: 0.68,
+    }
+    for (let i = 0; i < 55; i++) move(p, 1)
+    assert(p.y > 2 && p.y < 3.4 && !p.on)
+    const q = { ...p }
+    for (let i = 0; i < 80; i++) move(q, side > 0 ? 8 : 4)
+    assert.equal(q.y, 0)
+    for (let i = 0; i < 58; i++) move(p, 1)
+    assert.equal(p.y, maps.flare.deck.top)
+    assert(p.on && Math.abs(p.z) < 2.9)
   }
 })

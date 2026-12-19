@@ -2,6 +2,11 @@
 // independent swells run past the loop boundary without a repeating beat.
 // Each band holds frequency, resonance, level, swell rate and depth.
 const bands = {
+  noel: [
+    [190, 1.2, 0.018, 0.075, 0.52],
+    [648, 3.6, 0.013, 0.145, 0.39],
+    [2206, 1.86, 0.005, 0.2, 0.31],
+  ],
   // Air in the flues and the narrow whine of a loose window seal.
   hollow: [
     [122, 0.91, 0.023, 0.095, 0.41],
@@ -92,6 +97,7 @@ function ambienceSource(space) {
   if (space === 'canopy') return 'mercato'
   if (space === 'flare' || space === 'gallery') return 'highline'
   if (space === 'summit' || space === 'underpass') return 'highline'
+  if (space === 'freighter' || space === 'solstice') return 'spillway'
   if (space === 'breakwater') return 'spillway'
   return space === 'arcade' ? 'mercato' : space
 }
@@ -143,6 +149,11 @@ function wind(context, clip, map, trim, nodes) {
 // Close pitches beat against each other, with independent slow swells.
 // No directional cues or transients that could be mistaken for a player.
 const resonances = {
+  ship: [
+    [48.6, 0.00153, 0.093, 0.23],
+    [97.4, 0.00104, 0.059, 0.34],
+    [144.9, 0.00062, 0.147, 0.41],
+  ],
   // Old organ pipes and a thin harmonic drifting in from the gallery.
   hollow: [
     [97.9, 0.00136, 0.059, 0.46],
@@ -180,8 +191,175 @@ function roomTones(context, map, output, nodes) {
   }
 }
 
+// Render a handful of isolated phrases into a single bounded stereo buffer.
+// Detuning, formants and the reflections are calculated once, so neither live
+// play nor an offline replay needs timers, feedback nodes or an audio worklet.
+function* details(context, map) {
+  const rate = 12000,
+    duration = 29
+  const clip = context.createBuffer(2, rate * duration, rate)
+  const left = clip.getChannelData(0),
+    right = clip.getChannelData(1)
+  const { sin, exp, PI } = Math,
+    tau = 2 * PI
+  let state = 10753
+  const noise = () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 2147483648 - 1
+
+  // Smooth closed envelopes keep the attacks distinct from gameplay cues.
+  function phrase(start, seconds, hz, bend, level, kind) {
+    const offset = Math.round(start * rate),
+      n = Math.round(seconds * rate)
+    let phase = 0,
+      air = 0,
+      body = 0,
+      rasp = 0
+    for (let j = 0; j < n; j++) {
+      const t = j / rate,
+        u = j / n
+      const env = sin(PI * u) ** 2
+      const white = noise()
+      air += 0.58 * (white - air)
+      body += 0.19 * (white - body)
+      rasp += 0.085 * (white - rasp)
+      const hiss = air - body
+      const glide = sin(PI * u) - 0.74 * u
+      phase += (tau / rate) * (hz + bend * glide + 0.003 * hz * sin(30 * t + 0.63 * sin(5 * t)))
+      let sample
+      if (kind === 'bell') {
+        // Staggered partials of a struck bell. The high overtones decay first.
+        const strike = (1 - exp(-t * 38)) * exp(-2.61 * t) * (1 - u)
+        sample =
+          strike *
+          (sin(phase) + 0.47 * sin(2.013 * phase) + 0.33 * exp(-3 * t) * sin(3.936 * phase))
+      } else if (kind === 'metal') {
+        const drag = 0.64 + 0.22 * sin(13 * t) + 0.12 * sin(39 * t) + 0.18 * rasp
+        sample =
+          env *
+          drag *
+          (sin(phase) + 0.49 * sin(1.483 * phase) + 0.24 * sin(2.735 * phase) + 1.76 * hiss)
+      } else if (kind === 'breath') {
+        sample = env * (1.9 * (body - rasp) + 1.36 * hiss) * (0.82 + 0.14 * sin(t * 8))
+      } else {
+        // An open vowel fading to a closed hum through the door.
+        sample =
+          env *
+          (sin(phase) +
+            (0.54 - 0.31 * u) * sin(phase * 2) +
+            0.31 * env * sin(phase * 3) +
+            0.15 * hiss)
+      }
+      left[(offset + j) % clip.length] += level * sample
+    }
+  }
+
+  if (map === 'noel') {
+    for (const [at, hz] of [
+      [1.42, 784],
+      [2.14, 1174.66],
+      [2.38, 987.76],
+      [9.83, 659.25],
+      [10.12, 987.76],
+      [17.18, 1174.66],
+      [18.04, 784],
+      [23.1, 987.76],
+      [23.39, 1318.51],
+      [24.42, 1174.66],
+    ]) {
+      phrase(at, 2.48, hz, 0, 0.0045, 'bell')
+      yield
+    }
+  } else {
+    const house = map === 'hollow'
+    for (const [at, hz, seconds] of [
+      [0.24, 174, 5.87],
+      [9.51, 147, 6.26],
+      [21.44, 165, 5.57],
+    ]) {
+      const pitch = house ? hz : hz * 0.753
+      const level = house ? 0.00368 : 0.00294
+      phrase(at, seconds, pitch, house ? 17 : -9, level, 'voice')
+      yield
+      phrase(at + 0.37, seconds * 0.91, pitch * 1.017, house ? 11 : -6, level * 0.61, 'voice')
+      yield
+      phrase(at + 1.1, seconds * 0.87, pitch * 1.502, -6, level * 0.42, 'voice')
+      yield
+    }
+    for (const at of [4.76, 13.95, 18.66, 26.41]) {
+      phrase(at, 2.4 + noise() * 0.61, 0, 0, house ? 0.0058 : 0.0066, 'breath')
+      yield
+    }
+    for (const [at, hz, seconds] of [
+      [1.9, 753, 2.63],
+      [7.05, 489, 2.41],
+      [15.7, 933, 3.21],
+      [23.1, 542, 2.15],
+    ]) {
+      phrase(at, seconds, hz, -hz * 0.19, house ? 0.00116 : 0.00365, 'metal')
+      yield
+    }
+  }
+  // Slightly unequal delays smear each sound into its surroundings. Wrap
+  // reflections across the seam, and retain a centred dry signal for mono.
+  const room = map === 'hollow' ? 1.34 : map === 'blackout' ? 0.89 : 1.53
+  const n = clip.length
+  for (let i = 0; i < n; i++) right[i] = left[i]
+  for (const [ch, dt] of [
+    [left, 0],
+    [right, 53],
+  ]) {
+    for (const [delay, gain] of [
+      [697, 0.24],
+      [1229, 0.17],
+      [2029, 0.136],
+      [3767, 0.083],
+      [5521, 0.041],
+    ]) {
+      const lag = Math.round((delay + dt) * room)
+      let filtered = 0
+      for (let i = 0; i < n; i++) {
+        filtered += 0.48 * (ch[i < lag ? i + n - lag : i - lag] - filtered)
+        ch[i] += filtered * gain
+      }
+      yield
+    }
+  }
+  return clip
+}
+
 export function ambience(context, mix) {
-  let clip, playing
+  let clip, playing, lastDetail
+  // A single 2.8MB stereo bed is reusable across rounds. Slice initial live
+  // synthesis into short tasks. A mute or a map change cancels pending work.
+  function accents(active) {
+    const { map, nodes, fade } = active
+    const work = details(context, map)
+    function render() {
+      if (playing !== active || context.state === 'closed') return
+      if (lastDetail?.map !== map) {
+        const end = performance.now() + 3
+        let step
+        do {
+          step = work.next()
+          if (step.done) break
+        } while (context.startRendering || performance.now() < end)
+        if (!step.done) {
+          setTimeout(render, 0)
+          return
+        }
+        lastDetail = { map, buffer: step.value }
+      }
+      const source = context.createBufferSource()
+      source.buffer = lastDetail.buffer
+      source.loop = true
+      const gain = context.createGain()
+      gain.gain.value = 0
+      gain.gain.setTargetAtTime(1, context.currentTime, 0.12)
+      source.connect(gain).connect(fade)
+      nodes.add(source)
+      source.start(0, context.currentTime % source.buffer.duration)
+    }
+    render()
+  }
   // Advance the start point even if a round restarts quickly. This clock
   // is independent of the contact shuffle and the gameplay random source.
   let cursor = (performance.now() / 61000) % 1
@@ -190,7 +368,8 @@ export function ambience(context, mix) {
     const map = ambienceSource(space)
     const now = context.currentTime
     const level = space === 'gallery' || space === 'arcade' || space === 'underpass' ? 0.4 : 1
-    if (playing && playing.map === map) {
+    const ship = space === 'solstice' || space === 'freighter'
+    if (playing && playing.map === map && playing.ship === ship) {
       playing.space = space
       playing.fade.gain.setTargetAtTime(level, now, 0.16)
       return
@@ -208,15 +387,19 @@ export function ambience(context, mix) {
     fade.gain.setTargetAtTime(level, now, 0.37)
     fade.connect(mix)
     const nodes = new Set()
-    const active = (playing = { space, map, nodes, fade })
+    const active = (playing = { space, map, nodes, fade, ship })
     if (Object.hasOwn(resonances, map)) roomTones(context, map, fade, nodes)
+    if (ship) roomTones(context, 'ship', fade, nodes)
+    if (map === 'hollow' || map === 'blackout' || map === 'noel') accents(active)
     const ready = cached?.map === map && cached.recording
+    const windNodes = new Set()
     let fallback
     if (!ready) {
       clip ??= air(context)
       fallback = context.createGain()
       fallback.connect(fade)
-      const noise = wind(context, clip, map, fallback, nodes)
+      const noise = wind(context, clip, map, fallback, windNodes)
+      for (const node of windNodes) nodes.add(node)
       noise.onended = () => {
         fallback.disconnect()
         if (!active.field) fade.disconnect()
@@ -239,11 +422,12 @@ export function ambience(context, mix) {
         trim.gain.value = 0
         trim.gain.setTargetAtTime(gains[map], at, 0.19)
         fallback.gain.setTargetAtTime(0, at, 0.38)
-        // Leave no oscillators running once the field recording takes over.
-        for (const node of nodes) {
+        // Retire the temporary wind layer, keeping the ship engines audible.
+        for (const node of windNodes) {
           node.addEventListener('ended', () => nodes.delete(node), { once: true })
           node.stop(at + 2.5)
         }
+        windNodes.clear()
       } else trim.gain.value = gains[map]
       nodes.add(field)
       active.field = field

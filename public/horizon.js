@@ -8,7 +8,7 @@ const atlas =
     ? null
     : await new T.TextureLoader().loadAsync('./clouds.png').catch(() => null)
 
-function sky(group, sun, alpine, market, time, desert, garden) {
+function sky(group, sun, alpine, market, time, desert, garden, winter) {
   const map = atlas?.clone() ?? new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1)
   map.wrapS = T.RepeatWrapping
   map.needsUpdate = true
@@ -17,6 +17,7 @@ function sky(group, sun, alpine, market, time, desert, garden) {
     depthWrite: false,
     uniforms: {
       field: { value: map },
+      winter: { value: winter },
       time,
       source: { value: sun.position.clone().normalize() },
       horizon: {
@@ -43,6 +44,7 @@ function sky(group, sun, alpine, market, time, desert, garden) {
     }`,
     fragmentShader: `
     uniform sampler2D field;
+    uniform bool winter;
     uniform vec3 horizon,zenith,source;
     uniform float time,clouds,warmth;
     varying vec2 coords;
@@ -63,6 +65,25 @@ function sky(group, sun, alpine, market, time, desert, garden) {
       float halo=.26*pow(cosine,4.)+.45*pow(cosine,32.)+1.1*pow(cosine,340.);
       sky+=solar*(1.-.46*layer)*halo;
       sky+=vec3(1.)*smoothstep(.99981,.99994,cosine);
+      if(warmth>.99 && !winter){
+        sky=mix(sky,vec3(.74,.61,.44),.52*exp(-1.5*t));
+      }
+      if(winter) {
+        // Dusk. A ribbon of aurora sweeps above the ridge, behind the clouds.
+        float u=atan(ray.x,ray.z);
+        float band=.58+.13*sin(u*4.+time*.027)+.059*sin(u*9.+time*.05);
+        float curtain=exp(-abs(t-band)*10.)*smoothstep(.25,.67,t);
+        float silk=.68+.14*sin(37.*u+4.*t)+.09*sin(u*91.+8.*t);
+        sky=mix(vec3(.009,.021,.085),vec3(.33,.29,.46),exp(-4.5*t));
+        sky+=vec3(.018,.18,.16)*curtain*silk;
+        vec2 star=ray.xz*258.;
+        float h=fract(sin(dot(floor(star),vec2(41.3,73.1)))*16351.);
+        float radius=length(fract(star)-.5);
+        sky+=.75*step(.989,h)*(1.-smoothstep(0.,.22,radius))*smoothstep(.25,.6,t);
+        sky=mix(sky,vec3(.23,.22,.35),.63*layer);
+        float moon=max(0.,dot(ray,normalize(vec3(.48,.74,-.8))));
+        sky+=vec3(.72,.84,1.)*(.32*pow(moon,120.)+smoothstep(.9991,.9993,moon));
+      }
       gl_FragColor=vec4(sky,1.);
       #include <colorspace_fragment>
     }`,
@@ -166,9 +187,12 @@ function mountains(group, alpine, market) {
 }
 export function horizon(group, map, sun, hemi) {
   const scene = group.parent
-  const alpine = map.id === 'highline' || map.id === 'summit',
+  const winter = map.id === 'noel'
+  const alpine = winter || map.id === 'highline' || map.id === 'summit',
     market = map.id === 'mercato'
-  const desert = map.id === 'flare',
+  const yacht = map.id === 'solstice',
+    cargo = map.id === 'freighter'
+  const desert = map.id === 'flare' || yacht,
     garden = map.id === 'canopy'
   scene.background = new T.Color(
     desert ? 0xffc18e : garden ? 0xd5e8ce : market ? 0xffe4c6 : alpine ? 0xc1d8e9 : 0xd3e3ec,
@@ -220,13 +244,42 @@ export function horizon(group, map, sun, hemi) {
     scene.fog.near = 3
     scene.fog.far = manor ? 29 : 38
     sun.color.set(manor ? 0xc0d8ff : 0xbce9f0)
-    sun.intensity = .42
+    sun.intensity = 0.42
     hemi.color.set(manor ? 0x98bffd : 0x9fd7db)
     hemi.groundColor.set(manor ? 0xb5968c : 0x879191)
-    hemi.intensity = manor ? .86 : .74
+    hemi.intensity = manor ? 0.86 : 0.74
+  }
+  if (map.id === 'flare') {
+    sun.position.set(-30, 26, 28)
+    sun.color.set(0xffebbe)
+    hemi.color.set(0xe9ebfa)
+    hemi.groundColor.set(0xffd394)
+    hemi.intensity = 1.98
+    scene.fog.color.set(0xd0b692)
+    scene.fog.near = 4
+    scene.fog.far = 56
+  }
+  if (yacht || cargo) {
+    sun.position.set(...(yacht ? [-34, 15, -22] : [-33, 29, -18]))
+    sun.color.set(yacht ? 0xffcf99 : 0xfff0d4)
+    sun.intensity = yacht ? 2.96 : 2.83
+    scene.fog.color.set(yacht ? 0xffc197 : 0xb6d7ec)
+    scene.fog.far = 108
+    hemi.color.set(yacht ? 0xffe4d9 : 0xc2daeb)
+    hemi.groundColor.set(0x9aafc4)
   }
   const time = { value: 0 }
-  sky(group, sun, alpine, market, time, desert, garden)
-  mountains(group, alpine, market || garden || !!map.terrain)
+  if (winter) {
+    sun.color.set(0xbad6ff)
+    sun.intensity = 1.36
+    hemi.color.set(0xb9caff)
+    hemi.groundColor.set(0xc1c3e3)
+    hemi.intensity = 1.26
+    scene.fog.color.set(0x7887b1)
+    scene.fog.near = 10
+    scene.fog.far = 95
+  }
+  sky(group, sun, alpine, market, time, desert, garden, winter)
+  if (!yacht && !cargo) mountains(group, alpine, market || garden || !!map.terrain)
   return time
 }
