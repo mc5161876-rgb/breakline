@@ -90,7 +90,7 @@ for (const map of Object.keys(maps)) {
   })
 }
 
-for (const map of ['mercato', 'summit']) {
+for (const map of ['mercato', 'summit', 'flare']) {
   test(map + ' keeps the pickup on the bridge even when a player jumps directly below', () => {
     const g = duel({ map })
     const spot = armorSpots[map]

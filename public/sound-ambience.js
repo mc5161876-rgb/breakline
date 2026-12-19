@@ -73,6 +73,8 @@ async function decode(map) {
 // layer audible. No requests are made from a lobby or a silent game.
 // Share the coastal and mountain recordings. Reflections use the actual arena.
 function ambienceSource(space) {
+  if (space === 'canopy') return 'mercato'
+  if (space === 'flare' || space === 'gallery') return 'highline'
   if (space === 'summit' || space === 'underpass') return 'highline'
   if (space === 'breakwater') return 'spillway'
   return space === 'arcade' ? 'mercato' : space
@@ -131,7 +133,7 @@ export function ambience(context, mix) {
     if (playing?.space === space) return
     const map = ambienceSource(space)
     const now = context.currentTime
-    const level = space === 'arcade' || space === 'underpass' ? 0.4 : 1
+    const level = space === 'gallery' || space === 'arcade' || space === 'underpass' ? 0.4 : 1
     if (playing && playing.map === map) {
       playing.space = space
       playing.fade.gain.setTargetAtTime(level, now, 0.16)

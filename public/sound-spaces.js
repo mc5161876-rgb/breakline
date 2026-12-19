@@ -1,6 +1,9 @@
 // Early returns in milliseconds, followed by a diffuse stereo decay.
 // The covered passage in Mercato rings differently from the open square.
 const spaces = {
+  canopy: { taps: [25, 52, 77, 104], gain: 0.15, decay: 0.56, color: 2610, wash: 0.23 },
+  flare: { taps: [32, 67, 101, 158], gain: 0.16, decay: 0.54, color: 2750, wash: 0.22 },
+  gallery: { taps: [9, 20, 26, 48], gain: 0.21, decay: 0.58, color: 3470, wash: 0.31 },
   spillway: { taps: [32, 54, 84, 115], gain: 0.16, decay: 0.48, color: 3100, wash: 0.24 },
   mercato: { taps: [18, 29, 43, 67], gain: 0.19, decay: 0.57, color: 3900, wash: 0.29 },
   arcade: { taps: [9, 16, 25, 34], gain: 0.23, decay: 0.71, color: 3250, wash: 0.39 },

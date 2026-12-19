@@ -6,7 +6,9 @@ import { execFileSync } from 'node:child_process'
 // No network interface is exposed by this test. Opt in to test a temporary
 // session you have already started, without placing its link in this file.
 const live = process.argv.includes('--live')
-const [firstMap, secondMap] = process.argv.includes('--large')
+const [firstMap, secondMap] = process.argv.includes('--new')
+  ? ['flare', 'canopy']
+  : process.argv.includes('--large')
   ? ['summit', 'breakwater']
   : ['mercato', 'highline']
 const { url, tab, done } = await setup({ friends: true })

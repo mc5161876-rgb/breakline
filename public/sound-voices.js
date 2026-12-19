@@ -4,6 +4,7 @@ const palette = {
   // All frequencies in Hz, times in seconds. Energy is per isolated game cue.
   Swift: { body: 205, edge: 2750, length: 0.19, grit: 0.64, energy: 0.044 },
   Surge: { body: 165, edge: 3810, length: 0.242, grit: 0.93, energy: 0.054 },
+  Deagle: { body: 108, edge: 3060, length: 0.462, grit: 0.94, energy: 0.071 },
   Cove: { body: 254, edge: 2310, length: 0.235, grit: 0.54, energy: 0.049 },
   Ember: { body: 126, edge: 1880, length: 0.376, grit: 0.9, energy: 0.066 },
   Delta: { body: 176, edge: 4590, length: 0.31, grit: 0.73, energy: 0.058 },
@@ -122,6 +123,7 @@ function quietVoice(samples, rate, style, grain, random) {
 
 export function synthesize(rate, style, soft = false, variation = 0) {
   style = voiceFor(style)
+  if (style === 'Deagle') soft = false
   const profile = palette[style]
   let seed = profile.edge * 3157 + variation * 921617
   // Independent streams prevent an audible shared noise pattern.
@@ -207,6 +209,15 @@ export function synthesize(rate, style, soft = false, variation = 0) {
         grain(0.002, 0.062, 870, 2.8, 0.155)
         grain(0.018, 0.034, 2850, 1.9, 0.185)
         pulse(0.028, 0.042, 440, 170, 0.105)
+        break
+      case 'Deagle':
+        // A sharp report over a low thump, then two short metallic contacts.
+        grain(0.001, 0.039, 4660, 1.5, 0.18)
+        pulse(0.003, 0.125, 87, 211, 0.204)
+        grain(0.008, 0.085, 715, 1.62, 0.139)
+        grain(tap + 0.014, 0.049, 1920, 4.2, 0.116)
+        grain(tap + 0.058, 0.045, 3560, 3.3, 0.092)
+        grain(0.084, 0.21, 355, 1.06, 0.091, 0.014)
         break
       case 'Cove':
         pulse(0.001, 0.05, 385, 392, 0.165)

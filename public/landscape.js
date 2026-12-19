@@ -1,3 +1,5 @@
+import { flareScenery } from './land-flare.js'
+import { canopyScenery } from './land-canopy.js'
 import { summitScenery } from './land-summit.js'
 import { breakwaterScenery } from './land-breakwater.js'
 import { decking } from './decking.js'
@@ -20,8 +22,8 @@ function ground(scene, k, map, market, alpine) {
     deck: { flat, end, inner, outer, top },
   } = map
   const type = market ? 'paving' : 'slab'
-  const floor = market ? 0xe7c799 : alpine ? 0xa3acb0 : 0xb8b7ae
-  const edge = market ? 0xa64727 : 0xf8bc42
+  const floor = map.id === 'flare' ? 0xe5b979 : map.id === 'canopy' ? 0xcbbea1 : market ? 0xe7c799 : alpine ? 0xa3acb0 : 0xb8b7ae
+  const edge = map.id === 'canopy' ? 0xf1dea0 : market ? 0xa64727 : 0xf8bc42
   box(0, -0.08, 0, width, 0.16, depth, floor, type)
   const shape = new T.Shape()
   shape.moveTo(-end, 0)
@@ -195,6 +197,8 @@ export function buildLandscape(scene, map, pilot, sun, hemi, keep) {
   if (market) marketScenery(k, map)
   else if (map.id === 'summit') summitScenery(k, map)
   else if (map.id === 'breakwater') breakwaterScenery(k, map)
+  else if (map.id === 'flare') flareScenery(k, map)
+  else if (map.id === 'canopy') canopyScenery(k, map)
   else worksScenery(k, map, pilot, scene)
   k.finish()
   decking(scene, map, keep)

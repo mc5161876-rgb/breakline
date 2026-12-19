@@ -19,6 +19,7 @@ export function damageFor(
 ) {
   let damage = baseDamage
   if (singleHit(style)) damage = legshot ? 85 : 100
+  else if (style === 'Deagle') damage = legshot ? 41 : 58
   else if (style === 'Cove') damage = 25
   else if (style === 'Swift') damage = Math.round(22 - 10 * progression(distance, smgRange))
   if (!suppressed) return damage
@@ -84,7 +85,7 @@ const coveRise = [0.017, 0.013, 0.016, 0.012]
 const coveSide = [0.004, 0.006, 0.004, -0.003, -0.006, -0.006, -0.004, 0.003]
 const returnTicks = 22
 // Faster visual recovery keeps adjacent pulses separate at the new cadence.
-const pulseMs = { Swift: 68, Surge: 78, Ridge: 115, Quarry: 152, Cove: 105, Ember: 110, Delta: 92 }
+const pulseMs = { Swift: 68, Surge: 78, Ridge: 115, Quarry: 152, Cove: 105, Deagle: 175, Ember: 110, Delta: 92 }
 export function shotPulse(style, ageMs) {
   const duration = pulseMs[style] ?? 110
   return Math.min(1, Math.max(0, 1 - ageMs / duration))
@@ -101,6 +102,9 @@ export function applyKick(player, style, beat = player._kickBeat ?? 0) {
     const i = beat < rise.length ? beat : 4 + ((beat - 4) % (rise.length - 4))
     player.recoil = up + rise[i] / 1000 - Math.max(0, up - knee / 1000) * damping
     player.recoilYaw = across * 0.92 + side[i] / 1000
+  } else if (style === 'Deagle') {
+    player.recoil = Math.min(0.09, up + 0.064)
+    player.recoilYaw = across * 0.6 + (beat % 2 ? -0.006 : 0.008)
   } else if (style === 'Surge') {
     const [rise, side] = surge[beat % surge.length]
     player.recoil = up + rise / 1000

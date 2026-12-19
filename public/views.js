@@ -32,12 +32,14 @@ export function viewsFor(id) {
       pitch: -0.085,
     },
     { name: 'East platform', x, y: 1.62 + deck.top, z: 0.2, yaw: 1.28, pitch: -0.2 },
-    { name: id === 'summit' ? 'Underpass' : id === 'breakwater' ? 'Berth' : 'Tracks', x: 0, y: 1.62, z: 0, yaw: 1.15, pitch: -0.075 },
+    { name: ({ summit: 'Underpass', breakwater: 'Berth', flare: 'Pipe gallery', canopy: 'Garden court' })[id] ?? 'Tracks', x: 0, y: 1.62, z: 0, yaw: 1.15, pitch: -0.075 },
     { name: 'North return', x: spawnX, y: 1.62, z: -spawnZ, yaw: 2.94, pitch: -0.05 },
   ]
 }
 
 const plazas = {
+  flare: { x: -11.5, y: 7.2, z: 13.7, yaw: -0.67, pitch: -0.13, fov: 57 },
+  canopy: { x: -12, y: 6.6, z: 14.5, yaw: -0.57, pitch: -0.19, fov: 53 },
   spillway: { x: -10, y: 4.8, z: 4, yaw: -1.07, pitch: -0.065, fov: 54 },
   mercato: { x: -6.7, y: 4.8, z: -12, yaw: -2.61, pitch: -0.055, fov: 59 },
   summit: { x: -14, y: 10, z: 22, yaw: -0.48, pitch: -0.23, fov: 50 },

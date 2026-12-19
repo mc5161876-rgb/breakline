@@ -8,7 +8,7 @@ const atlas =
     ? null
     : await new T.TextureLoader().loadAsync('./clouds.png').catch(() => null)
 
-function sky(group, sun, alpine, market, time) {
+function sky(group, sun, alpine, market, time, desert, garden) {
   const map = atlas?.clone() ?? new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1)
   map.wrapS = T.RepeatWrapping
   map.needsUpdate = true
@@ -19,9 +19,9 @@ function sky(group, sun, alpine, market, time) {
       field: { value: map },
       time,
       source: { value: sun.position.clone().normalize() },
-      horizon: { value: new T.Color(market ? 0xffe2bb : alpine ? 0xe0f1ff : 0xfff1d7) },
-      zenith: { value: new T.Color(market ? 0x308fbe : alpine ? 0x175b9c : 0x105798) },
-      warmth: { value: market ? 0.96 : alpine ? 0.16 : 0.54 },
+      horizon: { value: new T.Color(desert ? 0xffb06e : garden ? 0xdff5d4 : market ? 0xffe2bb : alpine ? 0xe0f1ff : 0xfff1d7) },
+      zenith: { value: new T.Color(desert ? 0x664658 : garden ? 0x1782a1 : market ? 0x308fbe : alpine ? 0x175b9c : 0x105798) },
+      warmth: { value: desert ? 1 : market ? 0.96 : alpine ? 0.16 : 0.54 },
       clouds: { value: market ? 0.35 : alpine ? 0.63 : 0.88 },
     },
     vertexShader: `
@@ -160,7 +160,8 @@ export function horizon(group, map, sun, hemi) {
   const scene = group.parent
   const alpine = map.id === 'highline' || map.id === 'summit',
     market = map.id === 'mercato'
-  scene.background = new T.Color(market ? 0xffe4c6 : alpine ? 0xc1d8e9 : 0xd3e3ec)
+  const desert = map.id === 'flare', garden = map.id === 'canopy'
+  scene.background = new T.Color(desert ? 0xffc18e : garden ? 0xd5e8ce : market ? 0xffe4c6 : alpine ? 0xc1d8e9 : 0xd3e3ec)
   scene.fog = new T.Fog(
     scene.background,
     market ? 10 : alpine ? 16 : 13,
@@ -176,8 +177,16 @@ export function horizon(group, map, sun, hemi) {
   hemi.color.set(alpine ? 0xb7d9ff : market ? 0xfff2e6 : 0xc0e0ff)
   hemi.groundColor.set(market ? 0xffc795 : alpine ? 0xb3cce9 : 0xe5cfb6)
   hemi.intensity = market ? 1.52 : alpine ? 1.62 : 1.58
+  if (desert || garden) {
+    sun.position.set(...(desert ? [-32, 21, -25] : [17, 39, 12]))
+    sun.color.set(desert ? 0xffc085 : 0xfff3d0)
+    hemi.groundColor.set(desert ? 0xf4a16b : 0xa5bd87)
+    hemi.color.set(desert ? 0xe4ceca : 0xd4fcff)
+    hemi.intensity = desert ? 1.46 : 1.75
+    scene.fog.far = desert ? 77 : 90
+  }
   const time = { value: 0 }
-  sky(group, sun, alpine, market, time)
-  mountains(group, alpine, market)
+  sky(group, sun, alpine, market, time, desert, garden)
+  mountains(group, alpine, market || garden)
   return time
 }

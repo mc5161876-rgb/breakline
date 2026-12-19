@@ -1,3 +1,4 @@
+import { muzzle } from './deagle.js'
 import { botVision } from './bot-vision.js'
 import { champion } from './champion.js'
 import { impactFX } from './impact-fx.js'
@@ -160,7 +161,7 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
     renderer.shadowMap.needsUpdate = true
   }
   setMap(mapId)
-  const fronts = new Map()
+  const fronts = new Map([['Deagle', muzzle.z]])
   for (const name of preview?.looks ?? []) {
     const body = preview.assets.props.getObjectByName(name + '_Body')
     if (body) fronts.set(name, new T.Box3().setFromObject(body).min.z)
@@ -190,9 +191,10 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
     const name = other.appearance?.style ?? 'Delta'
     const prop = scene.getObjectByName('RivalLooks')?.getObjectByName(name)
     if (!prop || !fronts.has(name)) return
-    prop.localToWorld(glint.position.set(0, 0.04, fronts.get(name) - 0.16))
+    const gold = name === 'Deagle'
+    prop.localToWorld(glint.position.set(0, gold ? muzzle.y : 0.04, fronts.get(name) - 0.16))
     prop.getWorldQuaternion(glint.quaternion)
-    glint.scale.set(0.065, 0.058, 0.13).multiplyScalar(other.kick)
+    glint.scale.set(0.065, 0.058, 0.13).multiplyScalar(other.kick * (gold ? 1.42 : 1))
     glint.material.opacity = other.kick
     glint.visible = true
   }
@@ -269,7 +271,13 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
       if (opponent(other, now)) renderer.shadowMap.needsUpdate = true
       flash(other)
       markArmor(match?.armorSpot, now)
-      const veil = drawUtility(match?.effects ?? [], p, p.seat ?? 0, elapsed, view?.releasing?.(now))
+      const veil = drawUtility(
+        match?.effects ?? [],
+        p,
+        p.seat ?? 0,
+        elapsed,
+        view?.releasing?.(now),
+      )
       drawImpacts(match, elapsed, p.seat ?? 0)
       renderer.clear()
       renderer.render(scene, camera)

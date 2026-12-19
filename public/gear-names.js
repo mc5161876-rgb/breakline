@@ -7,6 +7,7 @@ const names = {
   Ridge: 'Ballista',
   Quarry: 'DSR',
   Cove: 'Glock',
+  Deagle: 'Gold Deagle',
   Surge: 'FAMAS',
   Swift: 'MPX',
 }

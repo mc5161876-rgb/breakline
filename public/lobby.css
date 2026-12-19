@@ -131,18 +131,18 @@
   width: 15px;
   height: 15px;
 }
-/* Three compact arenas above two wider cards for the large arenas. */
+/* Two rows keep the map previews and play controls together. */
 #menu #maps {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: clamp(7px, 0.75vw, 14px);
   margin: 0 0 clamp(16px, 2.8vh, 34px);
   max-width: 100%;
 }
-#menu #maps .large-map {
-  grid-column: span 3;
+#menu #maps button:nth-child(-n + 3) {
+  grid-column: span 4;
 }
 #menu #maps button {
-  grid-column: span 2;
+  grid-column: span 3;
   border: 1px solid #d5e8ec63;
   padding: 9px 11px;
   border-radius: 4px;
@@ -846,17 +846,17 @@
   }
 }
 
-/* Keep all five arenas and the play controls in reach on short screens. */
+/* Keep all seven arenas and the play controls in reach on short screens. */
 @media (max-height: 650px) and (min-width: 540px) {
   #menu article:has(#maps:not([hidden])) {
-    width: min(100%, 620px);
+    width: min(100%, 805px);
   }
   #menu #maps {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 5px;
   }
   #menu #maps button,
-  #menu #maps .large-map {
+  #menu #maps button:nth-child(-n + 3) {
     grid-column: auto;
     padding: 5px;
     font-size: clamp(15px, 2.8vw, 19px);
@@ -906,5 +906,33 @@
   }
   #menu.room .actions:has(#practice:not([hidden]) + #leave:not([hidden])) :is(kbd, b) {
     display: none;
+  }
+}
+
+#menu #maps .large-map small span {
+  display: none;
+}
+@media (min-height: 651px) and (min-width: 760px) {
+  #menu #maps .large-map small span {
+    display: inline;
+  }
+  #menu #maps button:nth-child(n + 4) {
+    padding-inline: 6px;
+    font-size: clamp(18px, 1.66vw, 27px);
+  }
+  #menu #maps .large-map small { font-size: 10px; }
+}
+@media (max-width: 759px) {
+  #menu #maps button:nth-child(n + 4) {
+    padding-inline: 3px;
+    font-size: clamp(12px, 3.65vw, 17px);
+    letter-spacing: 0;
+  }
+  #menu #maps button:nth-child(n + 4) small { font-size: 9px; }
+}
+@media (max-height: 650px) and (min-width: 540px) {
+  #menu #maps button:nth-child(n) {
+    font-size: clamp(12px, 2.15vw, 17px);
+    padding-inline: 2px;
   }
 }

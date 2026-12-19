@@ -1,3 +1,4 @@
+import { goldPistol, muzzle, pistolAction } from './deagle.js'
 import { dt } from './arena.js'
 import { carryMotion } from './carry.js'
 import { duelDefaults, finishMs, isSniper } from './duel.js'
@@ -51,7 +52,15 @@ export async function loadKit() {
   knife.visible = false
   for (const rig of [hands, guestHands]) rig.getObjectByName('Free').visible = false
   addUtilities(props)
-  const kit = { props, hands, rival, flint, guestHands }
+  let pistol
+  const kit = {
+    props,
+    hands,
+    rival,
+    flint,
+    guestHands,
+    gold: () => (pistol ??= goldPistol(kit.environment)).clone(),
+  }
   kit.daylight = finish(kit)
   return kit
 }
@@ -140,7 +149,8 @@ function rigArms(body, seat) {
     }
     if (!knife) {
       for (const bone of [left, leftLower, right, rightLower]) bone.rotation.set(0, 0, 0)
-      if (sidearm) {
+      const gold = player.appearance?.style === 'Deagle'
+      if (sidearm || gold) {
         // The shorter prop brings the palms together. The two different
         // elbow pivots need distinct angles to meet the same hand contact.
         const { reach, dip } = motion(reloadProgress)
@@ -150,6 +160,11 @@ function rigArms(body, seat) {
         } else {
           left.rotation.set(-0.891 - 0.13 * reach, -0.164, -0.121)
           leftLower.rotation.set(1.277 - 0.51 * dip, 0.224, -0.028, 'YXZ')
+        }
+        if (gold) {
+          const kick = player.kick || 0
+          rightLower.rotation.x += 0.158 * kick
+          leftLower.rotation.x += 0.132 * kick
         }
       } else if (cycle) {
         const { grasp, pull } = cycle
@@ -209,6 +224,7 @@ export function actor(scene, assets) {
     prevOn,
     lastRecovery,
     recoveryAt,
+    prevKick,
     wasMoving = false
   return (p, now) => {
     const flight = jump(p, now)
@@ -235,13 +251,10 @@ export function actor(scene, assets) {
         equipment = body.getObjectByName('RivalLooks')
       } else mountGear(body, equipment)
       if (!rigs.has(body))
-        rigs.set(
-          body,
-          {
-            legs: [-1, 1].map((side) => rigLeg(T, body, side)),
-            fall: fallRig(T, body, equipment, contacts, p.seat),
-          },
-        )
+        rigs.set(body, {
+          legs: [-1, 1].map((side) => rigLeg(T, body, side)),
+          fall: fallRig(T, body, equipment, contacts, p.seat),
+        })
       legs = rigs.get(body).legs
       fall = rigs.get(body).fall
       body.traverse((o) => {
@@ -263,16 +276,17 @@ export function actor(scene, assets) {
       lastRecovery = p.throwRecovery
       recoveryAt = now
     }
-    const recovery = p.throwRecovery > 0
-      ? Math.max(1, p.throwRecovery * dt * 1000 - Math.min(34, now - recoveryAt))
-      : 0
+    const recovery =
+      p.throwRecovery > 0
+        ? Math.max(1, p.throwRecovery * dt * 1000 - Math.min(34, now - recoveryAt))
+        : 0
     const weapon = p.knife
-        ? p.karambit
-          ? 'Karambit'
-          : 'Knife'
-        : p.sidearm
-          ? 'Cove'
-          : p.appearance?.style || 'Delta'
+      ? p.karambit
+        ? 'Karambit'
+        : 'Knife'
+      : p.sidearm
+        ? 'Cove'
+        : p.appearance?.style || 'Delta'
     const look = recovery ? null : p.utility || weapon,
       end = !!p.appearance?.suppressed
     const moving = recovery > 0 || v > 0.001 || !p.on || flight.blend > 0 || (p.air ?? 0) > 0
@@ -286,6 +300,7 @@ export function actor(scene, assets) {
       prevCycle !== p.cycleProgress ||
       prevSwing !== p.swingProgress ||
       prevOn !== p.on ||
+      (look === 'Deagle' && prevKick !== p.kick) ||
       prevLook !== look ||
       prevEnd !== end ||
       shadowKey.x !== p.x ||
@@ -295,6 +310,7 @@ export function actor(scene, assets) {
     if (!changed) return false
     shadowKey.set(p.x, p.y, p.z, p.yaw)
     wasMoving = moving
+    prevKick = p.kick
     prevLook = look
     prevEnd = end
     prevPitch = p.pitch
@@ -304,9 +320,14 @@ export function actor(scene, assets) {
     prevOn = p.on
     body.visible = true
     let cycle
+    if (look === 'Deagle' && !equipment.getObjectByName(look)) equipment.add(assets.gold())
     for (const item of equipment.children) {
       item.visible = item.name === look
       if (item.visible && !p.knife && !p.utility) {
+        if (item.name === 'Deagle') {
+          pistolAction(item, p.kick || 0, p.ammo, motion(p.reloadProgress ?? 1, p.reloadTail).dip)
+          continue
+        }
         item.getObjectByName(item.name + '_End').visible = end
         const slide = item.getObjectByName(item.name + '_Slide')
         if (slide) {
@@ -398,14 +419,10 @@ function glowSprite() {
   return sprite
 }
 
-export function firstPerson(
-  scene,
-  renderer,
-  { props, hands, guestHands, rival, flint, daylight },
-  initial,
-  suppressed,
-) {
+export function firstPerson(scene, renderer, assets, initial, suppressed) {
+  const { props, hands, guestHands, rival, flint, daylight } = assets
   reflections(scene, renderer, 0.47)
+  assets.environment = scene.environment
   // Give character materials the same soft reflections as the hands.
   for (const character of [rival, flint])
     character.traverse((o) => {
@@ -443,7 +460,13 @@ export function firstPerson(
     fill.color.copy(hemi.color)
     fill.groundColor.copy(hemi.groundColor)
     fill.intensity = hemi.intensity * 0.54
-    rim.color.set(mapId === 'mercato' ? 0xe4efff : (mapId === 'highline' || mapId === 'summit') ? 0xb8d7ff : 0xb5e3ff)
+    rim.color.set(
+      mapId === 'mercato'
+        ? 0xe4efff
+        : mapId === 'highline' || mapId === 'summit'
+          ? 0xb8d7ff
+          : 0xb5e3ff,
+    )
     scene.environmentRotation.setFromQuaternion(inverse)
     const projection = sun.shadow.map?.depthTexture
     if (!daylight) return
@@ -517,11 +540,24 @@ export function firstPerson(
     sidearm = false,
     lower,
     current,
+    pistol,
     raiseAt = -Infinity,
     started = -Infinity
   for (const { root } of models) root.visible = false
   function select(name, extension = suppressed) {
     gesture.cancel()
+    // Bot replays can select an extra primary without extending the picker.
+    if (name === 'Deagle' && seat === 1) {
+      if (!pistol) {
+        pistol = { root: assets.gold(), front: muzzle.z }
+        pistol.root.visible = false
+        props.add(pistol.root)
+      }
+      current = -1
+      suppressed = false
+      started = -Infinity
+      return
+    }
     current = looks.indexOf(name)
     if (current < 0) current = 1
     suppressed = extension
@@ -600,7 +636,7 @@ export function firstPerson(
     },
     status() {
       return {
-        style: looks[current],
+        style: current === -1 ? 'Deagle' : looks[current],
         suppressed,
         sidearm,
         knife: !!blade,
@@ -621,7 +657,7 @@ export function firstPerson(
         }
         lower = null
       }
-      const model = sidearm ? models.at(-1) : models[current]
+      const model = sidearm ? models.at(-1) : current === -1 ? pistol : models[current]
       const returned = utility.returning(now)
       if (returned !== undefined) {
         raiseAt = returned
@@ -660,8 +696,10 @@ export function firstPerson(
       const tail = scoped ? (reloadTail ?? finishMs(style) / duration) : 0
       const cycle = scoped ? cycleMotion(cycleProgress, t) : null
       const { lift, reach, dip, settle, grasp, pull, returnKick } = cycle ?? motion(t, tail)
-      const recoil = kick * (visualKick[style] ?? 1)
-      if (sidearm) {
+      const gold = style === 'Deagle'
+      const recoil = gold ? 1.42 * kick * (1.8 - 0.8 * kick) : kick * (visualKick[style] ?? 1)
+      if (gold) pistolAction(item, kick, player?.ammo, dip)
+      if (sidearm || gold) {
         // Pose the whole prop with the right glove. The left palm follows
         // a separate arc, closing back under the wrist as the pose settles.
         group.position.set(
@@ -734,7 +772,7 @@ export function firstPerson(
       if (daylight) daylight.grip.value.copy(glove.position)
       const height = group.position.y
       gesture.primary(now, !!cycle || t < 1 || kick > 0, offset)
-      if (sidearm) {
+      if (sidearm || gold) {
         // Inspect closer and lower, leaving room for the longer silhouette
         // to rotate across a portrait viewport.
         const rise = group.position.y - height
@@ -759,9 +797,9 @@ export function firstPerson(
       group.position.y -= landing + 4 * (1 - T.MathUtils.smoothstep(now - raiseAt, 0, 180))
       if (kick > 0.57 && !(player?.lastSuppressed ?? suppressed)) {
         const energy = T.MathUtils.smoothstep(kick, 0.57, 1)
-        const size = sidearm ? 0.92 : style === 'Swift' ? 1.14 : scoped ? 1.61 : 1.35
+        const size = gold ? 1.67 : sidearm ? 0.92 : style === 'Swift' ? 1.14 : scoped ? 1.61 : 1.35
         flash.visible = true
-        flash.position.set(0, 0.04, model.front - 0.14)
+        flash.position.set(0, gold ? muzzle.y : 0.04, model.front - 0.14)
         flash.scale.setScalar(size * (1.15 - 0.18 * energy))
         flash.material.opacity = 0.9 * energy
         flash.material.rotation = (player?.shot ?? 0) * 2.4 + 0.34 * (1 - energy)

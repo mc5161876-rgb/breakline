@@ -9,6 +9,7 @@ import {
   burstRecoveryTicks,
   burstSize,
   cycleTicks,
+  deagleCapacity,
   equipped,
   handgunCapacity,
   roomDefaults as defaults,
@@ -23,9 +24,11 @@ import {
 } from './public/duel.js'
 
 // Ember/Delta/Surge/Swift and Ridge/Quarry each share a counter. Swapping never creates rounds.
-const counters = (config, sniper) => ({
-  ammo: sniper ? sniperCapacity : config.capacity,
-  stowed: sniper ? config.capacity : sniperCapacity,
+const magazine = (config, style) =>
+  style === 'Deagle' ? deagleCapacity : isSniper(style) ? sniperCapacity : config.capacity
+const counters = (config, style) => ({
+  ammo: magazine(config, style),
+  stowed: isSniper(style) ? config.capacity : sniperCapacity,
   burst: 0,
   reload: 0,
   reloadTotal: 0,
@@ -55,7 +58,7 @@ const player = (i, config, style, map) => ({
   shot: 0,
   shotAge: 0,
   impact: null,
-  ...counters(config, isSniper(style)),
+  ...counters(config, style),
   bloom: 0,
 })
 const dummy = (i, map) => ({
@@ -255,11 +258,7 @@ export class Game {
   requestReload(i) {
     const p = this.players[i]
     const slot = equipped(p)
-    const limit = p.sidearm
-      ? handgunCapacity
-      : isSniper(this.appearance[i]?.style)
-        ? sniperCapacity
-        : this.config.capacity
+    const limit = p.sidearm ? handgunCapacity : magazine(this.config, this.appearance[i]?.style)
     if (
       !p.knife &&
       !p.utility &&
@@ -354,7 +353,7 @@ export class Game {
           this.config.reloadMs !== this.next.reloadMs
         )
           this.players.forEach((p, seat) =>
-            Object.assign(p, counters(this.next, isSniper(this.appearance[seat]?.style))),
+            Object.assign(p, counters(this.next, this.appearance[seat]?.style)),
           )
         const newUtilities = this.config.grenades !== this.next.grenades
         this.config = { ...this.next }
@@ -455,7 +454,8 @@ export class Game {
       if (p.swing > 0) p.swing--
       if (p.reload > 0 && --p.reload === 0) {
         const current = p.reloadSniper === isSniper(this.appearance[i]?.style)
-        p[current ? 'ammo' : 'stowed'] = p.reloadSniper ? sniperCapacity : this.config.capacity
+        if (current) p.ammo = magazine(this.config, this.appearance[i]?.style)
+        else p.stowed = p.reloadSniper ? sniperCapacity : this.config.capacity
         p.reloadTotal = 0
       }
       if (m) {
@@ -512,7 +512,7 @@ export class Game {
       if (p.knife || cooling || equipped(p).reload || !p[ammo]) return
       // Once accepted, a tap runs on the simulation clock with the latest aim.
       const startingBurst = surge && !p.burst
-      if (!p.burst && (!m?.fire || ((sniper || surge || p.sidearm) && !fresh))) return
+      if (!p.burst && (!m?.fire || ((sniper || surge || p.sidearm || style === 'Deagle') && !fresh))) return
       if (startingBurst) p.burst = Math.min(burstSize, p.ammo)
       if (surge) p.burst--
       if (p.sidearm) p.handgunCool = shotTicks(this.config, style)

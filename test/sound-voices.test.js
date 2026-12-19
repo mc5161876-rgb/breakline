@@ -118,3 +118,14 @@ test('quiet cue texture stays consistent across sample rates', () => {
   }
   assert.deepEqual(synthesize(48000, 'constructor', true), synthesize(48000, 'Delta', true))
 })
+
+test('Gold Deagle has four distinct reports and no suppressor variant', () => {
+  const clips = Array.from({length: 4}, (_, i) => synthesize(48000, 'Deagle', false, i))
+  assert.equal(new Set(clips.map(c => c[98])).size, 4)
+  assert.deepEqual(clips[0], synthesize(48000, 'Deagle', true))
+  for (const clip of clips) {
+    const level = measure(clip, 48000).level
+    assert(level > 0.035 && level < 0.095)
+    assert(clip.length > synthesize(48000, 'Delta').length)
+  }
+})

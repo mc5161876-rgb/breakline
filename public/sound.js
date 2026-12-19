@@ -441,6 +441,7 @@ export function createSound(offlineContext) {
         Swift: 1.17,
         Surge: 1.09,
         Cove: 1.23,
+        Deagle: 0.91,
         Ridge: 0.98,
         Quarry: 0.84,
       }

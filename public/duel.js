@@ -24,6 +24,8 @@ const ticks = (ms) => Math.ceil(ms / (1000 * dt))
 export const isSniper = (style) => style === 'Ridge' || style === 'Quarry'
 export const sniperCapacity = 5
 export const handgunCapacity = 12
+export const deagleCapacity = 7
+export const deagleCadence = 18
 
 // The server keeps both timers running. Render only the equipped slot.
 export function equipped(p, sidearm = p.sidearm) {
@@ -46,13 +48,15 @@ export const burstRecoveryTicks = 16
 // Rooms choose Ember's interval. Delta is one simulation step quicker.
 export function shotTicks(config, style = 'Delta') {
   if (style === 'Surge' || style === 'Swift') return 4
+  if (style === 'Deagle') return deagleCadence
   if (style === 'Cove') return ticks(220)
   if (isSniper(style)) return cycleTicks
   return Math.max(1, ticks(config.delay) - (style === 'Delta' ? 1 : 0))
 }
 export const swingTicks = ticks(400)
 export const finishMs = (style) => (isSniper(style) ? 400 : 0)
-export const reloadTicks = (config, style) => ticks(config.reloadMs + finishMs(style))
+export const reloadTicks = (config, style) =>
+  style === 'Deagle' ? ticks(1900) : ticks(config.reloadMs + finishMs(style))
 export const finishFraction = (config, total) => (total ? 1 - reloadTicks(config) / total : 0)
 export const spreadRadius = (degrees) => Math.tan((degrees * Math.PI) / 180)
 

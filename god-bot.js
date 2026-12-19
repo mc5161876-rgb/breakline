@@ -1,4 +1,5 @@
 import { movementSounds, spatial } from './public/contacts.js'
+import { deagleCadence } from './public/duel.js'
 import { Game } from './game.js'
 import { maps } from './public/maps.js'
 import { dt, eye, ground, radius, spawn, trace } from './public/arena.js'
@@ -143,7 +144,7 @@ export function challenger(id, random = Math.random, seat = 1) {
     heard = gain > 0.055
   })
   const origin = spawn(1 - seat, id)
-  const lane = { highline: 6, mercato: 4.5, breakwater: 7.6 }[id] ?? 7
+  const lane = { highline: 6, mercato: 4.5, breakwater: 7.6, flare: 6 }[id] ?? 7
   const flank = { x: (random() < 0.5 ? -1 : 1) * lane, z: 0, y: 0 }
   const sweep = grid.patrol.slice(1).map((p) => (seat === 1 ? p : { x: -p.x, z: -p.z, y: p.y }))
   const visit = [...(random() < 0.65 ? [flank] : []), origin, ...sweep]
@@ -246,7 +247,9 @@ export function challenger(id, random = Math.random, seat = 1) {
       k,
       yaw: p.yaw + clamp(turn, 0.23),
       pitch: p.pitch + clamp(pitch - p.pitch, 0.15),
-      fire: !evade && seen >= reaction && Math.abs(turn) < 0.09 && p.bloom < 0.5,
+      // Release the trigger between single shots, including during reload.
+      fire: !evade && seen >= reaction && Math.abs(turn) < 0.09 && p.bloom < 0.5 &&
+        (!p.shot || p.shotAge >= deagleCadence - 1),
     }
   }
 }
@@ -255,7 +258,7 @@ export class GodDuel extends Game {
   constructor(map) {
     super(map)
     Object.assign(this.next, { goal: 1, seconds: 45, pickSeconds: 4, grenades: false })
-    this.appearance[1] = { style: 'Delta', suppressed: false }
+    this.appearance[1] = { style: 'Deagle', suppressed: false }
     this.online[1] = true
     this.attempts = 0
     this.wins = 0

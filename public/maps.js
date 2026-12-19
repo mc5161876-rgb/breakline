@@ -1,3 +1,5 @@
+import { flare } from './flare.js'
+import { canopy } from './canopy.js'
 import { summit } from './summit.js'
 import { breakwater } from './breakwater.js'
 
@@ -99,10 +101,14 @@ export const maps = {
   ),
   summit: summit(layout),
   breakwater: breakwater(layout),
+  flare: flare(layout),
+  canopy: canopy(layout),
 }
 
 // A contested pickup, collected only at the specified walking level.
 export const armorSpots = {
+  flare: { x: 0, y: maps.flare.deck.top, z: 0 },
+  canopy: { x: 0, y: 0, z: 0 },
   summit: { x: 0, y: maps.summit.deck.top, z: 0 },
   breakwater: { x: 0, y: 0, z: 0 },
   spillway: { x: 3.22, y: 0, z: 0 },

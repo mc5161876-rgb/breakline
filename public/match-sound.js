@@ -18,7 +18,7 @@ export function acousticSpace(map, listener) {
     Math.abs(listener.x - bridge.x) < bridge.w / 2 &&
     Math.abs(listener.z - bridge.z) < bridge.d / 2
   )
-    return map === 'summit' ? 'underpass' : 'arcade'
+    return map === 'flare' ? 'gallery' : map === 'summit' ? 'underpass' : 'arcade'
   return map
 }
 

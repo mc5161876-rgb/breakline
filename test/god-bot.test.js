@@ -4,6 +4,9 @@ import { Game } from '../game.js'
 import { challenger, GodDuel } from '../god-bot.js'
 import { trace } from '../public/arena.js'
 import { challengeSummary } from '../public/challenge.js'
+import { deagleCapacity, deagleCadence, reloadTicks } from '../public/duel.js'
+import { gearName, primaryChoices } from '../public/gear-names.js'
+import { damageFor } from '../public/balance.js'
 import { maps } from '../public/maps.js'
 
 const fixed = () => 0.5
@@ -123,7 +126,8 @@ function compare(game, control, count) {
   regular.connect(0)
   regular.connect(1)
   regular.input(0, { type: 'settings', values: game.config })
-  regular.input(1, { type: 'appearance', ...game.appearance[1] })
+  // Simulate the same server-assigned weapon. No client may request it.
+  regular.appearance[1] = { ...game.appearance[1] }
   for (const seat of [0, 1]) regular.input(seat, { type: 'ready' })
   ticks(regular, regular.ticks)
   assert.deepEqual(game.config, regular.config)
@@ -154,14 +158,40 @@ for (const map of Object.keys(maps)) {
   })
 }
 
-test('a sustained scripted input cannot bypass ordinary cooldowns or automatic reload', () => {
+test('only the server can issue a Gold Deagle and its first magazine has seven rounds', () => {
+  const g = room()
+  assert.equal(gearName(g.appearance[1].style), 'Gold Deagle')
+  assert(!primaryChoices.includes('Deagle'))
+  g.input(0, { type: 'appearance', style: 'Deagle' })
+  assert.equal(g.appearance[0], null)
+  live(g)
+  assert.equal(g.players[1].ammo, 7)
+  assert.equal(g.players[0].ammo, g.config.capacity)
+  assert.equal(damageFor('Deagle'), 58)
+  assert.equal(damageFor('Deagle', 34, 0, false, true), 41)
+  g.brain = () => ({ ...still(), pitch: -1.2, fire: true })
+  ticks(g, 40)
+  assert.equal(g.players[1].shot, 1)
+  assert.equal(g.players[1].lastStyle, 'Deagle')
+})
+
+test('repeated trigger taps respect the Deagle cadence and reload', () => {
   const g = room()
   live(g)
   // Face the floor so the simulation outlasts a full counter and refill.
-  const command = () => ({ ...still(), pitch: -1.2, fire: true })
+  const command = (p) => ({ ...still(), pitch: -1.2, fire: p.seq % 2 === 0 })
   g.brain = command
-  assert.ok(compare(g, command, 300))
-  assert.ok(g.players[1].shot > g.config.capacity)
+  const last = 1 + (deagleCapacity - 1) * deagleCadence
+  assert.ok(compare(g, command, last))
+  assert.equal(g.players[1].shot, deagleCapacity)
+  assert.equal(g.players[1].ammo, 0)
+  const delay = reloadTicks(g.config, 'Deagle')
+  assert.equal(g.players[1].reload, delay)
+  ticks(g, delay - 1)
+  assert.equal(g.players[1].ammo, 0)
+  ticks(g, 1)
+  assert.equal(g.players[1].shot, deagleCapacity + 1)
+  assert.equal(g.players[1].ammo, deagleCapacity - 1)
   assert.equal(g.players[0].hp, 100)
 })
 

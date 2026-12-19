@@ -6,6 +6,8 @@ import { maps } from '../public/maps.js'
 
 // Waypoints in metres, viewed from seat 0.
 const routes = {
+  flare: { turnZ: 15.3, groundX: [6, 6], rampX: 12.2, coverZ: 8.5 },
+  canopy: { turnZ: 17, groundX: [-7, -7], rampX: 13.35, coverZ: 10.1 },
   summit: { turnZ: 23, groundX: [7, 7], rampX: 16.5, coverZ: 12 },
   breakwater: { turnZ: 24.9, groundX: [-7.6, -7.6], rampX: 18.6, coverZ: 16.3 },
   spillway: { turnZ: 12.8, groundX: [-7.4, -7.4], rampX: 9, coverZ: 1.5 },
