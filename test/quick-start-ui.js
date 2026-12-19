@@ -138,6 +138,7 @@ try {
   await guest.waitForSelector('#menu[data-waiting]')
   await host.click('#action')
   await Promise.all([host, guest].map((p) => p.waitForSelector('#round-picker:visible')))
+  guest.once('dialog', (d) => d.accept())
   await guest.reload()
   await lobby(guest, 'Two connected')
   await lobby(host, 'Two connected')

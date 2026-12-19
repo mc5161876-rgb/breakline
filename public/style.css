@@ -641,3 +641,31 @@ fieldset {
   #look { font-size: 9px; width: 148px; padding: 7px 10px; }
   #menu .actions button { padding-inline: 12px; min-width: 0; gap: 7px; }
 }
+
+#graphics-recovery {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 14px;
+  background: #09161c;
+  text-align: center;
+  color: var(--paper);
+  padding: 24px;
+}
+#graphics-recovery strong {
+  font:
+    italic 800 clamp(32px, 5vw, 68px)/1 Barlow,
+    sans-serif;
+  text-transform: uppercase;
+}
+#graphics-recovery p {
+  margin: 0;
+}
+#graphics-recovery button {
+  background: var(--bright);
+  color: var(--base);
+  padding: 12px 22px;
+}

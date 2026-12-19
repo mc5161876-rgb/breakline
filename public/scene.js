@@ -104,7 +104,6 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
     antialias: true,
     preserveDrawingBuffer: true,
   })
-  renderer.setPixelRatio(Math.min(1.5, devicePixelRatio))
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
@@ -174,6 +173,7 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
   function flash(other) {
     glint.visible = false
     if (
+      other?.utility ||
       !(other?.kick > 0.48) ||
       other.knife ||
       other.sidearm ||
@@ -190,7 +190,7 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
     glint.material.opacity = other.kick
     glint.visible = true
   }
-  const drawUtility = utilityFX(scene)
+  const drawUtility = utilityFX(scene, preview?.assets.props)
   const markArmor = armorMarker(scene)
   const opponent = preview ? preview.actor(scene, preview.assets) : avatar(scene)
   const foreground = new T.Scene(),
@@ -208,14 +208,28 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
     foreground.children.at(-1).castShadow = false
   }
   const drawImpacts = impactFX(scene, onImpact)
+  // Bound the color, depth and multisample buffers on high-DPI and 4K
+  // displays. Keep the crosshair and HTML HUD at their native resolution.
+  let pixelBudget = 2560 * 1440
   function resize() {
-    renderer.setSize(innerWidth, innerHeight, false)
+    if (!innerWidth || !innerHeight) return
+    const ratio = Math.min(
+      1.5,
+      devicePixelRatio,
+      Math.sqrt(pixelBudget / (innerWidth * innerHeight)),
+    )
+    renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio)
     for (const c of [camera, handcam]) {
       c.aspect = innerWidth / innerHeight
       c.updateProjectionMatrix()
     }
   }
   resize()
+  canvas.addEventListener('webglcontextrestored', () => {
+    pixelBudget = 1920 * 1080
+    resize()
+    renderer.shadowMap.needsUpdate = true
+  })
   addEventListener('resize', resize)
   let last,
     crowned = false
@@ -247,7 +261,7 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
       if (opponent(other, now)) renderer.shadowMap.needsUpdate = true
       flash(other)
       markArmor(match?.armorSpot, now)
-      const veil = drawUtility(match?.effects ?? [], p, p.seat ?? 0, elapsed)
+      const veil = drawUtility(match?.effects ?? [], p, p.seat ?? 0, elapsed, view?.releasing?.(now))
       drawImpacts(match, elapsed, p.seat ?? 0)
       renderer.clear()
       renderer.render(scene, camera)

@@ -152,21 +152,33 @@ export function touchControls({ world, input, look, exit, change }) {
     }
   }
 
-  function gear(name, knife, zoom, next) {
+  function gear(name, knife, zoom, next, grenade) {
     const swap = find('swap')
-    swap.hidden = !name
+    swap.hidden = !name || !!grenade?.until
     if (name) {
       swap.lastElementChild.textContent = name
       swap.setAttribute('aria-label', name + ' · Switch gear')
       swap.dataset.pad = next
     }
-    find('extra').dataset.pad = knife ? 'inspect' : 'reload'
-    find('extra').textContent = knife ? 'Inspect' : 'Reload'
-    find('fire').lastElementChild.textContent = knife ? 'Swing' : 'Fire'
-    find('zoom').hidden = !zoom
+    const extra = find('extra')
+    extra.hidden = !!grenade?.until
+    extra.dataset.pad = grenade ? 'swap' : knife ? 'inspect' : 'reload'
+    extra.textContent = grenade ? 'Cancel' : knife ? 'Inspect' : 'Reload'
+    const fire = find('fire')
+    fire.disabled = !!grenade?.full
+    fire.lastElementChild.textContent = grenade
+      ? grenade.until
+        ? 'Thrown'
+        : grenade.full
+          ? '2 active'
+          : 'Throw'
+      : knife
+        ? 'Swing'
+        : 'Fire'
+    find('zoom').hidden = !zoom || !!grenade
   }
 
-  function inventory(pack, zoom, reloading) {
+  function inventory(pack, zoom, reloading, selected) {
     if (!enabled || root.hidden) return
     const scope = find('zoom')
     if (scope.disabled !== reloading) scope.disabled = reloading
@@ -176,6 +188,8 @@ export function touchControls({ world, input, look, exit, change }) {
       const button = find('u' + (i + 1))
       if (button.hidden !== !pack[i]) button.hidden = !pack[i]
       if (pack[i] && button.textContent !== pack[i]) button.textContent = pack[i]
+      if (button.getAttribute('aria-pressed') !== String(i === selected))
+        button.setAttribute('aria-pressed', String(i === selected))
     }
   }
 

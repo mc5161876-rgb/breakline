@@ -194,6 +194,13 @@ Keep Play Breakline beside the Game folder.
 3. Both players choose Ready up. Keep this computer awake and the
    terminal open while you play.
 
+Tab closed? Keep the launcher running. Reopen the invite in the same
+browser profile within 60 seconds. The host can reopen Play Breakline.
+Both players choose Ready up. Your match score stays intact.
+
+For grenades, the host enables Grenades before the match. Press 4 or 5
+during play to equip one. Aim and left-click to throw, or Q to cancel.
+
 Press Ctrl+C in the hosting terminal or run Stop Online{suffix} in
 Game/Extras to end hosting and close every room in this session.
 

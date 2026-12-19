@@ -114,6 +114,11 @@
   top: 52px;
   font-size: 13px;
 }
+#touch-controls :is(#touch-u1, #touch-u2)[aria-pressed='true']::after {
+  content: 'Held';
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
 #touch-controls #touch-tip {
   bottom: 0;
   left: 50%;

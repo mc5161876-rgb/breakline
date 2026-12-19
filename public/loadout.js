@@ -1,3 +1,4 @@
+import { dt } from './arena.js'
 import { carryMotion } from './carry.js'
 import { duelDefaults, finishMs, isSniper } from './duel.js'
 import { gestures, handPose, sweep } from './gestures.js'
@@ -5,6 +6,7 @@ import { rigLeg } from './stride.js'
 import { stridePose } from './gait.js'
 import { jumpMotion } from './jump.js'
 import { cycleMotion, motion, torsoPose, strideRate } from './pose.js'
+import { addUtilities, utilityKinds, utilityRig } from './utility-view.js'
 import { finish } from './finish.js'
 import * as T from './three.js'
 import { GLTFLoader } from './GLTFLoader.js'
@@ -47,6 +49,7 @@ export async function loadKit() {
   karambit.visible = false
   knife.visible = false
   for (const rig of [hands, guestHands]) rig.getObjectByName('Free').visible = false
+  addUtilities(props)
   const kit = { props, hands, rival, flint, guestHands }
   kit.daylight = finish(kit)
   return kit
@@ -80,6 +83,11 @@ export function arrangeRival({ rival, props }) {
   curved.position.set(0, -0.586, 0.28)
   curved.rotation.set(1.32, 0, Math.PI)
   held.add(knife, curved)
+  for (const kind of utilityKinds) {
+    const orb = props.getObjectByName(kind).clone()
+    orb.visible = false
+    held.add(orb)
+  }
   held.rotation.y = 0.23
   held.scale.setScalar(0.095)
   mountGear(rival, held)
@@ -105,7 +113,30 @@ function rigArms(body, seat) {
   const leftLower = body.getObjectByName('LeftForeArm')
   const right = body.getObjectByName('RightArm')
   const rightLower = body.getObjectByName('RightForeArm')
-  return ({ knife, sidearm, reloadProgress = 1, swingProgress = 1 }, phase, speed, cycle) => {
+  return (player, phase, speed, cycle, recovery) => {
+    const { utility, knife, sidearm, reloadProgress = 1, swingProgress = 1 } = player
+    if (utility || recovery) {
+      // Advance the throwing arm from the server countdown. Both observers
+      // see the hand stay empty until the previous slot is available again.
+      const smooth = T.MathUtils.smoothstep
+      const reach = recovery ? 1 - smooth(recovery, 399, 532) : 0
+      const pull = recovery ? 1 - smooth(recovery, 172, 390) : 0
+      const blend = recovery ? smooth(recovery, 0, 163) : 1
+      const beat = speed * Math.cos(phase)
+      left.rotation.set((-0.62 + 0.22 * beat - 0.21 * reach) * blend, 0.09 * blend, -0.18 * blend)
+      leftLower.rotation.set((0.68 + speed * 0.34) * blend, 0.33 * blend, -0.81 * blend, 'YXZ')
+      right.rotation.set(
+        (-0.41 - 0.08 * beat + 1.36 * reach - 1.57 * pull) * blend,
+        (-0.35 + 0.34 * reach) * blend,
+        (0.01 - 0.16 * reach) * blend,
+      )
+      rightLower.rotation.set(
+        (0.53 - 0.06 * speed - 1.73 * reach + 1.51 * pull) * blend,
+        (0.21 - 0.46 * reach + 0.28 * pull) * blend,
+        (0.29 - 0.31 * reach + 0.64 * pull) * blend,
+      )
+      return
+    }
     if (!knife) {
       for (const bone of [left, leftLower, right, rightLower]) bone.rotation.set(0, 0, 0)
       if (sidearm) {
@@ -175,6 +206,8 @@ export function actor(scene, assets) {
     prevCycle,
     prevSwing,
     prevOn,
+    lastRecovery,
+    recoveryAt,
     wasMoving = false
   return (p, now) => {
     const flight = jump(p, now)
@@ -214,15 +247,23 @@ export function actor(scene, assets) {
     }
     const phase = p.gait ?? now * strideRate
     const { speed: v, dip, lean, twist, roll } = torsoPose(p, phase)
-    const look = p.knife
+    if (p.throwRecovery !== lastRecovery || now < recoveryAt) {
+      lastRecovery = p.throwRecovery
+      recoveryAt = now
+    }
+    const recovery = p.throwRecovery > 0
+      ? Math.max(1, p.throwRecovery * dt * 1000 - Math.min(34, now - recoveryAt))
+      : 0
+    const weapon = p.knife
         ? p.karambit
           ? 'Karambit'
           : 'Knife'
         : p.sidearm
           ? 'Cove'
-          : p.appearance?.style || 'Delta',
+          : p.appearance?.style || 'Delta'
+    const look = recovery ? null : p.utility || weapon,
       end = !!p.appearance?.suppressed
-    const moving = v > 0.001 || !p.on || flight.blend > 0 || (p.air ?? 0) > 0
+    const moving = recovery > 0 || v > 0.001 || !p.on || flight.blend > 0 || (p.air ?? 0) > 0
     const changed =
       !body.visible ||
       moving ||
@@ -252,7 +293,7 @@ export function actor(scene, assets) {
     let cycle
     for (const item of equipment.children) {
       item.visible = item.name === look
-      if (item.visible && !p.knife) {
+      if (item.visible && !p.knife && !p.utility) {
         item.getObjectByName(item.name + '_End').visible = end
         const slide = item.getObjectByName(item.name + '_Slide')
         if (slide) {
@@ -269,7 +310,7 @@ export function actor(scene, assets) {
     // off the shared torso pose evaluated in the simulation.
     pelvis.position.x = gait.hip
     torso.position.x = -gait.hip
-    arms(p, phase, v, cycle)
+    arms(p, phase, v, cycle, recovery)
     torso.rotation.set(lean, twist, roll, 'YXZ')
     pelvis.position.y = -dip
     return true
@@ -431,12 +472,13 @@ export function firstPerson(
   curved.rotation.set(1.32, 0, Math.PI)
   curved.scale.setScalar(0.75)
   const gesture = gestures(group, knife, curved)
+  const utility = utilityRig(group, props)
   const carry = carryMotion()
   const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
   const carryInverse = new T.Quaternion(),
     returnArm = new T.Vector3()
   function followStride(player, now, offset) {
-    const step = carry(player, now, !!blade)
+    const step = carry(player, now, !!blade && !utility.item)
     group.position.x += step.x * offset
     group.position.y += step.y
     group.position.z += step.z
@@ -486,6 +528,25 @@ export function firstPerson(
   return {
     light,
     select,
+    holdUtility(kind, now = performance.now()) {
+      if (kind === (utility.item?.name ?? null)) return
+      if (kind) {
+        if (!utilityKinds.includes(kind)) return
+        if (shown && !lower) lower = { at: now, y: group.position.y }
+        gesture.cancel()
+        started = -Infinity
+        utility.hold(kind, lower ? lower.at + lowerMs : now)
+      } else {
+        utility.hold(null, now)
+        equip(now, gesture.curved)
+      }
+    },
+    throwUtility(kind, now = performance.now()) {
+      if (utility.item?.name !== kind) return
+      lower = null
+      utility.toss(now)
+    },
+    releasing: utility.hiddenUntil,
     get knife() {
       return !!blade
     },
@@ -544,14 +605,27 @@ export function firstPerson(
         lower = null
       }
       const model = sidearm ? models.at(-1) : models[current]
-      const item = blade || model.root
+      const returned = utility.returning(now)
+      if (returned !== undefined) {
+        raiseAt = returned
+        gesture.select(raiseAt, gesture.curved)
+      }
+      const item = utility.item || blade || model.root
       if (shown !== item) {
         if (shown) shown.visible = false
         shown = item
         shown.visible = true
       }
-      glove.visible = !blade
-      free.visible = !!blade
+      glove.visible = !blade && !utility.item
+      free.visible = !glove.visible
+      if (utility.item) {
+        if (daylight) daylight.grip.value.setScalar(16)
+        utility.pose(now, free, fingers[seat], offset, reduced?.matches)
+        followStride(player, now, offset)
+        group.position.y -= landing
+        group.rotation.x -= 0.13 * landing
+        return
+      }
       if (blade) {
         if (daylight) daylight.grip.value.setScalar(16)
         gesture.blades(now, free, fingers[seat], Math.min(1, innerWidth / innerHeight / 1.66))

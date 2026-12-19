@@ -7,6 +7,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { setTimeout as delay } from 'node:timers/promises'
+import { version } from './public/build.js'
 import { openBrowser } from './desktop.js'
 import { hostAddress, launchPage } from './launch-page.js'
 import { startOnlineGame } from './online-game.js'
@@ -183,7 +184,7 @@ async function host(control) {
     s.setTimeout(4000, () => s.destroy())
     s.once('data', (message) => {
       const end = message.toString().trim() === 'stop'
-      s.end(JSON.stringify(end ? { stopped: true } : { url: url ?? null }))
+      s.end(JSON.stringify(end ? { stopped: true } : { url: url ?? null, version }))
       if (end) stop()
     })
   })
@@ -262,6 +263,10 @@ async function main() {
     console.log(existing?.stopped ? 'Online hosting stopped.' : 'No online game is running.')
     return
   }
+  if (quick && existing?.url && existing.version !== version)
+    throw Error(
+      'Another version of Breakline is hosting. Finish your match, open Game → Extras → Stop Online, then open Play Breakline again.',
+    )
   if (existing?.url) return reveal(existing.url)
   if (existing)
     return console.log('The game is starting in the first window. Keep that window open.')

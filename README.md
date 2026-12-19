@@ -10,6 +10,8 @@
 
 Choose an arena while you wait. First to five wins. Both players can vote for a rematch.
 
+**Updating?** After the match, stop the old launcher with **Game → Extras → Stop Online**. Extract the new download into a fresh folder and send a new room link.
+
 ## Host computer
 
 Use the Windows download for a Windows PC, including PCs with NVIDIA graphics. The Mac download works on both Apple silicon and Intel. The game uses WebGL 2 and requests high-performance graphics where available.
@@ -38,18 +40,23 @@ Open **Game → Extras → Play Solo**. Choose **Practice solo** for a stationar
 | WASD · Shift · Space | Move, walk and jump. Hold a direction through takeoff to land on low crates. |
 | Mouse · Left click · R | Look, use the equipped item and reload. |
 | 1 · 2 · 3 · 6 | Primary, sidearm, knife and karambit during a round. |
+| 4 · 5 | With Grenades enabled, equip a grenade. Aim and left-click to throw. Switch weapons to cancel. |
 | B · Enter | Open the loadout when available and confirm your selection. |
 | X · I | Toggle the silencer or inspect. |
 | P · T | Enter or leave solo practice and toggle dummy movement. |
 | Esc | Return to the menu. The round clock continues. |
 
-Use **Keybinds** to change controls. If the pointer stays visible, click the game once or choose **Free cursor**. To recover a dropped connection, reload the original tab within 60 seconds. Both players can ready up again with the score intact. **Leave room** immediately releases the seat.
+Use **Keybinds** to change controls. If the pointer stays visible, click the game once or choose **Free cursor**.
+
+## Rejoin a match
+
+Keep the launcher running. If the game disconnects, wait for it to reconnect. If a tab closes, reopen the room link in the **same browser profile within 60 seconds**. The host can also reopen **Play Breakline**. Both players can ready up again with the score intact. **Leave room** immediately releases the seat.
 
 ## Hosting and privacy
 
 Breakline uses [Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) for temporary play sessions. No game account, domain or payment is required. The relay handles the connection, and anyone with a complete link can open it. Treat invitations as private. Avoid posting them publicly. The address changes on a new hosting session.
 
-The online host serves game resources and match traffic from a separate game process. Scores and rooms live in memory. Preferences stay in your browser. Replays and feedback files save to your device. A temporary lobby depends on its host computer and the relay service. A busy network, system sleep or a service interruption can end a session.
+The online host serves game resources and match traffic from a separate game process. Scores and rooms live in memory. To recognize a returning player after a tab closes, the online game uses a random cookie that expires after two hours. It only goes to that session’s game connection. If cookies are blocked, use the original tab to reconnect. Preferences stay in your browser. Replays and feedback files save to your device. A temporary lobby depends on its host computer and the relay service. A busy network, system sleep or a service interruption can end a session.
 
 The first online launch fetches the platform-specific [cloudflared 2026.12.0 release](https://github.com/cloudflare/cloudflared/releases/tag/2026.12.0) directly from GitHub. The game checks its SHA-256 before running it. The separate helper is distributed under [Apache 2.0](https://github.com/cloudflare/cloudflared/blob/2026.12.0/LICENSE). See [third-party credits](notices/THIRD-PARTY-NOTICES.md) for the game components. Playable ZIPs include the Node.js license.
 

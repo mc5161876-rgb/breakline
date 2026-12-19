@@ -1,6 +1,6 @@
 {
   "name": "breakline",
-  "version": "0.6.4",
+  "version": "0.6.5",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,6 +11,8 @@
     "lan": "node server.js --lan",
     "online": "node online.js",
     "stop:online": "node online.js --stop",
+    "review:recovery": "node test/tab-recovery-ui.js",
+    "review:grenades": "node test/grenade-ui.js",
     "review:host": "node test/quick-start-ui.js",
     "review:online": "node test/online-ui.js",
     "review:camera": "node test/camera-ui.js",

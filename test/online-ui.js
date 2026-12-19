@@ -113,6 +113,7 @@ try {
   await a.keyboard.up('d')
   console.log('Connected both seats, entered server countdown, guest saw host move and jump')
   assert.equal(c.state.phase, 'warmup')
+  b.once('dialog', (d) => d.accept())
   await b.reload({ waitUntil: 'domcontentloaded' })
   await Promise.all([a, b].map((p) => title(p, 'Two connected')))
   assert.equal(b.seat, 1)

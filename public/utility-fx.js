@@ -88,7 +88,7 @@ function footprint(e) {
   return points
 }
 
-export function utilityFX(scene) {
+export function utilityFX(scene, props) {
   const pools = []
   const diamond = new T.OctahedronGeometry(1)
   const plane = new T.PlaneGeometry(1, 1)
@@ -100,6 +100,7 @@ export function utilityFX(scene) {
   const spin = new T.Quaternion(),
     ray = new T.Vector3()
   const shade = new T.Color()
+  const pivot = new T.Vector3()
   function create() {
     const group = new T.Group()
     scene.add(group)
@@ -121,7 +122,20 @@ export function utilityFX(scene) {
     const scale = Math.min(1, distance * 0.58)
     const color = tint[e.kind]
     spin.setFromEuler(angles.set(5 * t, 7 * t, 3 * t))
-    f.shards.put(x, y, z, 0.107 * scale, 0.134 * scale, 0.107 * scale, 0x203444, spin)
+    if (props) {
+      const models = f.models ??= new Map()
+      if (!models.has(e.kind)) {
+        const body = props.getObjectByName(e.kind).clone()
+        body.traverse((o) => (o.castShadow = false))
+        f.group.add(body)
+        models.set(e.kind, body)
+      }
+      const body = f.flying = models.get(e.kind)
+      body.visible = true
+      body.quaternion.copy(spin)
+      body.scale.setScalar(0.122 * scale)
+      body.position.set(x, y, z).sub(pivot.set(0, 0.31 * body.scale.y, 0).applyQuaternion(spin))
+    } else f.shards.put(x, y, z, 0.107 * scale, 0.134 * scale, 0.107 * scale, 0x203444, spin)
     f.halos.put(x, y, z, 0.46 * scale, 0.46 * scale, 1, color, face)
     const bands = e.kind === 'flash' ? 3 : e.kind === 'smoke' ? 2 : 1
     for (let i = 0; i < bands; i++) {
@@ -219,7 +233,7 @@ export function utilityFX(scene) {
     return (e.exposure[seat] ?? 0) * 0.86 * rise * (1 - smooth(t, 0.19, e.life * dt))
   }
 
-  return function draw(effects, cam, seat, delta = 0) {
+  return function draw(effects, cam, seat, delta = 0, releasing = null) {
     let smoke = 0,
       flash = 0
     for (const f of pools) f.group.visible = false
@@ -227,7 +241,9 @@ export function utilityFX(scene) {
     face.setFromEuler(angles.set(cam.pitch ?? 0, cam.yaw ?? 0, 0, 'YXZ'))
     for (let i = 0; i < effects.length; i++) {
       const e = effects[i]
+      if (!e.active && e.owner === seat && e.kind === releasing && e.age < 7) continue
       const f = (pools[i] ??= create())
+      if (f.flying) f.flying.visible = false
       f.group.visible = true
       for (const layer of f.layers) layer.begin()
       // Advance at most one snapshot interval beyond the shared clock.

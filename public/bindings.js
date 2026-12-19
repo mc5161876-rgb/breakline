@@ -1,7 +1,7 @@
 // One source for the editor, the HUD and input dispatch. Slots store physical codes.
 export const groups = {
   Actions: [
-    ['fire', 'Fire / swing', 'Mouse0', 'KeyJ'],
+    ['fire', 'Fire / swing / throw', 'Mouse0', 'KeyJ'],
     ['zoom', 'Sniper zoom', 'Mouse2', 'KeyZ'],
     ['inspect', 'Inspect', 'KeyI'],
     ['reload', 'Reload', 'KeyR'],
@@ -24,8 +24,8 @@ export const groups = {
     ['primary', 'Primary', 'Digit1'],
     ['handgun', 'Glock handgun', 'Digit2'],
     ['knife', 'Knife', 'Digit3'],
-    ['utility1', 'Grenade 1', 'Digit4'],
-    ['utility2', 'Grenade 2', 'Digit5'],
+    ['utility1', 'Equip grenade 1', 'Digit4'],
+    ['utility2', 'Equip grenade 2', 'Digit5'],
     ['nextSlot', 'Next weapon', 'WheelDown'],
     ['prevSlot', 'Previous weapon', 'WheelUp'],
     ['loadout', 'Choose primary', 'KeyB'],

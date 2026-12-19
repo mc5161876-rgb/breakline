@@ -15,6 +15,26 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
       origin === 'http://' + req.headers.host ||
       origin === 'https://' + req.headers.host,
   })
+  // Keep a browser-only return key for this one online session. Scope it to
+  // the exact socket route so it never travels with assets or invitations.
+  // Only a disconnected, unexpired seat may be reclaimed through this key.
+  if (path.startsWith('/friends/')) {
+    sockets.on('headers', (headers, req) => {
+      const value = /(?:^|;\s*)bl_return=([a-zA-Z0-9_-]{24})(?:;|$)/.exec(
+        req.headers.cookie ?? '',
+      )?.[1]
+      req.returnKey = value || key()
+      const secure = req.headers.host?.startsWith('127.0.0.1:') ? '' : '; Secure'
+      headers.push(
+        'Set-Cookie: bl_return=' +
+          req.returnKey +
+          '; Path=' +
+          path +
+          '; HttpOnly; SameSite=Strict; Max-Age=7200' +
+          secure,
+      )
+    })
+  }
   // ws mirrors the HTTP server's bind error on this object before the
   // CLI can check the existing server. Leave port reuse to the launcher.
   sockets.on('error', (err) => {
@@ -33,7 +53,7 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
     if (!room.seats.some(Boolean)) all.delete(room.id)
     else sync(room)
   }
-  sockets.on('connection', (ws) => {
+  sockets.on('connection', (ws, { returnKey }) => {
     let room,
       i,
       seat,
@@ -75,7 +95,21 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
         send(ws, { type: 'error', reason })
         ws.close()
       }
-      if (m.type === 'create') {
+      const belongs = (s) => !!returnKey && s?.browser === returnKey
+      const reserved = (s) => belongs(s) && !s.ws && s.expires > Date.now()
+      if (m.type === 'create' && m.resumeHost === true && !m.challenge && returnKey) {
+        // A fresh Play Breakline tab has no room fragment. Only resume the
+        // last active duel hosted by this browser, never a solo practice room.
+        const matches = [...all.values()].filter(
+          (r) => !r.challenge && r.seats[1] && belongs(r.seats[0]),
+        )
+        room = matches
+          .filter((r) => reserved(r.seats[0]))
+          .sort((a, b) => b.seats[0].expires - a.seats[0].expires)[0]
+        if (!room && matches.some((r) => r.seats[0].ws)) return reject('Seat busy')
+      }
+      const resumeHost = !!room
+      if (!resumeHost && m.type === 'create') {
         const id = key()
         const challenge = m.challenge === true
         room = {
@@ -88,8 +122,17 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
       } else if (m.type === 'join') {
         room = all.get(m.id)
         if (!room) return reject('Room expired')
-      } else return reject('Invalid invitation')
-      i = room.seats.findIndex((s) => s && s.token === m.token)
+      } else if (!resumeHost) return reject('Invalid invitation')
+      i = resumeHost ? 0 : room.seats.findIndex((s) => s && s.token === m.token)
+      if (i < 0 && !room.challenge && returnKey) {
+        // In a two-tab game with both seats disconnected, the invite is
+        // for Player 02. Player 01 can also return from the host launcher.
+        i = room.seats.findLastIndex(reserved)
+        if (i < 0 && room.seats.every(Boolean) && room.seats.some(belongs)) {
+          room = null
+          return reject('Seat busy')
+        }
+      }
       // A fast reload can open before the previous network connection closes.
       // Keep that seat reserved. Never move a returning host into a guest slot.
       if (i >= 0 && room.seats[i].ws) {
@@ -102,6 +145,7 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
         return reject('Room full')
       }
       seat = room.seats[i] ??= { token: key() }
+      seat.browser = returnKey
       seat.ws = ws
       const other = room.seats[1 - i]
       room.game.connect(i, !!other && !other.ws)

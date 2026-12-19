@@ -1,6 +1,10 @@
 import { direction, dt, eye, trace } from './arena.js'
 import { maps } from './maps.js'
 
+// The hand releases the item and brings the previous gear back up.
+export const utilityRecoveryMs = 540
+// The practice picker can refill a pack before earlier effects have ended.
+export const atUtilityLimit = (effects, seat) => effects.filter((e) => e.owner === seat).length >= 2
 const duration = { smoke: 7, flash: 1.25, molotov: 5 }
 const radius = { smoke: 2.65, flash: 13, molotov: 2.35 }
 const ticks = (seconds) => Math.round(seconds / dt)

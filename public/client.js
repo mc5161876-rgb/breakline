@@ -32,6 +32,7 @@ import { primaryChoices } from './gear-names.js'
 import { characterPreview } from './watch.js'
 import { challengeReplay } from './replay.js'
 import { touchControls } from './touch.js'
+import { utilityRecoveryMs, atUtilityLimit } from './utility.js'
 const $ = (id) => document.getElementById(id)
 const query = new URLSearchParams(location.search)
 const online = location.pathname.startsWith('/friends/')
@@ -188,7 +189,9 @@ const utilities =
   favorite.utilities.every((k) => ['smoke', 'flash', 'molotov'].includes(k))
     ? [...favorite.utilities]
     : ['smoke', 'flash']
-let throwing = null
+// Keep the weapon underneath the utility selected. A throw is a single
+// input edge and never becomes a held trigger when that weapon returns.
+let grenade = null
 const utilityAllowed = () =>
   state ? (state.phase === 'countdown' ? state.config : state.next).grenades : grenadeRule.checked
 grenadeRule.onchange = () => {
@@ -268,7 +271,21 @@ const clear = () => {
   keys = pressed = 0
   arrows.clear()
   down = tap = swingPressed = reloadPressed = false
-  throwing = null
+  // Clear the held item for the other player before the menu or another
+  // tab takes focus and movement ticks stop.
+  if (grenade && !grenade.until && connected && state)
+    send({
+      type: 'move',
+      epoch: state.epoch,
+      seq: ++seq,
+      k: 0,
+      yaw,
+      pitch,
+      knife: !!scene.view?.knife,
+      karambit: !!scene.view?.karambit,
+      sidearm: !!scene.view?.sidearm,
+    })
+  cancelUtility()
 }
 function returnToMenu() {
   unlock()
@@ -474,7 +491,9 @@ function display() {
   menu.classList.toggle('room', !!s || !!room)
   $('extras').hidden = !s || !connected || !!s.challenge
   $('leave').hidden = !s || !connected
-  $('invite').hidden = !connected || !waiting || !!s?.practice || !!s?.challenge
+  const shareReturnLink = online && phase === 'paused' && !!s?.online?.[me]
+  $('invite').hidden =
+    !connected || (!waiting && !shareReturnLink) || !!s?.practice || !!s?.challenge
   menu.toggleAttribute('data-inviting', online && !$('invite').hidden)
   $('action').disabled = false
   let title = 'Breakline',
@@ -531,7 +550,9 @@ function display() {
     type = 'Private room'
     sub = retrySeatUntil
       ? 'Waiting for your previous connection to close. Your seat is reserved.'
-      : 'Waiting for the game server…'
+      : online && state
+        ? 'Trying to reconnect automatically. Keep the host’s launcher open. If hosting ended, ask for a fresh link.'
+        : 'Waiting for the game server…'
     button = 'Back to start'
     action = home
   } else if (s) {
@@ -584,8 +605,9 @@ function display() {
     }
     if (phase === 'paused') {
       title = 'Friend offline'
-      sub =
-        'Their seat is reserved for 60 seconds. They can rejoin in the original tab. Your score is saved.'
+      sub = online
+        ? 'Send them the room link again. They have 60 seconds to reopen it in the same browser and keep the score.'
+        : 'Their seat is reserved for 60 seconds. They can rejoin in the original tab. Your score is saved.'
       button = 'Waiting for friend'
       $('action').disabled = true
     }
@@ -711,7 +733,7 @@ function display() {
             !freeCursor.checked &&
             !clickToLook &&
             ['warmup', 'live'].includes(phase)
-          ? isSniper(world.dataset.look)
+          ? !grenade && isSniper(world.dataset.look)
             ? controls.hints('zoom') + ' to toggle zoom'
             : 'Hold right mouse to look  /  Esc for menu'
           : waiting
@@ -726,8 +748,76 @@ function display() {
                 : '',
   )
 }
+// Only guard real online duels. Explicit Leave room, the lobby and solo
+// sessions never prompt. Browsers decide whether to show the confirmation.
+let guardingMatch = false
+let graphicsLost = false
+const graphicsNotice = document.createElement('section')
+graphicsNotice.id = 'graphics-recovery'
+graphicsNotice.hidden = true
+graphicsNotice.setAttribute('role', 'alert')
+graphicsNotice.innerHTML =
+  '<strong>Restoring graphics</strong><p>Keep this tab open while the game reconnects.</p><button hidden type="button">Reload game</button>'
+document.body.append(graphicsNotice)
+let reloadHint
+const reloadGame = graphicsNotice.querySelector('button')
+reloadGame.onclick = () => {
+  protectMatch(null)
+  location.reload()
+}
+world.addEventListener('webglcontextlost', (event) => {
+  event.preventDefault()
+  graphicsLost = true
+  clearTimeout(retry)
+  unlock()
+  graphicsNotice.hidden = false
+  reloadGame.hidden = true
+  clearTimeout(reloadHint)
+  reloadHint = setTimeout(() => {
+    reloadGame.hidden = false
+  }, 4500)
+  // A lost renderer must not leave a player defenseless. During a duel the
+  // normal dropped-seat path pauses play, preserving both scores.
+  if (
+    !dead &&
+    state &&
+    !state.challenge &&
+    room &&
+    connected &&
+    ['countdown', 'live', 'result'].includes(state.phase)
+  )
+    socket.close()
+})
+world.addEventListener('webglcontextrestored', () => {
+  clearTimeout(reloadHint)
+  graphicsLost = false
+  graphicsNotice.hidden = true
+  dirty = true
+  budget = 0
+  if (!dead && !connected && socket?.readyState === WebSocket.CLOSED) connect(!room)
+  else display()
+})
+function confirmExit(e) {
+  if (dead) return
+  e.preventDefault()
+  e.returnValue = true
+}
+function protectMatch(s) {
+  const needed =
+    online &&
+    !dead &&
+    !!s &&
+    !s.challenge &&
+    !s.practice &&
+    ['countdown', 'live', 'result', 'paused'].includes(s.phase)
+  if (guardingMatch === needed) return
+  guardingMatch = needed
+  if (needed) addEventListener('beforeunload', confirmExit)
+  else removeEventListener('beforeunload', confirmExit)
+}
 function home() {
   dead = true
+  protectMatch(null)
   clearTimeout(retry)
   send({ type: 'leave' })
   socket?.close()
@@ -749,7 +839,12 @@ function connect(create = false) {
     requestedRoom = quickStart && create
     send(
       create
-        ? { type: 'create', map: mapId, challenge: challengeRequested }
+        ? {
+            type: 'create',
+            map: mapId,
+            challenge: challengeRequested,
+            resumeHost: quickStart && !challengeRequested,
+          }
         : { type: 'join', id: room, token: seatToken },
     )
   }
@@ -782,7 +877,7 @@ function connect(create = false) {
       $('link').value = location.href
     }
     if (m.type === 'error') {
-      if (m.reason === 'Seat busy' && seatToken) {
+      if (m.reason === 'Seat busy' && (seatToken || online)) {
         // Give a previous transport one full heartbeat window to disappear.
         retrySeatUntil ||= performance.now() + 13000
         if (performance.now() < retrySeatUntil) return
@@ -804,12 +899,13 @@ function connect(create = false) {
     unlock()
     // A create may have succeeded even if its response was lost. Without a
     // room ID we can only create another room, so let the host choose to retry.
-    if (requestedRoom && !room && !dead) {
+    if (requestedRoom && !room && !dead && !retrySeatUntil) {
       dead = true
       warning = 'Room not confirmed'
     }
     display()
-    if (!dead) retry = setTimeout(() => connect(!room), retrySeatUntil ? 500 : 1200)
+    if (!dead && !graphicsLost)
+      retry = setTimeout(() => connect(!room), retrySeatUntil ? 500 : 1200)
   }
 }
 function update(m, firstSnapshot) {
@@ -832,6 +928,14 @@ function update(m, firstSnapshot) {
     arrived = performance.now()
   replay.observe(m)
   sound.update(m, old, me)
+  if (
+    grenade &&
+    (m.epoch !== old?.epoch ||
+      !['warmup', 'live'].includes(m.phase) ||
+      !m.config.grenades ||
+      (!grenade.until && p.utilities[grenade.slot] !== grenade.kind))
+  )
+    cancelUtility()
   if (m.epoch !== old?.epoch) {
     scope.close(true)
     viewRecoil = viewRecoilYaw = 0
@@ -878,6 +982,14 @@ function update(m, firstSnapshot) {
   received = performance.now()
   remote.observe(m, me, arrived, firstSnapshot)
   state = m
+  protectMatch(m)
+  if (grenade && !grenade.until) {
+    const full = atUtilityLimit(m.effects, me)
+    if (full !== grenade.full) {
+      grenade.full = full
+      utilityChanged()
+    }
+  }
   if (challengeRequested && m.challenge && m.phase === 'ready' && !old) {
     challengeRequested = false
     enter()
@@ -1000,6 +1112,7 @@ document.addEventListener('pointerlockchange', () => {
 function toggleScope() {
   if (
     !active ||
+    grenade ||
     !scene.view ||
     scene.view.knife ||
     scene.view.sidearm ||
@@ -1151,14 +1264,48 @@ setMap(mapId)
 function slot() {
   return scene.view.knife ? 2 : scene.view.sidearm ? 1 : 0
 }
-function equipSlot(next, curved = scene.view.karambit) {
-  const prev = slot()
-  if (prev === next && (next !== 2 || scene.view.karambit === curved)) return
+function clearTrigger() {
   down = tap = swingPressed = reloadPressed = false
   for (const code of controls.slots('fire')) held.delete(code)
   held.delete('Touch:fire')
   scope.close(true)
   kickAt = -500
+}
+function utilityChanged() {
+  if (grenade) world.dataset.utility = grenade.kind
+  else delete world.dataset.utility
+  world.toggleAttribute('data-throwing', !!grenade?.until)
+  if (scene.view && state) showLook(false)
+  else if (touch.enabled) touch.gear(null, false, false, null, grenade)
+}
+function cancelUtility() {
+  if (!grenade) return
+  grenade = null
+  scene.view?.holdUtility(null)
+  utilityChanged()
+}
+function equipUtility(index) {
+  const kind = state.players[me].utilities[index]
+  if (
+    !kind ||
+    grenade?.until ||
+    grenade?.slot === index ||
+    !['warmup', 'live'].includes(state.phase)
+  )
+    return
+  clearTrigger()
+  sound.cancelInspect()
+  grenade = { slot: index, kind, until: 0, seq: 0, full: atUtilityLimit(state.effects, me) }
+  scene.view?.holdUtility(kind)
+  sound.play('equip')
+  utilityChanged()
+}
+function equipSlot(next, curved = scene.view.karambit) {
+  if (grenade?.until) return
+  cancelUtility()
+  const prev = slot()
+  if (prev === next && (next !== 2 || scene.view.karambit === curved)) return
+  clearTrigger()
   if (next === 2) scene.view.setKnife(true, performance.now(), curved)
   else if (next === 1) scene.view.setSidearm(true)
   else if (prev === 2) scene.view.setKnife(false, performance.now(), curved)
@@ -1184,6 +1331,7 @@ function showLook(sync = true) {
       knife,
       !sidearm && !knife && isSniper(style),
       knife ? (karambit ? 'primary' : 'karambit') : sidearm ? 'knife' : 'handgun',
+      grenade,
     )
   const heading = knife
     ? world.dataset.look + '   /   +' + state.config.knifeBoost + '% run speed'
@@ -1217,10 +1365,20 @@ function showLook(sync = true) {
   const tools =
     hint('primary') + ' Primary   ' + hint('handgun') + ' Glock   ' + hint('knife') + ' Knife'
   const pickHint = canChoose() ? '   ·   ' + hint('loadout') + ' Loadout' : ''
-  text(
-    'look',
-    heading + '\n' + tools + '\n' + action + '  ·  ' + hint('inspect') + ' Inspect' + pickHint,
-  )
+  if (grenade) {
+    const name = grenade.kind[0].toUpperCase() + grenade.kind.slice(1)
+    const prompt = grenade.until
+      ? 'Thrown'
+      : (grenade.full ? '2 active · Wait' : hint('fire') + ' Throw') +
+        '   ·   ' +
+        hint('swap') +
+        ' Cancel'
+    text('look', name + '   /   Grenade\n' + prompt + '\n' + tools)
+  } else
+    text(
+      'look',
+      heading + '\n' + tools + '\n' + action + '  ·  ' + hint('inspect') + ' Inspect' + pickHint,
+    )
   $('look').hidden = false
   if (active && dragMode) display()
 }
@@ -1261,6 +1419,16 @@ refreshHints()
 function primary() {
   sound.cancelInspect()
   if (!active || !['warmup', 'live'].includes(state.phase)) return
+  if (grenade) {
+    if (grenade.until || grenade.full) return
+    const now = performance.now()
+    grenade.until = now + utilityRecoveryMs
+    grenade.yaw = yaw
+    grenade.pitch = pitch
+    scene.view?.throwUtility(grenade.kind, now)
+    utilityChanged()
+    return
+  }
   if (scene.view?.knife) {
     if (scene.view.swing(performance.now())) {
       swingPressed = true
@@ -1298,19 +1466,13 @@ function press(code, id = controls.action(code)) {
     if (['live', 'warmup'].includes(state.phase)) pressed |= keyBits[id]
     return
   }
-  if (active && (id === 'utility1' || id === 'utility2')) {
-    const index = id === 'utility1' ? 0 : 1
-    if (
-      ['warmup', 'live'].includes(state.phase) &&
-      state.players[me].utilities[index] &&
-      throwing === null
-    ) {
-      scope.close()
-      scene.view?.cancelGesture()
-      throwing = index
-      sound.play('equip')
-    }
-    return
+  if (active && (id === 'utility1' || id === 'utility2'))
+    return equipUtility(id === 'utility1' ? 0 : 1)
+  if (grenade) {
+    if (id === 'swap' && !grenade.until) return cancelUtility()
+    if (['reload', 'inspect', 'suppressor'].includes(id)) return
+    if (!scene.view && ['knife', 'karambit', 'primary', 'handgun'].includes(id))
+      return cancelUtility()
   }
   if (active && id === 'zoom') return toggleScope()
   if (active && state.practice && id === 'target') {
@@ -1568,7 +1730,7 @@ function cycleProgress(p, now) {
   return Math.min(0.999, 1 - (p.cycle - elapsed) / cycleTicks)
 }
 function drawAmmo(p, progress, cycle) {
-  $('ammo').hidden = !!camera || !!scene.view?.knife
+  $('ammo').hidden = !!camera || !!scene.view?.knife || !!grenade
   if ($('ammo').hidden) return
   const loading = progress < 1
   const sniper = isSniper(world.dataset.look)
@@ -1602,6 +1764,7 @@ let lobbyTime = 0,
   lastPan = -Infinity
 function frame(now) {
   requestAnimationFrame(frame)
+  if (graphicsLost) return
   const elapsed = Math.max(0, Math.min(0.1, (now - lastFrame) * 0.001))
   budget = Math.min(budget + elapsed, 0.1)
   lastFrame = now
@@ -1632,6 +1795,10 @@ function frame(now) {
     return
   }
   scope.step(elapsed)
+  if (grenade?.seq && now >= grenade.until && state.players[me].seq >= grenade.seq) {
+    grenade = null
+    utilityChanged()
+  }
   while (budget >= dt) {
     budget -= dt
     if (!active || !connected || !['live', 'warmup'].includes(state.phase)) continue
@@ -1640,7 +1807,7 @@ function frame(now) {
       turning = Math.min(1, turning + dt / 0.36)
       turn(dt * (0.16 + 1.65 * turning * turning))
     }
-    const knife = !!scene.view?.knife
+    const knife = !grenade && !!scene.view?.knife
     const cmd = {
       type: 'move',
       epoch: state.epoch,
@@ -1649,13 +1816,16 @@ function frame(now) {
       pitch,
       k: keys | pressed,
       knife,
-      sidearm: !!scene.view?.sidearm,
+      sidearm: !grenade && !!scene.view?.sidearm,
       scoped: scope.active && scope.zoom === magnification,
-      fire: !knife && (down || tap),
+      fire: !grenade && !knife && (down || tap),
     }
-    if (throwing !== null) {
-      cmd.throwSlot = throwing
-      throwing = null
+    if (grenade && !grenade.until) cmd.utilitySlot = grenade.slot
+    else if (grenade && !grenade.seq) {
+      cmd.throwSlot = grenade.slot
+      cmd.yaw = grenade.yaw
+      cmd.pitch = grenade.pitch
+      grenade.seq = cmd.seq
     }
     if (knife && scene.view.karambit) cmd.karambit = true
     if (swingPressed) cmd.swing = true
@@ -1666,7 +1836,7 @@ function frame(now) {
     keys &= ~16
     pending.push(cmd)
     if (pending.length > 24) pending.shift()
-    pose.yaw = yaw
+    pose.yaw = cmd.yaw
     previousStep = { x: pose.x, y: pose.y, z: pose.z }
     stepPlayer(pose, cmd.k, state.config, cmd.knife)
   }
@@ -1691,7 +1861,7 @@ function frame(now) {
       interpolateBody(rival, prior, rival, t)
     }
   }
-  const kick = shotPulse(pose.lastStyle, now - kickAt)
+  const kick = grenade ? 0 : shotPulse(pose.lastStyle, now - kickAt)
   const selected = equipped(pose, !!scene.view?.sidearm)
   const progress = reloadProgress(selected, now)
   const reloadTail = finishFraction(state.config, selected.reloadTotal)
@@ -1707,8 +1877,8 @@ function frame(now) {
       y: position.y + eye,
       z: position.z,
       zoom: scope.zoom,
-      yaw: yaw + viewRecoilYaw,
-      pitch: Math.min(1.5, pitch + viewRecoil),
+      yaw: yaw + (grenade ? 0 : viewRecoilYaw),
+      pitch: Math.min(1.5, pitch + (grenade ? 0 : viewRecoil)),
       reloadProgress: progress,
       reloadTail,
       cycleProgress: cycle,
@@ -1737,17 +1907,25 @@ function frame(now) {
   haze.style.opacity = Math.max(veil.smoke, veil.flash).toFixed(3)
   haze.style.background = veil.flash > veil.smoke ? '#f8f4dd' : '#9ba7ae'
   const pack = pose.utilities
-  if (touch.enabled) touch.inventory(pack, scope.active, !!pose.reload || reloadPressed)
+  const selectedSlot = grenade && !grenade.until ? grenade.slot : null
+  if (touch.enabled)
+    touch.inventory(pack, scope.active, !!pose.reload || reloadPressed, selectedSlot)
   $('utilities').hidden = !!camera || !pack.length
   if (pack.length)
     text(
       'utilities',
       pack
-        .map((kind, i) => hint(i ? 'utility2' : 'utility1') + ' ' + (kind ?? 'Used'))
+        .map(
+          (kind, i) =>
+            hint(i ? 'utility2' : 'utility1') +
+            ' ' +
+            (kind ?? 'Used') +
+            (i === selectedSlot ? ' ✓' : ''),
+        )
         .join('    ·    '),
     )
   ctx.clearRect(0, 0, innerWidth, innerHeight)
-  const bloom = camera
+  const bloom = camera || grenade
     ? 0
     : scene.view?.knife
       ? pose.bloom

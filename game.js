@@ -1,7 +1,7 @@
 import { protocol } from './public/build.js'
 import { advanceStride, walkBit } from './public/gait.js'
 import { primaryChoices } from './public/gear-names.js'
-import { throwUtility, advanceUtility } from './public/utility.js'
+import { throwUtility, advanceUtility, utilityRecoveryMs, atUtilityLimit } from './public/utility.js'
 import { maps, armorSpots } from './public/maps.js'
 import { applyKick, recoverKick, damageFor, shotBloom } from './public/balance.js'
 import { dt, spawn, trace, validMap } from './public/arena.js'
@@ -36,6 +36,8 @@ const player = (i, config, style, map) => ({
   hp: 100,
   armor: 0,
   utilities: [],
+  utility: null,
+  throwRecovery: 0,
   regenWait: 0,
   knife: false,
   sidearm: false,
@@ -97,6 +99,7 @@ export class Game {
   }
   disconnect(i) {
     this.online[i] = false
+    this.players[i].utility = null
     this.stopBurst(i)
     this.ready = [false, false]
     // Keep a finished scoreboard, but discard votes sent before a departure.
@@ -157,6 +160,8 @@ export class Game {
   }
   refreshUtilities() {
     this.players.forEach((p, i) => {
+      p.utility = null
+      p.throwRecovery = 0
       p.utilities = this.config.grenades ? [...this.picks[i]] : []
     })
   }
@@ -255,7 +260,13 @@ export class Game {
       : isSniper(this.appearance[i]?.style)
         ? sniperCapacity
         : this.config.capacity
-    if (!p.knife && !slot.reload && (slot.ammo < limit || this.phase === 'warmup'))
+    if (
+      !p.knife &&
+      !p.utility &&
+      !p.throwRecovery &&
+      !slot.reload &&
+      (slot.ammo < limit || this.phase === 'warmup')
+    )
       this.startReload(i)
   }
   input(i, m) {
@@ -290,7 +301,10 @@ export class Game {
       )
         return
       this.picks[i] = [...m.picks]
-      if (this.config.grenades) this.players[i].utilities = [...m.picks]
+      if (this.config.grenades) {
+        this.players[i].utilities = [...m.picks]
+        this.players[i].utility = null
+      }
       return
     }
     if (m.type === 'appearance') {
@@ -390,6 +404,7 @@ export class Game {
       karambit: m.knife === true && m.karambit === true,
       swing: m.knife === true && m.swing === true,
       reload: m.reload === true,
+      utilitySlot: m.utilitySlot === 0 || m.utilitySlot === 1 ? m.utilitySlot : null,
       throwSlot: m.throwSlot === 0 || m.throwSlot === 1 ? m.throwSlot : null,
       fire: m.fire === true,
       scoped: m.scoped === true,
@@ -397,6 +412,7 @@ export class Game {
   }
   finish(i) {
     this.effects = []
+    for (const p of this.players) p.utility = null
     this.stopBurst(0)
     this.stopBurst(1)
     this.winner = i
@@ -427,6 +443,7 @@ export class Game {
     this.players.forEach((p, i) => {
       const m = commands[i]
       if (this.cool[i] > 0) this.cool[i]--
+      if (p.throwRecovery > 0) p.throwRecovery--
       if (p.shot && p.shotAge < 60) p.shotAge++
       recoverKick(p)
       if (p.cycle > 0) p.cycle--
@@ -442,7 +459,16 @@ export class Game {
         p.reloadTotal = 0
       }
       if (m) {
-        if (m.knife || m.sidearm) this.stopBurst(i)
+        // Derive the visible item from this seat's inventory. A slot change
+        // must also stop a burst that would fire on its own between packets.
+        p.utility =
+          this.config.grenades && !p.throwRecovery && m.utilitySlot !== null
+            ? (p.utilities[m.utilitySlot] ?? null)
+            : null
+        if (p.utility || p.throwRecovery || (this.config.grenades && m.throwSlot !== null)) {
+          this.stopBurst(i)
+          m.fire = m.swing = m.knife = m.karambit = m.sidearm = m.reload = false
+        } else if (m.knife || m.sidearm) this.stopBurst(i)
         if (!m.knife || p.karambit !== m.karambit) p.swing = 0
         p.sidearm = m.sidearm
         p.karambit = m.karambit
@@ -457,14 +483,15 @@ export class Game {
         if (
           this.config.grenades &&
           m &&
+          !p.throwRecovery &&
           m.throwSlot !== null &&
           p.utilities[m.throwSlot] &&
-          this.effects.filter((e) => e.owner === i).length < 2
+          !atUtilityLimit(this.effects, i)
         ) {
-          this.stopBurst(i)
           throwUtility(this, i, p.utilities[m.throwSlot])
           p.utilities[m.throwSlot] = null
-          m.fire = false
+          p.utility = null
+          p.throwRecovery = Math.round(utilityRecoveryMs / (1000 * dt))
         }
       }
     })
