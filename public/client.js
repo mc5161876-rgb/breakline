@@ -403,6 +403,12 @@ function canChoose() {
 }
 function openPicker() {
   if (!canChoose() || picking || document.querySelector('dialog[open]')) return
+  // Show the new weapon in the loadout preview instead of keeping the
+  // low camera and hidden hands from the previous match.
+  if (state?.phase === 'match') {
+    clearTimeout(revealResults)
+    ending = null
+  }
   picking = true
   if (active && state.phase === 'warmup') clear()
   if (state?.phase === 'warmup') syncUtilities()
@@ -495,11 +501,11 @@ function display() {
   $('aim').hidden = $('hud').hidden = !playing || picking || watch.active
   $('hud').toggleAttribute('data-final', showing)
   $('recap').hidden = !showing
+  $('hud').toggleAttribute('data-lost', !!showing && ending.report.down)
   if (showing) {
     const { title, detail, down } = ending.report
     text('outcome', title)
     text('finisher', detail)
-    $('hud').toggleAttribute('data-lost', down)
     $('aim').hidden = down
   }
   touch.show(!$('hud').hidden && !showing, !!camera, s?.practice)
