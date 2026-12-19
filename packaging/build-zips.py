@@ -44,7 +44,7 @@ FONTS = tuple('files/barlow-condensed-latin-' + weight + '.woff2'
 ENTRY_POINTS = ('server.js', 'online.js', 'desktop.js', 'tunnel-client.js')
 ROOT_JS = re.compile(r'[A-Za-z0-9_-]+\.js')
 LOCAL_IMPORT = re.compile(r"""(?:\bfrom\s+|\bimport\s*(?:\(\s*)?)['"](\./[^'"]+\.js)['"]""")
-PUBLIC = re.compile(r'(?:index\.html|[a-z0-9_-]+\.(?:js|css|png|glb)|footsteps\.wav|'
+PUBLIC = re.compile(r'(?:index\.html|[a-z0-9_-]+\.(?:js|css|png|glb)|ridge-(?:grass|trail|granite)\.jpg|footsteps\.wav|'
                     r'ambience-(?:highline|mercato|spillway)\.m4a)')
 EXCLUDE = re.compile(r'^(?:listen|review|test|fixture|debug|bench|sample|qa)(?:[._-]|$)', re.I)
 NOTICE = re.compile(r'[A-Za-z0-9][A-Za-z0-9 ._+-]*\.(?:txt|md)', re.I)

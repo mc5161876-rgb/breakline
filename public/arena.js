@@ -1,3 +1,4 @@
+import { hitRock, rockSupport } from './outcrop.js'
 import { ridgeHeight, ridgeTrace } from './ridgeline.js'
 import { maps } from './maps.js'
 import { headCenter } from './pose.js'
@@ -50,7 +51,8 @@ function floor(x, z, map, feet) {
   for (const b of boxes) {
     // Touching a ceiling from underneath can never make it a floor.
     if (b.y >= feet + bodyHeight - 1e-8) continue
-    if (overlap(x, z, b)) y = Math.max(y, b.y + b.h)
+    if (overlap(x, z, b))
+      y = Math.max(y, b.material === 'rock' ? rockSupport(b, x, z, radius) : b.y + b.h)
   }
   return y
 }
@@ -186,7 +188,8 @@ function ray(o, d, b) {
     near = Math.max(near, Math.min(a, c))
     far = Math.min(far, Math.max(a, c))
   }
-  return near <= far ? near : Infinity
+  if (near > far) return Infinity
+  return b.material === 'rock' ? hitRock(b, o, d) : near
 }
 // Scale the ray into a unit sphere for a rounded head, equally sized for both seats.
 function headRay(o, d, center) {

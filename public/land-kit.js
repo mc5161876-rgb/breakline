@@ -1,3 +1,4 @@
+import { ridgeMap, ridgeFinish } from './ridge-finish.js'
 import * as T from './three.js'
 import { canvas, texture, surface, seeded } from './land-surface.js'
 
@@ -110,7 +111,10 @@ export function kit(group, keep = (_, paint) => paint()) {
       pos.push(point.x, point.y, point.z)
       norm.push(normal.x, normal.y, normal.z)
       const light = geo === cube && position.getY(i) < 0 && h > 0.5 ? 0.76 : 1
-      rgb.push(color.r * light, color.g * light, color.b * light)
+      const vertex = geo.attributes.color
+      if (vertex)
+        rgb.push(color.r * vertex.getX(i), color.g * vertex.getY(i), color.b * vertex.getZ(i))
+      else rgb.push(color.r * light, color.g * light, color.b * light)
       // Distances to each edge of the original face survive batching.
       if (type === 'cast' || type === 'steel') {
         if (geo === cube) {
@@ -193,11 +197,14 @@ export function kit(group, keep = (_, paint) => paint()) {
       geo.setIndex(idx)
       const sign = type === 'sign',
         metal = type === 'steel'
-      const map = sign
-        ? texture(signs)
-        : ['far', 'glass'].includes(type)
-          ? null
-          : keep(type, () => surface(type))
+      const ridge = type === 'trail' || type === 'granite'
+      const map = ridge
+        ? keep('ridge-' + type, () => ridgeMap(type))
+        : sign
+          ? texture(signs)
+          : ['far', 'glass'].includes(type)
+            ? null
+            : keep(type, () => surface(type))
       const mat = new T.MeshStandardMaterial({
         map,
         vertexColors: true,
@@ -205,6 +212,7 @@ export function kit(group, keep = (_, paint) => paint()) {
         metalness: metal ? 0.21 : 0,
         alphaTest: sign ? 0.35 : 0,
       })
+      if (ridge) ridgeFinish(mat, type, keep)
       if (map?.isDataTexture) {
         mat.normalMap = map
         if (rim.length) mat.defines.LAND_EDGES = 1
@@ -228,5 +236,5 @@ export function kit(group, keep = (_, paint) => paint()) {
     }
     batches.clear()
   }
-  return { add, box, pipe, label, local, finish, rand }
+  return { add, box, pipe, label, local, finish, rand, group, currentTransform: () => frame }
 }

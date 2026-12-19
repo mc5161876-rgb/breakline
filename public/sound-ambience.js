@@ -2,6 +2,20 @@
 // independent swells run past the loop boundary without a repeating beat.
 // Each band holds frequency, resonance, level, swell rate and depth.
 const bands = {
+  // Air in the flues and the narrow whine of a loose window seal.
+  hollow: [
+    [122, .91, .023, .095, .41],
+    [374, 8.7, .014, .064, .78],
+    [784, 26, .011, .108, .92],
+    [2260, 3.2, .003, .29, .32],
+  ],
+  // A quiet ventilation motor with a pair of upper harmonics.
+  blackout: [
+    [120, 4.1, .029, .08, .24],
+    [239, 8.2, .014, .149, .4],
+    [601, 18, .008, .093, .32],
+    [3180, 1.3, .0023, .19, .24],
+  ],
   spillway: [
     [185, 0.86, 0.021, 0.127, 0.61], // distant surf
     [1250, 0.86, 0.006, 0.143, 0.86],

@@ -91,6 +91,7 @@ function onGrate(x, z) {
 export function footing(mapId, p, foot) {
   const map = maps[mapId]
   if (map?.terrain) return boxTop(map, p) ?? 'gravel'
+  if (mapId === 'hollow') return 'wood'
   if (map?.interior) return boxTop(map, p) ?? 'tile'
   if (!map?.deck) return 'concrete'
   const { x, z } = contact(p, foot)

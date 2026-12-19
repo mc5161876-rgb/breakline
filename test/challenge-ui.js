@@ -155,7 +155,7 @@ try {
   await home('mercato')
   console.log('Completed-result reload, retry, selection and return to lobby passed')
 
-  for (const map of ['highline', 'summit', 'breakwater', 'flare', 'canopy', 'vault', 'ridgeline', 'spillway']) {
+  for (const map of ['highline', 'summit', 'breakwater', 'flare', 'canopy', 'vault', 'ridgeline', 'blackout', 'hollow', 'spillway']) {
     const free = map === 'spillway'
     await page.setChecked('#free-cursor', free)
     await start(map)
@@ -167,7 +167,7 @@ try {
     await page.waitForFunction(() => !document.pointerLockElement)
     await home(map, free)
   }
-  console.log('Verified all nine arena selections and clean returns to the main menu')
+  console.log('Verified all eleven arena selections and clean returns to the main menu')
 } finally {
   await done()
 }

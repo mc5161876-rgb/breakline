@@ -10,13 +10,13 @@
 
 Players join Alpha and Bravo in turn, starting with the host on Alpha. Look for numbered markers above teammates. After an elimination you can follow a surviving teammate until the next round. First to five wins by default. Everyone can vote for a rematch.
 
-All nine arenas work at every size. Try these first.
+All eleven arenas work at every size. Try these first.
 
 | Mode | Arenas |
 | --- | --- |
 | 1v1 | Flare for the refinery tower, Mercato for tight alleys, Spillway for a quick duel |
-| 2v2 | Canopy for greenhouse crossfire, Highline for rail lanes |
-| 3v3 | Vault for bank corridors and a back route around the safe, Summit for the bridge |
+| 2v2 | Hollow for an abandoned mansion with raised library galleries, Canopy for greenhouse crossfire, Highline for rail lanes |
+| 3v3 | Blackout for hospital wards and operating rooms, Vault for bank corridors and a back route around the safe, Summit for the bridge |
 | 4v4 | Ridgeline for uneven hilltops and a low crossing, Breakwater for long port lanes |
 
 After an elimination, the final shot plays out from your side of the fight. The recap shows the weapon, hit location and distance for gunfire. The next round starts on the same schedule. The final match recap can be skipped with Enter or Escape. System reduced-motion settings tone down the camera movement.
@@ -47,7 +47,14 @@ Open **Game → Extras → Play Solo**. Choose **Practice solo** for a stationar
 | --- | --- |
 | ![Summit observatory](public/arena-summit.png) | ![Breakwater container port](public/arena-breakwater.png) |
 | Cross the high bridge to grab armor or flank underneath. | Take the elevated quays or cut between the container stacks for armor. |
-| Balanced routes | Short alleys and a bridge | Longer lanes and raised paths |
+
+| Flare | Canopy | Vault |
+| --- | --- | --- |
+| ![Flare refinery](public/arena-flare.png) | ![Canopy glasshouse](public/arena-canopy.png) | ![Vault bank](public/arena-vault.png) |
+
+| Ridgeline | Blackout | Hollow |
+| --- | --- | --- |
+| ![Ridgeline mountain pass](public/arena-ridgeline.png) | ![Blackout hospital](public/arena-blackout.png) | ![Hollow mansion](public/arena-hollow.png) |
 
 ## Controls
 

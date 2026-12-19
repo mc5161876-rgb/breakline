@@ -12,6 +12,27 @@ export const fov = 72
 export function viewsFor(id) {
   if (id === 'spillway') return views
   const { deck, spawnX, spawnZ } = maps[id]
+  if (id === 'hollow' || id === 'blackout') {
+    const home = id === 'hollow'
+    return [
+      { name: 'South entrance', x: -spawnX, y: 1.62, z: spawnZ, yaw: -0.42, pitch: 0 },
+      home
+        ? { name: 'West gallery', x: -8, y: 3.37, z: -0.9, yaw: -1.72, pitch: -0.18 }
+        : { name: 'Operating room', x: -15, y: 1.62, z: 3, yaw: -0.6, pitch: -0.08 },
+      {
+        name: home ? 'Ballroom' : 'Ward',
+        x: 0,
+        y: 1.62,
+        z: 0,
+        yaw: home ? Math.PI : -1.5,
+        pitch: 0.09,
+      },
+      home
+        ? { name: 'East gallery', x: 8, y: 3.37, z: 0.9, yaw: 1.42, pitch: -0.18 }
+        : { name: 'Cold storage', x: 13, y: 1.62, z: -4.6, yaw: -2.53, pitch: 0.02 },
+      { name: 'North entrance', x: spawnX, y: 1.62, z: -spawnZ, yaw: 2.75, pitch: 0 },
+    ]
+  }
   if (id === 'vault' || id === 'ridgeline') {
     const points =
       id === 'vault'
@@ -74,6 +95,8 @@ export function viewsFor(id) {
 }
 
 const plazas = {
+  hollow: { x: 4.25, y: 2.15, z: 2.44, yaw: 1.04, pitch: 0.13, fov: 64 },
+  blackout: { x: -1.15, y: 1.68, z: 20.2, yaw: -0.08, pitch: 0.05, fov: 59 },
   vault: { x: -3, y: 2.3, z: -1, yaw: -1.62, pitch: 0.04, fov: 56 },
   ridgeline: { x: 16, y: 11, z: 18, yaw: 0.78, pitch: -0.25, fov: 55 },
   flare: { x: -11.5, y: 7.2, z: 13.7, yaw: -0.67, pitch: -0.13, fov: 57 },

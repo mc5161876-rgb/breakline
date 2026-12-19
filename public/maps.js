@@ -1,5 +1,7 @@
 import { ridgeline } from './ridgeline.js'
 import { vault } from './vault.js'
+import { hollow } from './hollow.js'
+import { blackout } from './blackout.js'
 import { flare } from './flare.js'
 import { canopy } from './canopy.js'
 import { summit } from './summit.js'
@@ -107,10 +109,14 @@ export const maps = {
   canopy: canopy(layout),
   vault: vault(),
   ridgeline: ridgeline(),
+  blackout: blackout(),
+  hollow: hollow(),
 }
 
 // A contested pickup, collected only at the specified walking level.
 export const armorSpots = {
+  blackout: { x: 0, y: 0, z: 0 },
+  hollow: { x: 0, y: 0, z: 0 },
   vault: { x: 0, y: 0, z: 0 },
   ridgeline: { x: 0, y: 0, z: 0 },
   flare: { x: 0, y: maps.flare.deck.top, z: 0 },

@@ -19,6 +19,7 @@ async function gameFiles() {
     if (!file.isFile() || name.startsWith('listen')) continue
     if (
       /^[a-z0-9-]+\.(js|css|glb|png)$/.test(name) ||
+      /^ridge-(grass|trail|granite)\.jpg$/.test(name) ||
       /^ambience-(mercato|spillway|highline)\.m4a$/.test(name) ||
       name === 'footsteps.wav'
     )

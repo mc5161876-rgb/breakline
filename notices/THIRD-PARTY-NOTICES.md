@@ -18,6 +18,14 @@ These notices cover the listed components of the game. Each license applies to i
 - The polygon interior-point helper is a port from [Paper.js](https://github.com/paperjs/paper.js/blob/develop/src/path/PathItem.Boolean.js) by Jürg Lehni and Jonathan Puckey. [MIT license](paperjs-MIT.txt)
 - The ray-to-segment distance helper draws on [Geometric Tools](https://github.com/pmjoniak/GeometricTools/blob/master/GTEngine/Include/Mathematics/GteDistRaySegment.h). David Eberly, Geometric Tools, Redmond WA 98052. Copyright (c) 1998-2018. [Boost Software License 1.0](Geometric-Tools-BSL-1.0.txt)
 
+## Ridgeline textures
+
+The terrain and stone shaders use three local 1K diffuse textures from [Poly Haven](https://polyhaven.com/license) under [CC0 1.0 Universal](CC0-1.0.txt).
+
+- [Grass Path 2](https://polyhaven.com/a/grass_path_2) for gravel and trail detail
+- [Rocky Terrain 02](https://polyhaven.com/a/rocky_terrain_02) for the grassy slopes
+- [Rock Face 03](https://polyhaven.com/a/rock_face_03) for weathered stone
+
 ## Characters and recordings
 
 The following source assets are credited under [CC0 1.0 Universal](CC0-1.0.txt).

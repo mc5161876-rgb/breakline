@@ -19,8 +19,16 @@ function sky(group, sun, alpine, market, time, desert, garden) {
       field: { value: map },
       time,
       source: { value: sun.position.clone().normalize() },
-      horizon: { value: new T.Color(desert ? 0xffb06e : garden ? 0xdff5d4 : market ? 0xffe2bb : alpine ? 0xe0f1ff : 0xfff1d7) },
-      zenith: { value: new T.Color(desert ? 0x664658 : garden ? 0x1782a1 : market ? 0x308fbe : alpine ? 0x175b9c : 0x105798) },
+      horizon: {
+        value: new T.Color(
+          desert ? 0xffb06e : garden ? 0xdff5d4 : market ? 0xffe2bb : alpine ? 0xe0f1ff : 0xfff1d7,
+        ),
+      },
+      zenith: {
+        value: new T.Color(
+          desert ? 0x664658 : garden ? 0x1782a1 : market ? 0x308fbe : alpine ? 0x175b9c : 0x105798,
+        ),
+      },
       warmth: { value: desert ? 1 : market ? 0.96 : alpine ? 0.16 : 0.54 },
       clouds: { value: market ? 0.35 : alpine ? 0.63 : 0.88 },
     },
@@ -160,8 +168,11 @@ export function horizon(group, map, sun, hemi) {
   const scene = group.parent
   const alpine = map.id === 'highline' || map.id === 'summit',
     market = map.id === 'mercato'
-  const desert = map.id === 'flare', garden = map.id === 'canopy'
-  scene.background = new T.Color(desert ? 0xffc18e : garden ? 0xd5e8ce : market ? 0xffe4c6 : alpine ? 0xc1d8e9 : 0xd3e3ec)
+  const desert = map.id === 'flare',
+    garden = map.id === 'canopy'
+  scene.background = new T.Color(
+    desert ? 0xffc18e : garden ? 0xd5e8ce : market ? 0xffe4c6 : alpine ? 0xc1d8e9 : 0xd3e3ec,
+  )
   scene.fog = new T.Fog(
     scene.background,
     market ? 10 : alpine ? 16 : 13,
@@ -171,7 +182,14 @@ export function horizon(group, map, sun, hemi) {
   sun.color.set(market ? 0xffd599 : alpine ? 0xffefd1 : 0xffeccb)
   sun.intensity = market ? 3.68 : alpine ? 3.18 : 3.04
   sun.shadow.radius = 1.5
-  const r = map.depth > 48 ? Math.ceil(Math.hypot(map.width, map.depth) / 2) + 1 : alpine ? 32 : market ? 22 : 26
+  const r =
+    map.depth > 48
+      ? Math.ceil(Math.hypot(map.width, map.depth) / 2) + 1
+      : alpine
+        ? 32
+        : market
+          ? 22
+          : 26
   Object.assign(sun.shadow.camera, { left: -r, right: r, bottom: -r, top: r, near: 0.2, far: 96 })
   sun.shadow.camera.updateProjectionMatrix()
   hemi.color.set(alpine ? 0xb7d9ff : market ? 0xfff2e6 : 0xc0e0ff)
@@ -195,6 +213,17 @@ export function horizon(group, map, sun, hemi) {
     hemi.intensity = 2.15
     hemi.groundColor.set(0xc3b59e)
     hemi.color.set(0xfff1df)
+  }
+  if (map.id === 'hollow' || map.id === 'blackout') {
+    const manor = map.id === 'hollow'
+    scene.fog.color.set(manor ? 0x344462 : 0x2c4347)
+    scene.fog.near = 3
+    scene.fog.far = manor ? 36 : 45
+    sun.color.set(manor ? 0xc0d8ff : 0xbce9f0)
+    sun.intensity = 0.65
+    hemi.color.set(manor ? 0xbddcff : 0xd0f3f5)
+    hemi.groundColor.set(manor ? 0xb7acaa : 0x9eaeb2)
+    hemi.intensity = manor ? 1.21 : 1.12
   }
   const time = { value: 0 }
   sky(group, sun, alpine, market, time, desert, garden)

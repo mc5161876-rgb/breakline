@@ -353,7 +353,7 @@ function setMap(id) {
   document.title = 'Breakline · ' + name
   world.setAttribute('aria-label', name + ' game')
   text('map-name', name)
-  text('map-number', 'Map  /  0' + (1 + Object.keys(maps).indexOf(id)))
+  text('map-number', 'Map  /  ' + String(1 + Object.keys(maps).indexOf(id)).padStart(2, '0'))
   for (const b of $('maps').children) b.setAttribute('aria-pressed', b.dataset.map === id)
   bookmarks()
 }

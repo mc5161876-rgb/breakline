@@ -2,6 +2,8 @@
 // The covered passage in Mercato rings differently from the open square.
 const spaces = {
   ridgeline: { taps: [58, 98, 145, 206], gain: 0.11, decay: 0.46, color: 2110, wash: 0.14 },
+  hollow: { taps: [12, 24, 39, 67], gain: .17, decay: .53, color: 2130, wash: .21 },
+  blackout: { taps: [16, 31, 49, 92], gain: .21, decay: .81, color: 3230, wash: .36 },
   vault: { taps: [17, 39, 62, 85], gain: 0.21, decay: 0.67, color: 3100, wash: 0.31 },
   canopy: { taps: [25, 52, 77, 104], gain: 0.15, decay: 0.56, color: 2610, wash: 0.23 },
   flare: { taps: [32, 67, 101, 158], gain: 0.16, decay: 0.54, color: 2750, wash: 0.22 },

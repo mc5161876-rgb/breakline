@@ -1,5 +1,7 @@
 import { ridgelineScenery } from './land-ridgeline.js'
 import { vaultScenery } from './land-vault.js'
+import { hollowScenery } from './land-hollow.js'
+import { blackoutScenery } from './land-blackout.js'
 import { flareScenery } from './land-flare.js'
 import { canopyScenery } from './land-canopy.js'
 import { summitScenery } from './land-summit.js'
@@ -24,7 +26,16 @@ function ground(scene, k, map, market, alpine) {
     deck: { flat, end, inner, outer, top },
   } = map
   const type = market ? 'paving' : 'slab'
-  const floor = map.id === 'flare' ? 0xe5b979 : map.id === 'canopy' ? 0xcbbea1 : market ? 0xe7c799 : alpine ? 0xa3acb0 : 0xb8b7ae
+  const floor =
+    map.id === 'flare'
+      ? 0xe5b979
+      : map.id === 'canopy'
+        ? 0xcbbea1
+        : market
+          ? 0xe7c799
+          : alpine
+            ? 0xa3acb0
+            : 0xb8b7ae
   const edge = map.id === 'canopy' ? 0xf1dea0 : market ? 0xa64727 : 0xf8bc42
   box(0, -0.08, 0, width, 0.16, depth, floor, type)
   const shape = new T.Shape()
@@ -190,6 +201,46 @@ function ground(scene, k, map, market, alpine) {
   shade(width, depth, 0, 0, 0, rects)
 }
 
+function nightLights(scene, id) {
+  if (id !== 'hollow' && id !== 'blackout') return
+  const manor = id === 'hollow'
+  const fixtures = manor
+    ? [
+        [0, 1.35, 5.9, 0xff873a, 36, 9],
+        [0, 2, -5.8, 0xffb45e, 24, 8],
+        [0, 4.3, 0, 0xb8d6ff, 24, 10],
+        [10.8, 4, 0, 0x8fc1ff, 38, 11],
+        [-10.8, 4, 0, 0x8fc1ff, 38, 11],
+      ]
+    : [
+        [0, 4.1, 0, 0xacfcff, 54, 14],
+        [-13, 3.75, -0.85, 0x9eeafa, 38, 11],
+        [15.55, 3.24, 0, 0xff4a2c, 24, 10],
+        [0, 3.12, 12.62, 0xff5a32, 22, 10],
+        [0, 3.12, -12.62, 0xff5a32, 22, 10],
+      ]
+  const lights = fixtures.map(([x, y, z, color, power, range]) => {
+    const light = new T.PointLight(color, power, range)
+    light.position.set(x, y, z)
+    scene.add(light)
+    return light
+  })
+  return {
+    update(t) {
+      // Soft irregular changes, with no strobing or total darkness.
+      lights[0].intensity =
+        fixtures[0][4] *
+        (1 + (manor ? 0.071 : 0.041) * (Math.sin(4.3 * t) + 0.59 * Math.sin(8.41 * t)))
+    },
+    clear() {
+      for (const lamp of lights) {
+        lamp.removeFromParent()
+        lamp.dispose()
+      }
+    },
+  }
+}
+
 export function buildLandscape(scene, map, pilot, sun, hemi, keep) {
   const alpine = map.id === 'highline' || map.id === 'summit',
     market = map.id === 'mercato'
@@ -203,11 +254,16 @@ export function buildLandscape(scene, map, pilot, sun, hemi, keep) {
   else if (map.id === 'canopy') canopyScenery(k, map)
   else if (map.id === 'ridgeline') ridgelineScenery(k, map)
   else if (map.id === 'vault') vaultScenery(k, map)
+  else if (map.id === 'hollow') hollowScenery(k, map, scene)
+  else if (map.id === 'blackout') blackoutScenery(k, map, scene)
   else worksScenery(k, map, pilot, scene)
   k.finish()
   if (!map.terrain && !map.interior) decking(scene, map, keep)
   trackBed(scene, map, keep)
   const freeVolume = lightVolume(scene, map)
+  // The terrain group owns only renderable geometry. Mount local lamps on
+  // its parent so they can be removed before a delayed resource release.
+  const lamps = nightLights(scene.parent, map.id)
   const living = life(scene, map)
   const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
   // The caller owns the shared centre model and both scene lights.
@@ -215,6 +271,7 @@ export function buildLandscape(scene, map, pilot, sun, hemi, keep) {
   // Detach immediately. A map swap can release the previous materials just
   // after the next render so Three can reuse identical shader programs.
   function dispose(defer = false) {
+    lamps?.clear()
     for (const mesh of owned) mesh.removeFromParent()
     if (pilot?.parent === scene) scene.remove(pilot)
     if (defer) return release
@@ -231,6 +288,7 @@ export function buildLandscape(scene, map, pilot, sun, hemi, keep) {
   dispose.update = (now) => {
     clock.value = reduced?.matches ? 0 : now * 0.001
     living(clock.value)
+    lamps?.update(clock.value)
   }
   return dispose
 }

@@ -38,6 +38,9 @@ test('a second launcher recognizes an active game and leaves the original runnin
   })
   for (const [name, mime] of Object.entries({
     '/': 'text/html',
+    '/ridge-grass.jpg': 'image/jpeg',
+    '/ridge-trail.jpg': 'image/jpeg',
+    '/ridge-granite.jpg': 'image/jpeg',
     '/arena-mercato.png': 'image/png',
     '/footsteps.wav': 'audio/wav',
   })) {

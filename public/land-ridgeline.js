@@ -1,3 +1,5 @@
+import { pineTree } from './ridge-pines.js'
+import { boulder } from './ridge-rocks.js'
 import * as T from './three.js'
 import { ridgeHeight } from './ridgeline.js'
 import { treeLine } from './forest.js'
@@ -18,7 +20,9 @@ const sides = [-1, 1]
 // Reuse the simulation vertices and diagonal. Subdivide only for
 // color and weathering; the trail surface stays on the same triangle.
 function mountainside({ add, rand }, map) {
-  const bins = [[], [], [], [], []]
+  const indices = [],
+    blend = [],
+    normals = []
   const cols = map.width * 2 + 1,
     positions = []
   for (let j = 0; j <= map.depth * 2; j++)
@@ -26,30 +30,51 @@ function mountainside({ add, rand }, map) {
       const x = (i - map.width) / 2,
         z = (j - map.depth) / 2
       positions.push(x, ridgeHeight(x, z), z)
-      if (i === map.width * 2 || j === map.depth * 2) continue
       const idx = j * cols + i
       const weather =
-        0.5 * Math.sin(x * 1.15 + z * 0.31) + 0.36 * Math.cos(z * 1.35 + x * 0.45) + 0.4 * rand()
+        0.46 * Math.sin(0.67 * x + 0.33 * z) +
+        0.4 * Math.cos(z * 0.74 - x * 0.35) +
+        0.19 * Math.sin(2.1 * x + 1.8 * z)
       const path = Math.min(
         Math.abs(x - Math.sin(z * 0.3) * 2) * 0.94,
         Math.abs(x + 16 + Math.sin(z * 0.22) * 2.5),
         Math.abs(z * 0.8 + 0.24 * x),
       )
-      const coverage = Math.min(1, Math.max(0, (path + weather - 1.2) * 0.52))
-      const band = Math.round(
-        coverage * (Math.abs(z) > 22 && Math.abs(x) < 7 ? 0.8 : 3.48 + 0.55 * weather),
+      const wear = Math.min(path, Math.max(Math.abs(x) * 0.4, (27 - Math.abs(z)) * 0.44))
+      const edge = Math.min(1, Math.max(0, (wear + weather - 0.84) * 0.39))
+      // Soft contact under cabins, logs and rocks. No change to collision.
+      let shade = 1
+      for (const wall of map.boxes) {
+        const gapX = Math.max(0, Math.abs(x - wall.x) - wall.w / 2)
+        const gapZ = Math.max(0, Math.abs(z - wall.z) - wall.d / 2)
+        if (gapX > 1.5 || gapZ > 1.5 || wall.h < positions[positions.length - 2]) continue
+        const dist =
+          wall.material === 'rock'
+            ? Math.max(0, Math.hypot((x - wall.x) / wall.w, (z - wall.z) / wall.d) - 0.39) *
+              Math.min(wall.w, wall.d)
+            : Math.hypot(gapX, gapZ)
+        shade = Math.min(shade, 0.48 + 0.52 * Math.min(1, dist / 1.5) ** 0.6)
+      }
+      blend.push(
+        edge,
+        shade,
+        0.5 + 0.28 * Math.cos(x * 0.86 + z * 0.18) + 0.2 * Math.sin(z * 1.02 - x * 0.31),
       )
-      bins[Math.min(4, band)].push(idx, idx + cols, idx + 1, idx + cols, idx + cols + 1, idx + 1)
+      const n = new T.Vector3(
+        ridgeHeight(x - 0.86, z) - ridgeHeight(x + 0.86, z),
+        1.72,
+        ridgeHeight(x, z - 0.86) - ridgeHeight(x, z + 0.86),
+      ).normalize()
+      normals.push(n.x, n.y, n.z)
+      if (i < map.width * 2 && j < map.depth * 2)
+        indices.push(idx, idx + cols, idx + 1, idx + cols, idx + cols + 1, idx + 1)
     }
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
-  geo.setIndex(bins.flat())
-  geo.computeVertexNormals()
-  const colors = [sand, 0xc1a976, 0xb0a15f, 0x90944b, 0x728147]
-  bins.forEach((indices, i) => {
-    geo.setIndex(indices)
-    add(geo, 0, 0, 0, 1, 1, 1, colors[i], 'cast')
-  })
+  geo.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
+  geo.setAttribute('color', new T.Float32BufferAttribute(blend, 3))
+  geo.setIndex(indices)
+  add(geo, 0, 0, 0, 1, 1, 1, 0xffffff, 'trail')
   // Irregular grassy banks beyond the well-trodden run up the pass.
   const tufts = [],
     stone = []
@@ -188,64 +213,9 @@ function timber({ box, pipe }, b) {
   for (const s of sides) box(x + s * w * 0.38, h / 2, z, 0.096, h + 0.04, d + 0.08, dark, 'steel')
 }
 
-function boulder({ box, add, rand }, b, stone) {
-  const { x, z, w, h, d } = b
-  const color = rand() > 0.5 ? 0x9d9280 : 0x90897b
-  box(x, (h - 0.12) / 2, z, w - 0.12, h - 0.12, d - 0.14, color, 'cast')
-  for (let i = 0; i < 2; i++) {
-    const y = h - 0.49 - i * 1.19
-    add(
-      stone,
-      x,
-      y,
-      z,
-      w * 0.612,
-      i === 0 ? 0.66 : 0.98,
-      d * 0.599,
-      i === 0 ? 0xb5ae97 : color,
-      'cast',
-      rand() * 0.26,
-      0,
-      0.08,
-    )
-  }
-}
-function tree({ pipe, add, rand }, cone, x, z, base, height) {
-  pipe([x, base, z], [x, base + height * 0.85, z], 0.18, bark, 'oak')
-  for (let i = 0; i < 7; i++) {
-    const width = height * (0.19 - 0.019 * i)
-    add(
-      cone,
-      x,
-      base + height * (0.39 + i * 0.088),
-      z,
-      width,
-      height * 0.27,
-      width,
-      [0x193732, 0x224034, 0x325341, 0x355a3c, 0x456641, 0x547142, 0x718350][i],
-      'far',
-      rand() * 6,
-      0.14 * rand(),
-      0.08 * rand(),
-    )
-  }
-}
-
 export function ridgelineScenery(k, map) {
   const { add, box, local, rand } = k
   const rock = new T.DodecahedronGeometry(1, 0)
-  const cone = new T.ConeGeometry(1, 1, 29, 2, true)
-  const branches = cone.attributes.position
-  for (let i = 0; i < branches.count; i++) {
-    const r = i % 2 ? 1 : 0.72
-    branches.setXYZ(
-      i,
-      branches.getX(i) * r,
-      branches.getY(i) + (rand() - 0.5) * 0.33,
-      branches.getZ(i) * r,
-    )
-  }
-  cone.computeVertexNormals()
   mountainside(k, map)
   for (const s of sides)
     local(0, 0, 0, s === 1 ? 0 : Math.PI, () => {
@@ -259,7 +229,7 @@ export function ridgelineScenery(k, map) {
     const { x, z, w, h, d, material: m } = b
     if (m === 'pale') timberCrate(k, x, 0, z, w, h, d)
     else if (m === 'logs') timber(k, b)
-    else if (m === 'rock') boulder(k, b, rock)
+    else if (m === 'rock') boulder(k, b)
     else if (m === 'lodge' || m === 'lookout') cabin(k, b)
     else if (m === 'boundary') {
       const side = d > w,
@@ -270,7 +240,7 @@ export function ridgelineScenery(k, map) {
           box(u, h / 2, 0.3, 0.19, h + 0.08, 0.13, dark, 'oak')
           box(u, h - 0.26, 0.31, 1.85, 0.09, 0.052, gold)
           const face = side ? ridgeHeight(x, Math.sign(x) * u) : 0
-          if (rand() < 0.62) tree(k, cone, u, -1.8, face, 7 + rand() * 8)
+          if (rand() < 0.62) pineTree(k, u, -1.8, face, 7 + rand() * 8)
           if (rand() < 0.72)
             add(
               rock,
