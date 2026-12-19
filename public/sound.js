@@ -352,6 +352,9 @@ export function createSound(offlineContext) {
         mix.connect(limiter).connect(master).connect(ctx.destination)
         rooms = reflections(ctx, mix)
         bed = ambience(ctx, mix)
+        // Build the pickup once on audio unlock. Synthesizing its tone and
+        // noise layers on the first armor snapshot costs part of a frame.
+        if (!offlineContext) clips.set('armor', render(ctx, 'armor'))
         context = ctx
       }
       if (!offlineContext && context.state !== 'running') await context.resume()

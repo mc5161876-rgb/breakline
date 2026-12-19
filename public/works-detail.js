@@ -1,4 +1,5 @@
 import * as T from './three.js'
+import { siding } from './maps.js'
 
 // All dimensions in metres. These fixtures are baked into the scenery batches.
 const steel = 0x354751,
@@ -724,12 +725,12 @@ export function trackHardware({ box }) {
     }
   }
   // A short recessed siding explains where the centre boxcar sits.
-  for (const x of [-2.27, -0.83]) {
+  for (const x of [-siding.center - siding.halfGauge, -siding.center + siding.halfGauge]) {
     box(x, 0.006, 12.52, 0.125, 0.011, 22.94, steel)
     box(x, 0.014, 12.52, 0.071, 0.008, 22.94, zinc)
   }
   for (let i = 0; i < 24; i++) {
     const z = 9.19 + i * 0.63
-    box(-1.55, 0.003, z, 2.23, 0.005, 0.166, 0x827467, 'oak')
+    box(-siding.center, 0.003, z, 2.23, 0.005, 0.166, 0x827467, 'oak')
   }
 }

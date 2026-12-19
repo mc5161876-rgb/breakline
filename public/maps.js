@@ -12,6 +12,10 @@ function layout(id, name, width, depth, deck, spawnX, spawnZ, dummyZ, build) {
   return { id, name, width, depth, boxes, deck, spawnX, spawnZ, dummyZ }
 }
 
+// A mirrored pair of sidings. Keep the freight cars, visible rails and
+// footstep materials aligned while leaving a run through the middle.
+export const siding = { center: 2.8, halfGauge: 0.72 }
+
 export const maps = {
   spillway: layout(
     'spillway',
@@ -28,7 +32,8 @@ export const maps = {
       box(1.75, 9, 5, 1.55, 2.55, zone)
       box(-5.2, 6.35, 2.35, 2.35, 1.06, 'pale')
       box(5.8, 3.05, 2.1, 2.8, 3.7, zone)
-      box(-3.95, 1.85, 1.6, 2.35, 0.98, 'pale')
+      // Keep both low cabinets jumpable without blocking the pickup lane.
+      box(-5.25, 1.85, 1.6, 2.35, 0.98, 'pale')
       box(-2.55, 9, 1.35, 1.45, 0.52, 'step')
       box(-8.15, 14.9, 3.25, 2.05, 2.2, 'stone')
       // Pass either side of the pump, or turn behind the low casing.
@@ -78,7 +83,7 @@ export const maps = {
     12,
     (box, zone, s, top) => {
       // Railcars run lengthwise. The centre gap opens onto two through tracks.
-      box(-1.55, 5.1, 3.1, 7.8, 3.6, zone)
+      box(-siding.center, 5.1, 3.1, 7.8, 3.6, zone)
       box(2.15, 14.2, 3.7, 2.4, 2.55, 'stone')
       box(4.05, 1.95, 1.9, 1.9, 1.12, 'pale')
       box(-8.95, 12.35, 3.3, 4.2, 2.9, zone)
@@ -93,7 +98,7 @@ export const maps = {
 
 // A contested pickup, collected only at the specified walking level.
 export const armorSpots = {
-  spillway: { x: 3.1, y: 0, z: 0 },
+  spillway: { x: 3.22, y: 0, z: 0 },
   mercato: { x: 0, y: maps.mercato.deck.top, z: 0 },
   highline: { x: 0, y: 0, z: 0 },
 }

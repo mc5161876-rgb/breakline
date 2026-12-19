@@ -9,12 +9,12 @@ const crossing = (x) => contactPath('spillway', point(x, 3), point(x, -3), 'step
 
 test('full cover, low cover and open ground attenuate the same event in order', () => {
   const open = crossing(3),
-    low = crossing(4),
+    low = crossing(4.6),
     wall = crossing(0)
   assert(open.gain > 0.3 && open.gain < 0.5)
   assert(open.gain > low.gain && low.gain > wall.gain && wall.gain > 0)
   assert(open.cutoff > low.cutoff && low.cutoff > wall.cutoff && wall.cutoff > 1000)
-  for (const x of [3, 4, 0]) {
+  for (const x of [3, 4.6, 0]) {
     const other = contactPath(
       'spillway',
       point(-x, -3, 0, Math.PI),

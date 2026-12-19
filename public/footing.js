@@ -1,6 +1,6 @@
 import { ground, radius } from './arena.js'
 import { stridePose, footCurve } from './gait.js'
-import { maps, marketDrains } from './maps.js'
+import { siding, maps, marketDrains } from './maps.js'
 
 // Estimate the sole centre from the same planted stride as rigLeg. A snapshot
 // can arrive a little past contact, so use the remaining forward reach, not a
@@ -64,13 +64,14 @@ function station(x, z) {
   }
   // The short sidings in works-detail.js are laid directly on the slab.
   const along = -v
-  if (along >= 1.05 && along <= 23.99 && Math.min(Math.abs(u - 0.83), Math.abs(u - 2.27)) <= 0.0625)
+  const offset = Math.abs(u - siding.center)
+  if (along >= 1.05 && along <= 23.99 && Math.abs(offset - siding.halfGauge) <= 0.0625)
     return 'metal'
   const row = Math.round((along - 9.19) / 0.63)
   if (
     row >= 0 &&
     row < 24 &&
-    Math.abs(u - 1.55) <= 2.23 / 2 &&
+    offset <= 2.23 / 2 &&
     Math.abs(along - (9.19 + row * 0.63)) <= 0.083
   )
     return 'wood'

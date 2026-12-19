@@ -105,7 +105,7 @@ for (const [id, { turnZ, groundX, rampX, coverZ }] of Object.entries(routes)) {
   test(`${id}: sight and movement agree at cover, boundary walls and slopes`, () => {
     for (const s of [-1, 1]) {
       const p = spawn(0, id)
-      checkWall({ ...p, x: -s, z: s * (coverZ + 1) }, 'z', s * coverZ)
+      checkWall({ ...p, x: id === 'highline' ? -2.8 * s : -s, z: s * (coverZ + 1) }, 'z', s * coverZ)
       checkWall({ ...p, x: 0, z: s * (depth / 2 - 1) }, 'z', (s * depth) / 2)
       const sideX = s * (width / 2 - 1)
       checkWall({ ...p, x: sideX, y: ground(sideX, 0, 0, id), z: 0 }, 'x', (s * width) / 2)

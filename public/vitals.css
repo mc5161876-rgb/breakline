@@ -65,16 +65,16 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   #armor {
-    animation: collect-armor 450ms ease-out;
+    animation: collect-armor 220ms ease-out;
   }
   @keyframes collect-armor {
     from {
-      color: white;
-      filter: drop-shadow(0 0 6px #74ebff);
+      opacity: 0.55;
+      transform: translateX(-4px);
     }
     to {
-      color: var(--shield);
-      filter: drop-shadow(0 0 0 transparent);
+      opacity: 1;
+      transform: translateX(0);
     }
   }
 }
