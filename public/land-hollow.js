@@ -62,54 +62,191 @@ function damask() {
   return texture(c)
 }
 
+// All of the brushwork is baked into the portrait once when loading the house.
+// The two sockets are pierced after the final varnish for the recessed eyes.
 function painting() {
-  const c = canvas(512)
-  const bg = c.createRadialGradient(267, 178, 45, 256, 256, 296)
-  bg.addColorStop(0, '#a05638')
-  bg.addColorStop(1, '#17121b')
-  c.fillStyle = bg
-  c.fillRect(0, 0, 512, 512)
-  const ellipse = (x, y, w, h, color, a = 0) => {
+  const c = canvas(768),
+    r = seeded(7685)
+  c.scale(1.5, 1.5)
+  const path = (d, color) => {
     c.fillStyle = color
+    c.fill(new Path2D(d))
+  }
+  const stroke = (d, color, w) => {
+    c.strokeStyle = color
+    c.lineWidth = w
+    c.stroke(new Path2D(d))
+  }
+  function shade(x, y, w, h, color, turn = 0) {
+    c.save()
+    c.translate(x, y)
+    c.rotate(turn)
+    c.scale(w, h)
+    const g = c.createRadialGradient(0, 0, 0.08, 0, 0, 1)
+    g.addColorStop(0, color)
+    g.addColorStop(1, color.slice(0, 7) + '00')
+    c.fillStyle = g
+    c.fillRect(-1, -1, 2, 2)
+    c.restore()
+  }
+  c.fillStyle = '#0a0a0f'
+  c.fillRect(0, 0, 512, 512)
+  shade(242, 154, 334, 406, '#88785a')
+  shade(340, 128, 219, 279, '#534037')
+  // An old mourning veil, folds catching the light on one side.
+  path(
+    'M10 512 Q26 375 98 330 L123 172 C127 6 358 -46 392 144 Q401 320 461 400 L510 512Z',
+    '#0a080c',
+  )
+  for (const s of sides) {
+    c.save()
+    c.translate(256, 0)
+    c.scale(s, 1)
+    for (let i = 0; i < 85; i++) {
+      const x = r() * 89,
+        a = 57 + x * 0.59
+      stroke(
+        'M0 50 Q' + a + ' 41 ' + a + ' 181 Q' + a + ' 322 ' + a * 1.71 + ' 450',
+        i % 2 ? '#1b182245' : '#a79c7715',
+        r() * 3,
+      )
+    }
+    c.restore()
+  }
+  path(
+    'M161 190 C150 72 275 49 330 134 Q348 166 338 235 L314 297 L297 341 L268 366 L237 364 L191 317 L171 240Z',
+    '#655543',
+  )
+  shade(245, 230, 111, 174, '#c7b68a')
+  shade(226, 177, 86, 110, '#f2dfbf')
+  shade(183, 258, 47, 74, '#c3b79e', -0.4)
+  shade(260, 342, 43, 39, '#bbac91')
+  shade(323, 168, 46, 96, '#241a14', -0.28)
+  shade(284, 238, 43, 99, '#4c3627', -0.19)
+  shade(247, 245, 15, 53, '#fff4ce', 0.14)
+  shade(253, 279, 22, 10, '#120e11')
+  shade(247, 270, 12, 9, '#faf3cf')
+  for (const s of sides) {
+    c.save()
+    c.translate(256, 0)
+    c.scale(s, 1)
+    shade(45, 223, 55, 57, '#0b090e')
+    shade(46, 221, 49, 37, '#000003')
+    shade(62, 247, 22, 24, '#1b1920')
+    shade(50, 271, 19, 36, '#d4c5a0', 0.74)
+    shade(50, 291, 15, 48, '#312428', 0.36)
+    shade(43, 188, 59, 11, '#322725', -0.31)
+    path('M9 218 Q21 201 49 198 Q78 193 81 211 Q83 243 51 247 Q18 253 9 218Z', '#030307')
+    for (let i = 0; i < 15; i++) {
+      const x = 17 + r() * 48
+      stroke(
+        'M' + x + ' 231 l' + (r() * 10 - 9) + ' ' + (19 + 65 * r()),
+        '#140e1560',
+        0.2 + r() * 2,
+      )
+    }
+    c.restore()
+  }
+  // Open lips and strands caught against the cheek.
+  shade(254, 313, 49, 17, '#332322')
+  path('M203 297 Q220 319 251 304 Q282 314 298 285 Q279 324 260 323 Q222 329 203 297', '#100a0e')
+  shade(248, 328, 29, 5, '#ded0ab')
+  for (let i = 0; i < 52; i++) {
+    const x = 148 + r() * 67
+    stroke(
+      'M' + x + ' 93 Q' + (x - 24) + ' 200 ' + (x + 18) + ' ' + (194 + r() * 239),
+      '#0a070f80',
+      r() * 2.1,
+    )
+  }
+  for (const s of sides) {
+    c.save()
+    c.translate(256, 0)
+    c.scale(s, 1)
+    stroke('M0 464 Q46 432 131 348', '#958367', 2)
+    for (let i = 1; i < 24; i++) {
+      const x = i * 5.55
+      shade(x, 463 - x * 0.73 - x * x * 0.0014, 4, 6, '#c7ba8c')
+    }
+    c.restore()
+  }
+  shade(256, 463, 18, 26, '#8f755a')
+  shade(256, 463, 10, 17, '#1b0d17')
+  // Irregular scumbling and hairline breaks in the varnish.
+  c.save()
+  c.globalCompositeOperation = 'overlay'
+  for (let i = 0; i < 18500; i++) {
+    c.fillStyle = i % 2 ? '#ffefcc36' : '#170e1d41'
+    c.fillRect(r() * 512, r() * 512, 0.4 + r() * 2, 0.5 + r() * 12)
+  }
+  c.restore()
+  for (let i = 0; i < 21; i++) {
+    let x = r() * 512,
+      y = r() * 512
     c.beginPath()
-    c.ellipse(x, y, w, h, a, 0, 7)
+    c.moveTo(x, y)
+    for (let j = 0; j < 14; j++) c.lineTo((x += r() * 16 - 7), (y += r() * 14 - 3))
+    c.strokeStyle = '#b6a0794a'
+    c.lineWidth = 0.55
+    c.stroke()
+  }
+  c.globalCompositeOperation = 'destination-out'
+  c.fillStyle = '#000'
+  for (const s of sides) {
+    c.beginPath()
+    c.ellipse(256 + s * 44, 221, 26, 17, -s * 0.17, 0, 7)
     c.fill()
   }
-  ellipse(254, 220, 123, 166, '#181319')
-  ellipse(257, 507, 200, 168, '#201722')
-  ellipse(250, 227, 83, 123, '#8e654b')
-  ellipse(237, 232, 71, 113, '#d9ae80')
-  for (const s of sides) {
-    ellipse(256 + s * 85, 146, 40, 103, '#211417', -0.38 * s)
-    ellipse(256 + s * 35, 225, 29, 18, '#362329', -0.18 * s)
-    ellipse(256 + s * 35, 226, 16, 4, '#f4cea0')
-    ellipse(256 + s * 35, 226, 8, 8, '#c32822')
-    ellipse(255 + s * 35, 224, 3, 3, '#fffbca')
-    ellipse(256 + s * 32, 269, 2, 38, '#79402f', 0.08 * s)
-    ellipse(256 + s * 65, 395, 18, 74, '#c7ac80', 0.92 * s)
-  }
-  ellipse(246, 269, 6, 27, '#966145', 0.27)
-  ellipse(252, 309, 30, 4, '#41161d')
-  ellipse(255, 437, 17, 23, '#ae7b42')
-  ellipse(255, 437, 12, 17, '#501b24')
-  wash(c, 35000)
   return texture(c)
 }
 
-function moon() {
+// Finger streaks in the condensation retreat behind the mullions.
+function print(c) {
+  c.save()
+  c.translate(306, 317)
+  c.rotate(-0.27)
+  c.fillStyle = '#060815d6'
+  c.shadowColor = '#141729'
+  c.shadowBlur = 8
+  c.beginPath()
+  c.ellipse(0, 0, 38, 49, 0, 0, 7)
+  c.fill()
+  c.lineCap = 'round'
+  c.strokeStyle = '#060815f2'
+  for (const [x, y] of [
+    [-43, -88],
+    [-17, -128],
+    [13, -137],
+    [48, -101],
+    [66, -30],
+  ]) {
+    c.beginPath()
+    c.moveTo(x * 0.48, -5)
+    c.quadraticCurveTo(x * 0.82, y * 0.64, x, y)
+    c.lineWidth = 13
+    c.stroke()
+  }
+  for (let i = -3; i <= 3; i++) {
+    c.fillStyle = '#07091789'
+    c.fillRect(i * 9, 20, 4, 75 + 31 * Math.cos(i * 4))
+  }
+  c.restore()
+}
+
+function moon(moonlit) {
   const c = canvas(512),
-    r = seeded(54)
+    r = seeded(moonlit ? 54 : 227)
   const sky = c.createLinearGradient(0, 0, 0, 500)
   sky.addColorStop(0, '#0a1733')
-  sky.addColorStop(0.58, '#759cd4')
-  sky.addColorStop(1, '#a7defd')
+  sky.addColorStop(0.58, '#4a6b90')
+  sky.addColorStop(1, '#668aa3')
   c.fillStyle = sky
   c.fillRect(0, 0, 512, 512)
   c.fillStyle = '#fffbeb'
   c.shadowColor = '#eaf7ff'
   c.shadowBlur = 48
   c.beginPath()
-  c.ellipse(184, 130, 62, 54, 0, 0, 7)
+  if (moonlit) c.ellipse(184, 130, 62, 54, 0, 0, 7)
   c.fill()
   c.shadowBlur = 0
   function branch(x, y, a, d, i) {
@@ -127,6 +264,8 @@ function moon() {
   }
   branch(420, 550, -0.1, 160, 8)
   branch(-20, 376, 0.57, 116, 7)
+  branch(64, 530, 0.16, 161, 7)
+  if (moonlit) print(c)
   wash(c, 5200)
   return texture(c)
 }
@@ -134,7 +273,8 @@ function moon() {
 function art(scene) {
   const pattern = damask(),
     portrait = painting(),
-    glass = moon(),
+    glass = moon(true),
+    dusk = moon(false),
     batches = new Map()
   // Bake each wall treatment into one draw call, including repeated panels.
   function panel(map, x, y, z, w, h, angle) {
@@ -163,13 +303,13 @@ function art(scene) {
       g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
       g.computeVertexNormals()
       const mat =
-        map === glass
+        map === glass || map === dusk
           ? new T.MeshBasicMaterial({ map, color: new T.Color(1.5, 1.65, 2) })
-          : new T.MeshStandardMaterial({ map })
+          : new T.MeshStandardMaterial({ map, alphaTest: map === portrait ? 0.44 : 0 })
       scene.add(new T.Mesh(g, mat))
     }
   }
-  return { pattern, portrait, glass, panel, finish }
+  return { pattern, portrait, glass, dusk, panel, finish }
 }
 
 function stairs({ box, add }, deck) {
@@ -269,6 +409,22 @@ function mantle(k, p, side) {
   const angle = side > 0 ? Math.PI : 0
   p.panel(p.portrait, 0, 4.1, side * 6.635, 2.52, 2.95, angle)
   local(0, 0, side * 6.7, angle, () => {
+    // Light catches two tiny vitreous beads behind the painted sockets.
+    // Their depth creates real parallax as the viewer moves across the room.
+    box(0, 4.302, 0.015, 0.96, 0.41, 0.01, 0x010104)
+    for (const s of sides) {
+      add(
+        gem,
+        (s * 44 * 2.52) / 512,
+        4.302,
+        0.031,
+        0.028,
+        0.032,
+        0.011,
+        new T.Color(36, 21, 8),
+        'far',
+      )
+    }
     box(0, 1, 0.035, 3.6, 2, 0.115, 0x675444, 'cast')
     box(0, 0.87, 0.1, 2.38, 1.74, 0.04, 0x12090a)
     box(0, 2.05, 0.092, 3.94, 0.21, 0.35, oak, 'oak')
@@ -330,7 +486,7 @@ function fixture(k) {
 
 function windowBay(k, art, x, z, a) {
   const { box, local } = k
-  art.panel(art.glass, x - 0.04 * Math.sign(x), 3.72, z, 3.09, 5.28, a)
+  art.panel(z ? art.dusk : art.glass, x - 0.04 * Math.sign(x), 3.72, z, 3.09, 5.28, a)
   local(x, 3.72, z, a, () => {
     box(0, 0, 0.079, 0.083, 5.33, 0.06, black)
     for (const s of sides) {
@@ -416,6 +572,46 @@ function vestibule(k, s) {
         0,
         -a,
       )
+    }
+    // A star fracture runs from the edge of the dial past the hands.
+    const split = (a, b) => pipe([a[0] * s, a[1], 0.137], [b[0] * s, b[1], 0.137], 0.009, black)
+    for (const branch of [
+      [
+        [-0.86, 2.31],
+        [-0.55, 2.64],
+        [-0.26, 2.57],
+        [0.27, 2.92],
+        [0.14, 3.07],
+        [0.33, 3.35],
+        [0.41, 3.92],
+        [0.52, 4.06],
+      ],
+      [
+        [0.27, 2.92],
+        [0.36, 2.76],
+        [0.64, 2.72],
+        [0.71, 2.18],
+      ],
+      [
+        [-0.55, 2.64],
+        [-0.44, 2.96],
+        [-0.89, 3.44],
+      ],
+    ])
+      for (let i = 1; i < branch.length; i++) split(branch[i - 1], branch[i])
+    // Narrow, ragged scratches bite through the wallpaper beside the clock.
+    for (let j = 0; j < 4; j++) {
+      let x = s * (1.77 + j * 0.166),
+        y = 4.61 - j * 0.07
+      for (let i = 0; i < 8; i++) {
+        const dx = s * (0.076 + 0.056 * Math.sin(i * 0.65)),
+          dy = -0.224 - j * 0.017
+        const width = 0.006 + 0.031 * Math.sin(i * 0.43)
+        pipe([x, y, 0.021], [x + dx, y + dy, 0.021], width, black)
+        pipe([x + width, y, 0.016], [x + dx + width, y + dy, 0.016], width * 0.33, cream)
+        x += dx
+        y += dy
+      }
     }
     pipe([0, 3.06, 0.161], [s * 0.58, 3.56, 0.161], 0.036, black)
     pipe([0, 3.06, 0.17], [-s * 0.47, 3.18, 0.17], 0.044, black)

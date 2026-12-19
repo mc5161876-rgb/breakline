@@ -1,3 +1,4 @@
+import { nightAir } from './night-air.js'
 import { tide } from './tide.js'
 import * as T from './three.js'
 import { seeded } from './land-surface.js'
@@ -283,6 +284,7 @@ function flurries(group) {
 }
 
 export function life(group, map) {
+  if (map.id === 'hollow' || map.id === 'blackout') return nightAir(group, map.id === 'hollow')
   if (map.id === 'mercato') return flags(group)
   if (map.id === 'spillway' || map.id === 'breakwater') {
     const birds = gulls(group)

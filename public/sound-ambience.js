@@ -4,17 +4,17 @@
 const bands = {
   // Air in the flues and the narrow whine of a loose window seal.
   hollow: [
-    [122, .91, .023, .095, .41],
-    [374, 8.7, .014, .064, .78],
-    [784, 26, .011, .108, .92],
-    [2260, 3.2, .003, .29, .32],
+    [122, 0.91, 0.023, 0.095, 0.41],
+    [374, 8.7, 0.014, 0.064, 0.78],
+    [784, 26, 0.011, 0.108, 0.92],
+    [2260, 3.2, 0.003, 0.29, 0.32],
   ],
   // A quiet ventilation motor with a pair of upper harmonics.
   blackout: [
-    [120, 4.1, .029, .08, .24],
-    [239, 8.2, .014, .149, .4],
-    [601, 18, .008, .093, .32],
-    [3180, 1.3, .0023, .19, .24],
+    [120, 4.1, 0.029, 0.08, 0.24],
+    [239, 8.2, 0.014, 0.149, 0.4],
+    [601, 18, 0.008, 0.093, 0.32],
+    [3180, 1.3, 0.0023, 0.19, 0.24],
   ],
   spillway: [
     [185, 0.86, 0.021, 0.127, 0.61], // distant surf
@@ -140,6 +140,46 @@ function wind(context, clip, map, trim, nodes) {
   return source
 }
 
+// Close pitches beat against each other, with independent slow swells.
+// No directional cues or transients that could be mistaken for a player.
+const resonances = {
+  // Old organ pipes and a thin harmonic drifting in from the gallery.
+  hollow: [
+    [97.9, 0.00136, 0.059, 0.46],
+    [98.23, 0.00086, 0.097, 0.71],
+    [146.7, 0.00082, 0.113, 0.8],
+    [392.7, 0.00033, 0.083, 0.99],
+    [414.9, 0.00022, 0.052, 0.98],
+  ],
+  // Motor hum bleeding through the walls and a distant monitor tone.
+  blackout: [
+    [60, 0.00125, 0.055, 0.32],
+    [119.71, 0.0011, 0.122, 0.49],
+    [120.32, 0.00076, 0.073, 0.67],
+    [241, 0.00038, 0.131, 0.64],
+    [716, 0.00023, 0.081, 0.99],
+  ],
+}
+
+function roomTones(context, map, output, nodes) {
+  for (const [hz, level, rate, depth] of resonances[map]) {
+    const tone = context.createOscillator()
+    const volume = context.createGain()
+    tone.frequency.value = hz
+    volume.gain.value = level
+    tone.connect(volume).connect(output)
+    const wave = context.createOscillator()
+    const amount = context.createGain()
+    wave.frequency.value = rate
+    amount.gain.value = level * depth
+    wave.connect(amount).connect(volume.gain)
+    for (const source of [tone, wave]) {
+      nodes.add(source)
+      source.start()
+    }
+  }
+}
+
 export function ambience(context, mix) {
   let clip, playing
   // Advance the start point even if a round restarts quickly. This clock
@@ -169,6 +209,7 @@ export function ambience(context, mix) {
     fade.connect(mix)
     const nodes = new Set()
     const active = (playing = { space, map, nodes, fade })
+    if (Object.hasOwn(resonances, map)) roomTones(context, map, fade, nodes)
     const ready = cached?.map === map && cached.recording
     let fallback
     if (!ready) {

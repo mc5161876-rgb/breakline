@@ -206,18 +206,18 @@ function nightLights(scene, id) {
   const manor = id === 'hollow'
   const fixtures = manor
     ? [
-        [0, 1.35, 5.9, 0xff873a, 36, 9],
+        [0, 1.35, 5.9, 0xff7134, 42, 9],
         [0, 2, -5.8, 0xffb45e, 24, 8],
-        [0, 4.3, 0, 0xb8d6ff, 24, 10],
-        [10.8, 4, 0, 0x8fc1ff, 38, 11],
-        [-10.8, 4, 0, 0x8fc1ff, 38, 11],
+        [0, 4.3, 0, 0x8ca4e8, 14, 10],
+        [10.8, 4, 0, 0x7badff, 48, 11],
+        [-10.8, 4, 0, 0x7badff, 48, 11],
       ]
     : [
-        [0, 4.1, 0, 0xacfcff, 54, 14],
-        [-13, 3.75, -0.85, 0x9eeafa, 38, 11],
-        [15.55, 3.24, 0, 0xff4a2c, 24, 10],
-        [0, 3.12, 12.62, 0xff5a32, 22, 10],
-        [0, 3.12, -12.62, 0xff5a32, 22, 10],
+        [0, 4.1, 0, 0x95edec, 46, 14],
+        [-13, 3.75, -0.85, 0x94f7ed, 47, 11],
+        [15.55, 3.24, 0, 0xff2716, 37, 10],
+        [0, 3.12, 12.62, 0xff331a, 34, 10],
+        [0, 3.12, -12.62, 0xff331a, 34, 10],
       ]
   const lights = fixtures.map(([x, y, z, color, power, range]) => {
     const light = new T.PointLight(color, power, range)
@@ -227,10 +227,26 @@ function nightLights(scene, id) {
   })
   return {
     update(t) {
-      // Soft irregular changes, with no strobing or total darkness.
-      lights[0].intensity =
-        fixtures[0][4] *
-        (1 + (manor ? 0.071 : 0.041) * (Math.sin(4.3 * t) + 0.59 * Math.sin(8.41 * t)))
+      // Lamps fade independently. Even at the low point, exit routes and
+      // silhouettes stay lit. Reduced motion supplies a fixed clock.
+      const power = (i, amount) => {
+        lights[i].intensity = fixtures[i][4] * amount
+      }
+      if (manor) {
+        power(
+          0,
+          1 + 0.105 * Math.sin(t * 4.2) + 0.071 * Math.sin(t * 7.1) + 0.04 * Math.sin(t * 10.22),
+        )
+        power(1, 0.87 + 0.1 * Math.sin(t * 3.2) + 0.08 * Math.sin(t * 5.59))
+        power(2, 0.76 + 0.24 * Math.cos(t * 1.4))
+      } else {
+        const dip = (phase) => Math.max(0, Math.cos(phase)) ** 16
+        power(0, 1 - 0.72 * dip(t * 0.91 + 2.1))
+        power(1, 1 - 0.67 * dip(t * 1.13 + 0.6))
+        power(2, 0.81 + 0.18 * Math.sin(2.43 * t))
+        power(3, 0.84 + 0.16 * Math.sin(2.1 * t))
+        power(4, 0.84 + 0.16 * Math.sin(2.1 * t))
+      }
     },
     clear() {
       for (const lamp of lights) {

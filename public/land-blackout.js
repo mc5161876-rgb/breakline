@@ -1,4 +1,5 @@
 import * as T from './three.js'
+import { canvas, texture, seeded } from './land-surface.js'
 import { timberCrate } from './works-detail.js'
 
 const pi = Math.PI,
@@ -14,6 +15,7 @@ const mint = 0x7eae9e,
 const cold = new T.Color(3.1, 4.3, 4.6),
   alert = new T.Color(5, 0.24, 0.06)
 const disc = new T.CylinderGeometry(1, 1, 1, 24)
+const hazardRing = new T.RingGeometry(0.78, 1, 32)
 const patch = new T.CircleGeometry(1, 9)
 
 function emblem({ box }, x, y, z, r, c) {
@@ -23,6 +25,22 @@ function emblem({ box }, x, y, z, r, c) {
 function board({ box, label }, x, y, z, w, name, tint = teal) {
   box(x, y, z, w, 0.62, 0.06, tint, 'steel')
   label(x, y, z + 0.034, w - 0.15, 0.43, name, cold)
+}
+// The universal biohazard shape drawn as overlapping crescents.
+function isolation(k) {
+  const yellow = 0xe5b74c
+  k.box(0, 1.18, 0.262, 0.53, 0.53, 0.02, yellow, 'steel', 0, 0, pi * 0.25)
+  k.add(hazardRing, 0, 1.18, 0.277, 0.127, 0.127, 1, black)
+  for (let i = 0; i < 3; i++) {
+    const a = (i * 2 * pi) / 3,
+      u = Math.sin(a),
+      v = Math.cos(a)
+    k.add(patch, 0.105 * u, 1.18 + 0.105 * v, 0.279, 0.127, 0.127, 1, black)
+    k.add(patch, 0.157 * u, 1.18 + 0.157 * v, 0.281, 0.084, 0.084, 1, yellow)
+  }
+  k.add(patch, 0, 1.18, 0.284, 0.033, 0.033, 1, yellow)
+  k.box(0, 0.605, 0.114, 1.49, 0.264, 0.028, black, 'steel')
+  k.label(0, 0.605, 0.135, 1.378, 0.207, 'QUARANTINE', yellow)
 }
 // Inset disused double doors. The wired portholes are opaque to match cover.
 function doors(k, open) {
@@ -40,6 +58,7 @@ function doors(k, open) {
     box(0.76 * s, 1.06, 0.118, 1.19, 0.073, 0.084, black, 'steel')
     box(0.19 * s, 1.04, 0.162, 0.045, 0.52, 0.045, chrome, 'steel')
   }
+  if (!open) isolation(k)
   if (!open)
     for (const s of sides) {
       box(0, 1.18, 0.225, 3.5, 0.18, 0.032, 0xd5a441, 'grain', 0, 0, s * 0.28)
@@ -382,7 +401,7 @@ function room(k, map) {
       pipe([x, 4.85, z - 0.056], [x, 4.85, z + 0.056], 0.132, black, 'steel')
     }
   }
-  for (let i = 0; i < 27; i++) {
+  for (let i = 0; i < 49; i++) {
     const x = Math.floor(rand() * 34) - 16.5,
       z = Math.floor(rand() * 46) - 22.5
     box(x, 5.235, z, 0.964, 0.034, 0.963, black)
@@ -441,7 +460,9 @@ function room(k, map) {
   surgicalLamp(k, -13, 3.75, -0.85)
 }
 
-export function blackoutScenery(k, map) {
+export function blackoutScenery(k, map, scene) {
+  if (scene) quarantine(scene)
+  curtains(k)
   room(k, map)
   for (const b of map.boxes) {
     const { x, y, z, w, h, d, material: m } = b
@@ -489,5 +510,336 @@ export function blackoutScenery(k, map) {
       for (let j = -1; j <= 1; j++)
         k.box(x, 1.073, z + j * 0.95, w - 0.08, 0.114, 0.91, teal, 'cast')
     } else partition(k, b)
+  }
+}
+
+// Each tile is painted once, then projected over the matching surface.
+// Marks are a single non-shadowing batch, released with the landscape.
+function quarantine(scene) {
+  const c = canvas(1024),
+    random = seeded(5124)
+  function stroke(points, tint, width) {
+    c.beginPath()
+    for (const [x, y] of points) c.lineTo(x, y)
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.strokeStyle = tint
+    c.lineWidth = width
+    c.stroke()
+  }
+  function hand(tint) {
+    c.fillStyle = tint
+    c.beginPath()
+    c.moveTo(199, 365)
+    c.bezierCurveTo(180, 288, 109, 276, 109, 237)
+    c.bezierCurveTo(114, 206, 158, 258, 181, 263)
+    c.lineTo(177, 199)
+    c.lineTo(309, 185)
+    c.bezierCurveTo(343, 232, 285, 328, 296, 360)
+    c.closePath()
+    c.fill()
+    for (const [x, y, u, v, w] of [
+      [198, 214, 143, 80, 34],
+      [233, 215, 211, 42, 36],
+      [266, 206, 284, 62, 32],
+      [297, 207, 351, 112, 28],
+    ]) {
+      const mid = [x * 0.48 + u * 0.52 - 4, y * 0.48 + v * 0.52]
+      stroke([[x, y], mid, [u, v]], tint, w * 0.87)
+      stroke([[x, y], mid], tint, w)
+    }
+  }
+  // A frosted porthole with a palm against the inside and fractured glass.
+  c.save()
+  c.beginPath()
+  c.arc(256, 256, 246, 0, 2 * pi)
+  c.clip()
+  const fog = c.createRadialGradient(233, 126, 32, 239, 260, 297)
+  fog.addColorStop(0, '#effff2')
+  fog.addColorStop(0.66, '#92c9be')
+  fog.addColorStop(1, '#395553')
+  c.fillStyle = fog
+  c.fillRect(0, 0, 512, 512)
+  c.save()
+  c.translate(12, 0)
+  c.rotate(0.055)
+  c.shadowBlur = 17
+  c.shadowColor = '#15281e'
+  hand('#142324')
+  stroke(
+    [
+      [245, 330],
+      [209, 513],
+    ],
+    '#152324',
+    94,
+  )
+  c.restore()
+  for (let i = 0; i < 12; i++) {
+    const a = i * 0.53 + random() * 0.22,
+      points = [[364, 298]]
+    for (let j = 1; j <= 6; j++) {
+      const d = j * (22 + random() * 22)
+      points.push([364 + Math.sin(a) * d + 12 * random(), 298 + Math.cos(a) * d + 12 * random()])
+    }
+    stroke(points, '#152122', 3)
+    stroke(
+      points.map(([x, y]) => [x + 2, y + 2]),
+      '#c9e5e4',
+      1.7,
+    )
+  }
+  for (let i = 0; i < 1800; i++)
+    c.clearRect(random() * 512, random() * 512, 1 + random() * 3, 1 + random() * 4)
+  c.restore()
+  // Rusty streaks of different widths left by jammed wheels being dragged.
+  c.save()
+  c.translate(512, 0)
+  for (let i = 0; i < 425; i++) {
+    const u = random(),
+      a = u < 0.42 ? 168 : u < 0.84 ? 354 : 243
+    const x = a + 84 * (random() + random() - 1),
+      y = 24 + random() * 307
+    const len = (472 - y) * (0.25 + random() * 0.75)
+    stroke(
+      [
+        [x, y],
+        [x - 12, y + len * 0.52],
+        [x + random() * 13, y + len],
+      ],
+      i % 3 ? '#3d211784' : '#60352570',
+      1 + random() * 10,
+    )
+  }
+  c.restore()
+  // Partial hand impressions with fingertip streaks on the lower tilework.
+  c.save()
+  c.translate(0, 512)
+  hand('#48291e')
+  for (const x of [112, 143, 211, 284, 351]) {
+    const y = x === 112 ? 245 : 120
+    for (let i = 0; i < 8; i++)
+      stroke(
+        [
+          [x + random() * 15, y],
+          [x + random() * 8 + 24, 331 + 145 * random()],
+        ],
+        '#5438277c',
+        1 + random() * 4,
+      )
+  }
+  c.restore()
+  c.save()
+  c.translate(512, 512)
+  const letters = {
+    D: [
+      [
+        [0, 100],
+        [4, 0],
+        [41, 12],
+        [57, 58],
+        [45, 87],
+        [0, 100],
+      ],
+    ],
+    O: [
+      [
+        [19, 3],
+        [2, 27],
+        [2, 83],
+        [27, 99],
+        [51, 79],
+        [55, 25],
+        [31, 4],
+        [16, 4],
+      ],
+    ],
+    N: [
+      [
+        [0, 104],
+        [3, 0],
+        [54, 99],
+        [54, 2],
+      ],
+    ],
+    T: [
+      [
+        [0, 3],
+        [60, 0],
+      ],
+      [
+        [32, 2],
+        [25, 105],
+      ],
+    ],
+    P: [
+      [
+        [0, 103],
+        [5, 0],
+        [46, 8],
+        [54, 47],
+        [4, 56],
+      ],
+    ],
+    E: [
+      [
+        [51, 0],
+        [3, 1],
+        [0, 103],
+        [56, 92],
+      ],
+      [
+        [3, 58],
+        [45, 52],
+      ],
+    ],
+  }
+  for (const [line, word] of ['DONT', 'OPEN'].entries()) {
+    c.save()
+    c.translate(49, 72 + line * 188)
+    c.rotate(-0.09)
+    for (const char of word) {
+      c.save()
+      c.translate(0, random() * 29)
+      c.rotate((random() - 0.5) * 0.27)
+      for (const path of letters[char]) {
+        stroke(path, '#39221c', 14)
+        stroke(
+          path.map(([x, y]) => [x + 12, y - 5]),
+          '#583725bd',
+          4,
+        )
+      }
+      c.restore()
+      c.translate(99, 0)
+    }
+    c.restore()
+  }
+  stroke(
+    [
+      [283, 126],
+      [294, 78],
+    ],
+    '#39221c',
+    10,
+  )
+  stroke(
+    [
+      [64, 447],
+      [466, 387],
+      [295, 428],
+    ],
+    '#402419',
+    12,
+  )
+  c.restore()
+  // Thin out the edges and break up the paint at close range.
+  for (let i = 0; i < 31500; i++) {
+    const x = random() * 1024,
+      y = random() * 1024
+    if (x > 512 || y > 512) c.clearRect(x, y, random() * 3, random() * 9)
+  }
+  const vertices = [],
+    uv = [],
+    indices = []
+  function mark(slot, x, y, z, w, h, turn = 0, floor = false, tilt = 0) {
+    const co = Math.cos(turn),
+      si = Math.sin(turn),
+      n = vertices.length / 3
+    for (const [a, b] of [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ]) {
+      const u = (a * Math.abs(w) * Math.cos(tilt) - b * h * Math.sin(tilt)) / 2
+      const v = (a * Math.abs(w) * Math.sin(tilt) + b * h * Math.cos(tilt)) / 2
+      vertices.push(
+        x + u * co - (floor ? v * si : 0),
+        y + (floor ? 0 : v),
+        z - u * si - (floor ? v * co : 0),
+      )
+      uv.push(
+        ((slot % 2) + 0.5 + (w < 0 ? -a : a) * 0.496) * 0.5,
+        1 - (Math.floor(slot / 2) + 0.5 - b * 0.496) * 0.5,
+      )
+    }
+    indices.push(n, n + 1, n + 2, n, n + 2, n + 3)
+  }
+  for (const s of sides) {
+    const angle = s === 1 ? 0 : pi
+    for (const a of sides) {
+      mark(0, s * a * 0.6, 1.84, s * 12.418, -a * 0.5, 0.5, angle, false, a * 0.24)
+      mark(2, s * a * 1.99, 1.93, s * 12.311, -a * 0.56, 0.71, angle, false, a * 0.35)
+      mark(2, s * a * 0.86, 1.81, s * 23.86, 0.72, 0.83, angle + pi, false, -a * 0.45)
+    }
+    mark(2, -s * 2.08, 2.21, s * 11.686, 0.63, 0.92, angle + pi, false, -0.52)
+    mark(3, s * 9.39, 2.42, s * 12.313, 2.6, 1.73, angle)
+    mark(1, s * 0.32, 0.007, s * 14.28, 1.77, 4.8, angle, true)
+    mark(1, s * 2.68, 0.008, s * 16.72, 1.77, 6.14, angle - half, true)
+    mark(2, s * 1.38, 0.009, s * 14.54, 0.47, 0.67, angle + 0.65, true)
+  }
+  mark(1, 10.65, 0.008, -3.91, 2.09, 8.32, -half, true)
+  mark(1, 14.24, 0.0085, -2.06, 2.07, 4.95, pi - 0.36, true)
+  mark(2, 15.794, 1.89, -0.33, 0.66, 0.93, -half, false, -0.45)
+  mark(2, 15.794, 1.57, 0.37, 0.74, 0.86, -half, false, 0.36)
+  mark(3, -15.83, 2.56, -6.31, 3.15, 2.35)
+  mark(2, -14.41, 1.61, -6.31, 0.72, 0.92, 0, false, -0.25)
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  geo.setIndex(indices)
+  geo.computeVertexNormals()
+  const mesh = new T.Mesh(
+    geo,
+    new T.MeshStandardMaterial({
+      map: texture(c),
+      transparent: true,
+      depthWrite: false,
+      roughness: 0.88,
+    }),
+  )
+  mesh.name = 'landscape • quarantine'
+  mesh.receiveShadow = true
+  scene.add(mesh)
+}
+
+// Pleated screens cling to solid walls. Their lower hems sag independently
+// where a hook has pulled out, leaving sightlines across the room open.
+function curtains(k) {
+  const random = seeded(893)
+  for (const [x, z, angle, w] of [
+    [-17.83, -4.91, half, 2.65],
+    [-9.39, -3.94, -half, 1.35],
+    [-9.39, 10.87, -half, 1.49],
+    [8.47, -10.95, -half, 1.42],
+  ]) {
+    const sheet = new T.PlaneGeometry(w, 3.61, 74, 12)
+    const p = sheet.attributes.position
+    for (let i = 0; i < 75; i++) {
+      const fold = i * 0.83 + 0.27 * Math.sin(i * 0.36),
+        rip = random() * 0.15
+      for (let j = 0; j < 13; j++) {
+        const n = i + j * 75,
+          t = j / 12
+        const sag = Math.exp(-((i - 58) ** 2) / 255)
+        p.setXYZ(
+          n,
+          p.getX(n) + 0.064 * t * Math.cos(i * 0.24),
+          p.getY(n) - 0.79 * sag * (1 - 0.48 * t) + t * rip,
+          0.084 * Math.cos(fold + t * 0.46) + t * 0.028,
+        )
+      }
+    }
+    sheet.computeVertexNormals()
+    k.local(x, 2.64, z, angle, () => {
+      k.add(sheet, 0, 0, 0, 1, 1, 1, 0x94b5ac, 'cast')
+      k.pipe([-w / 2, 1.94, 0], [w / 2, 1.94, 0], 0.035, chrome, 'steel')
+      for (let i = 0; i < 75; i += 5) {
+        if (i >= 48 && i < 68) continue
+        k.pipe([p.getX(i), 1.94, 0], [p.getX(i), p.getY(i), p.getZ(i)], 0.013, black)
+      }
+      for (const s of sides) k.pipe([s * w * 0.42, 1.94, 0], [s * w * 0.42, 2.6, 0], 0.019, chrome)
+    })
   }
 }

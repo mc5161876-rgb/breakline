@@ -216,14 +216,14 @@ export function horizon(group, map, sun, hemi) {
   }
   if (map.id === 'hollow' || map.id === 'blackout') {
     const manor = map.id === 'hollow'
-    scene.fog.color.set(manor ? 0x344462 : 0x2c4347)
+    scene.fog.color.set(manor ? 0x172442 : 0x143337)
     scene.fog.near = 3
-    scene.fog.far = manor ? 36 : 45
+    scene.fog.far = manor ? 29 : 38
     sun.color.set(manor ? 0xc0d8ff : 0xbce9f0)
-    sun.intensity = 0.65
-    hemi.color.set(manor ? 0xbddcff : 0xd0f3f5)
-    hemi.groundColor.set(manor ? 0xb7acaa : 0x9eaeb2)
-    hemi.intensity = manor ? 1.21 : 1.12
+    sun.intensity = .42
+    hemi.color.set(manor ? 0x98bffd : 0x9fd7db)
+    hemi.groundColor.set(manor ? 0xb5968c : 0x879191)
+    hemi.intensity = manor ? .86 : .74
   }
   const time = { value: 0 }
   sky(group, sun, alpine, market, time, desert, garden)
