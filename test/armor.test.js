@@ -90,22 +90,24 @@ for (const map of Object.keys(maps)) {
   })
 }
 
-test('Mercato keeps the pickup on the bridge even when a player jumps directly below', () => {
-  const g = duel({ map: 'mercato' })
-  const spot = armorSpots.mercato
-  Object.assign(g.players[0], spot, { y: 0 })
-  move(g, 0, { k: 16 })
-  assert.ok(g.players[0].y > 0)
-  advance(g, 45)
-  assert.deepEqual(g.state().armorSpot, spot)
-  Object.assign(g.players[1], spot, { x: spot.x + 0.5 })
-  g.tick()
-  assert.deepEqual(
-    g.players.map((p) => p.armor),
-    [0, 68],
-  )
-  assert.equal(g.state().armorSpot, null)
-})
+for (const map of ['mercato', 'summit']) {
+  test(map + ' keeps the pickup on the bridge even when a player jumps directly below', () => {
+    const g = duel({ map })
+    const spot = armorSpots[map]
+    Object.assign(g.players[0], spot, { y: 0 })
+    move(g, 0, { k: 16 })
+    assert.ok(g.players[0].y > 0)
+    advance(g, 45)
+    assert.deepEqual(g.state().armorSpot, spot)
+    Object.assign(g.players[1], spot, { x: spot.x + 0.5 })
+    g.tick()
+    assert.deepEqual(
+      g.players.map((p) => p.armor),
+      [0, 68],
+    )
+    assert.equal(g.state().armorSpot, null)
+  })
+}
 
 for (const style of ['Delta', 'Ember', 'Surge']) {
   test(style + ' needs five default body hits against armor, from either seat', () => {

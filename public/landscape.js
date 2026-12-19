@@ -1,3 +1,5 @@
+import { summitScenery } from './land-summit.js'
+import { breakwaterScenery } from './land-breakwater.js'
 import { decking } from './decking.js'
 import { trackBed } from './track-bed.js'
 import { life } from './life.js'
@@ -171,25 +173,28 @@ function ground(scene, k, map, market, alpine) {
       boxes.filter((b) => b.y && s * b.x > 0),
     )
   }
-  if (market)
+  const bridge = boxes.find((b) => b.material === 'bridge')
+  if (bridge)
     shade(
-      inner * 2,
-      flat * 2,
+      bridge.w,
+      bridge.d,
       0,
       top,
       0,
-      boxes.filter((b) => b.y === top),
+      boxes.filter((b) => b.y === top && Math.abs(b.x) < inner),
     )
   shade(width, depth, 0, 0, 0, rects)
 }
 
 export function buildLandscape(scene, map, pilot, sun, hemi, keep) {
-  const alpine = map.id === 'highline',
+  const alpine = map.id === 'highline' || map.id === 'summit',
     market = map.id === 'mercato'
   const clock = horizon(scene, map, sun, hemi)
   const k = kit(scene, keep)
   ground(scene, k, map, market, alpine)
   if (market) marketScenery(k, map)
+  else if (map.id === 'summit') summitScenery(k, map)
+  else if (map.id === 'breakwater') breakwaterScenery(k, map)
   else worksScenery(k, map, pilot, scene)
   k.finish()
   decking(scene, map, keep)

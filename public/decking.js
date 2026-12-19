@@ -161,7 +161,7 @@ function steel(shader) {
 }
 
 export function decking(group, map, keep = (_, paint) => paint()) {
-  if (map.id !== 'spillway' && map.id !== 'highline') return
+  if (map.deck.single) return
   const { inner, outer, flat, top } = map.deck
   const geometry = new T.BufferGeometry()
   // Bake world positions for the shared light volume. Stay below both
@@ -188,7 +188,7 @@ export function decking(group, map, keep = (_, paint) => paint()) {
     normalMap: detail,
     metalness: 0.36,
     roughness: 0.56,
-    color: map.id === 'highline' ? 0x899da8 : 0x768990,
+    color: map.id === 'highline' || map.id === 'summit' ? 0x899da8 : 0x768990,
     polygonOffset: true,
     polygonOffsetUnits: -2,
   })

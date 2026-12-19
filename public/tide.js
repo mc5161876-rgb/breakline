@@ -4,13 +4,13 @@ import { seeded } from './land-surface.js'
 // Two offshore rectangles in a single draw. The surface sits 35 mm above
 // the old flat sea and its painted glints, below both hull and quay edges.
 // It has its own texture and material so the map owns disposal as usual.
-export function tide(group) {
+export function tide(group, inner = 15) {
   const pos = [],
     uv = [],
     index = []
   for (const side of [-1, 1]) {
     const n = uv.length / 2
-    for (const x of [15, 83])
+    for (const x of [inner, 83])
       for (const z of [-82.5, 82.5]) {
         pos.push(side * x, 0.955, side * z)
         uv.push(side * x, side * z)

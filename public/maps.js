@@ -1,3 +1,6 @@
+import { summit } from './summit.js'
+import { breakwater } from './breakwater.js'
+
 // Shared metre-scale solids. Each half turns 180° about the origin.
 function layout(id, name, width, depth, deck, spawnX, spawnZ, dummyZ, build) {
   const boxes = []
@@ -94,10 +97,14 @@ export const maps = {
       box(12.35, 19.8, 3.6, 2.2, 2.75, zone)
     },
   ),
+  summit: summit(layout),
+  breakwater: breakwater(layout),
 }
 
 // A contested pickup, collected only at the specified walking level.
 export const armorSpots = {
+  summit: { x: 0, y: maps.summit.deck.top, z: 0 },
+  breakwater: { x: 0, y: 0, z: 0 },
   spillway: { x: 3.22, y: 0, z: 0 },
   mercato: { x: 0, y: maps.mercato.deck.top, z: 0 },
   highline: { x: 0, y: 0, z: 0 },

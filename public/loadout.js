@@ -443,7 +443,7 @@ export function firstPerson(
     fill.color.copy(hemi.color)
     fill.groundColor.copy(hemi.groundColor)
     fill.intensity = hemi.intensity * 0.54
-    rim.color.set(mapId === 'mercato' ? 0xe4efff : mapId === 'highline' ? 0xb8d7ff : 0xb5e3ff)
+    rim.color.set(mapId === 'mercato' ? 0xe4efff : (mapId === 'highline' || mapId === 'summit') ? 0xb8d7ff : 0xb5e3ff)
     scene.environmentRotation.setFromQuaternion(inverse)
     const projection = sun.shadow.map?.depthTexture
     if (!daylight) return

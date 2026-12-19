@@ -54,7 +54,7 @@ test('rival steps have a map-specific fade, with silent walking and a hard cap e
   const listener = point(7, 8)
   const path = (action, d, mat = 'concrete') =>
     contactPath('spillway', listener, point(7, 8 - d), action, mat)
-  for (const [id, limit] of Object.entries({ mercato: 10, spillway: 10.5, highline: 12 })) {
+  for (const [id, limit] of Object.entries({ mercato: 10, spillway: 10.5, highline: 12, summit: 12, breakwater: 12 })) {
     assert.equal(hearingRange(id, 'step', 'concrete'), limit)
     for (const mat of ['metal', 'tile', 'concrete', 'wood', 'snow', 'gravel']) {
       const max = hearingRange(id, 'step', mat)
@@ -136,4 +136,14 @@ test('nearby surface strikes pan from the visible contact and cover reduces both
   assert(near.options.cutoff > blocked.options.cutoff)
   assert.equal(cue(point(0, -7, 1.6)), undefined)
   assert.equal(cue(point(0, 1.5, 1.6), 'unknown'), undefined)
+})
+
+test('Summit separates covered footsteps from the bridge above', () => {
+  const over = point(0, 0, maps.summit.deck.top)
+  const under = point(0, 0)
+  assert.equal(acousticSpace('summit', under), 'underpass')
+  assert.equal(acousticSpace('summit', over), 'summit')
+  assert.equal(acousticSpace('summit', point(0, 4)), 'summit')
+  const path = contactPath('summit', under, over, 'step', 'metal')
+  assert(path.gain > 0 && path.gain < 0.4 && path.cutoff < 2500)
 })

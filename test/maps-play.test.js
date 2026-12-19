@@ -6,6 +6,8 @@ import { maps } from '../public/maps.js'
 
 // Waypoints in metres, viewed from seat 0.
 const routes = {
+  summit: { turnZ: 23, groundX: [7, 7], rampX: 16.5, coverZ: 12 },
+  breakwater: { turnZ: 24.9, groundX: [-7.6, -7.6], rampX: 18.6, coverZ: 16.3 },
   spillway: { turnZ: 12.8, groundX: [-7.4, -7.4], rampX: 9, coverZ: 1.5 },
   mercato: { turnZ: 13.45, groundX: [2, -2], rampX: 7.3, coverZ: 5.75 },
   highline: { turnZ: 17.6, groundX: [-6.1, -6.1], rampX: 14.4, coverZ: 9 },
@@ -262,5 +264,38 @@ test('simultaneous rooms keep separate map physics and lock selection through pl
     g.connect(1)
     checkMap(g, id)
     assert.equal(g.players[0].z, maps[id].spawnZ)
+  }
+})
+
+test('Summit connects both high routes across the armor bridge, above the underpass', () => {
+  const { deck } = maps.summit
+  for (const seat of [0, 1]) {
+    const s = seat ? -1 : 1
+    const p = spawn(seat, 'summit')
+    walkTo(p, p.x, 23 * s)
+    walkTo(p, 16.5 * s, 23 * s)
+    walkTo(p, 16.5 * s, 0)
+    walkTo(p, 0, 0, deck.top)
+    const under = { ...p, y: 0 }
+    assert.equal(trace(p, under, [0, -1, 0]).hit, false)
+    assert.equal(trace(under, p, [0, 1, 0]).hit, false)
+    walkTo(p, -16.5 * s, 0, deck.top)
+    walkTo(p, -16.5 * s, -23 * s)
+    assert.equal(p.y, 0)
+  }
+})
+
+test('both players can cross the Breakwater armor point without hitting cargo', () => {
+  for (const seat of [0, 1]) {
+    const p = spawn(seat, 'breakwater')
+    const s = seat ? -1 : 1
+    walkTo(p, p.x, 24.9 * s)
+    walkTo(p, -7.6 * s, 24.9 * s)
+    walkTo(p, -7.6 * s, 4 * s)
+    walkTo(p, 0, 4 * s)
+    walkTo(p, 0, 0)
+    walkTo(p, 0, -4 * s)
+    walkTo(p, 7.6 * s, -4 * s)
+    walkTo(p, 7.6 * s, -24.9 * s)
   }
 })

@@ -284,14 +284,14 @@ function flurries(group) {
 
 export function life(group, map) {
   if (map.id === 'mercato') return flags(group)
-  if (map.id === 'spillway') {
+  if (map.id === 'spillway' || map.id === 'breakwater') {
     const birds = gulls(group)
-    const water = tide(group)
+    const water = tide(group, map.width / 2 + 1)
     return (seconds) => {
       birds(seconds)
       water(seconds)
     }
   }
-  if (map.id === 'highline') return flurries(group)
+  if (map.id === 'highline' || map.id === 'summit') return flurries(group)
   return () => {}
 }

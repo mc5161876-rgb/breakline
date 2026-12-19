@@ -13,11 +13,12 @@ const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a))
 const heading = (p, to) => Math.atan2(p.x - to.x, p.z - to.z)
 const cell = 0.5
 
-// Two nodes can share a column at the market crossing. Build once per arena.
+// Two nodes can share a column at a bridge. Build once per arena.
 // A conservative clearance allows for corner rounding and network tick steps.
 function graph(id) {
   if (routes.has(id)) return routes.get(id)
   const { boxes, width, depth, deck, spawnX, spawnZ } = maps[id]
+  const bridge = boxes.find((b) => b.material === 'bridge')
   const points = [],
     columns = new Map(),
     stride = 2 * width + 3
@@ -45,7 +46,7 @@ function graph(id) {
   for (let x = -width / 2 + cell; x < width / 2; x += cell)
     for (let z = -depth / 2 + cell; z < depth / 2; z += cell) {
       register(x, z, ground(x, z, radius, id))
-      if (deck.single && Math.abs(x) < deck.inner - radius && Math.abs(z) < deck.flat - 0.4)
+      if (bridge && Math.abs(x) < deck.inner - radius && Math.abs(z) < bridge.d / 2 - 0.4)
         register(x, z, deck.top)
     }
   for (const p of points) {
@@ -104,7 +105,7 @@ function graph(id) {
     [width * 0.38, -spawnZ],
   ]
   const patrol = ring.map(([x, z]) => nearest({ x, z, y: ground(x, z, 0, id) }))
-  if (deck.single) patrol.push(nearest({ x: 0, y: deck.top, z: 0 }))
+  if (bridge) patrol.push(nearest({ x: 0, y: deck.top, z: 0 }))
   const grid = { patrol, path, nearest }
   routes.set(id, grid)
   return grid
@@ -142,7 +143,7 @@ export function challenger(id, random = Math.random, seat = 1) {
     heard = gain > 0.055
   })
   const origin = spawn(1 - seat, id)
-  const lane = id === 'highline' ? 6 : id === 'mercato' ? 4.5 : 7
+  const lane = { highline: 6, mercato: 4.5, breakwater: 7.6 }[id] ?? 7
   const flank = { x: (random() < 0.5 ? -1 : 1) * lane, z: 0, y: 0 }
   const sweep = grid.patrol.slice(1).map((p) => (seat === 1 ? p : { x: -p.x, z: -p.z, y: p.y }))
   const visit = [...(random() < 0.65 ? [flank] : []), origin, ...sweep]

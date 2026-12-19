@@ -158,19 +158,19 @@ function mountains(group, alpine, market) {
 }
 export function horizon(group, map, sun, hemi) {
   const scene = group.parent
-  const alpine = map.id === 'highline',
+  const alpine = map.id === 'highline' || map.id === 'summit',
     market = map.id === 'mercato'
   scene.background = new T.Color(market ? 0xffe4c6 : alpine ? 0xc1d8e9 : 0xd3e3ec)
   scene.fog = new T.Fog(
     scene.background,
     market ? 10 : alpine ? 16 : 13,
-    alpine ? 169 : market ? 95 : 108,
+    map.id === 'breakwater' ? 158 : alpine ? 169 : market ? 95 : 108,
   )
   sun.position.set(...(market ? [-33, 27, 16] : alpine ? [-33, 24, 18] : [-25, 34, 18]))
   sun.color.set(market ? 0xffd599 : alpine ? 0xffefd1 : 0xffeccb)
   sun.intensity = market ? 3.68 : alpine ? 3.18 : 3.04
   sun.shadow.radius = 1.5
-  const r = alpine ? 32 : market ? 22 : 26
+  const r = map.depth > 48 ? Math.ceil(Math.hypot(map.width, map.depth) / 2) + 1 : alpine ? 32 : market ? 22 : 26
   Object.assign(sun.shadow.camera, { left: -r, right: r, bottom: -r, top: r, near: 0.2, far: 96 })
   sun.shadow.camera.updateProjectionMatrix()
   hemi.color.set(alpine ? 0xb7d9ff : market ? 0xfff2e6 : 0xc0e0ff)

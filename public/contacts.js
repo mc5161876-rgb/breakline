@@ -2,10 +2,10 @@ import { footSurface } from './footing.js'
 import { eye, trace, validMap } from './arena.js'
 import { ease } from './gait.js'
 
-// Maximum open-air ranges in game metres, chosen for these three arenas.
+// Maximum open-air ranges in game metres, tuned per arena.
 // Pressing Walk still plays the wearer's close tread. Only rival contacts
 // use this path, in a duel, a challenge, and the selected replay perspective.
-const runRange = { mercato: 10, spillway: 10.5, highline: 12 }
+const runRange = { mercato: 10, spillway: 10.5, highline: 12, summit: 12, breakwater: 12 }
 const floorGain = { metal: 1.08, wood: 0.97, tile: 1, concrete: 1, snow: 0.79, gravel: 0.9 }
 
 export function hearingRange(map, name, material) {

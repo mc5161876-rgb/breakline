@@ -7,15 +7,18 @@ import { maps } from './maps.js'
 import { eye, trace, validMap } from './arena.js'
 import { ease } from './gait.js'
 
-const bridge = maps.mercato.boxes.find((b) => b.material === 'bridge')
+const bridges = new Map(
+  Object.values(maps).map((m) => [m.id, m.boxes.find((b) => b.material === 'bridge')]),
+)
 export function acousticSpace(map, listener) {
+  const bridge = bridges.get(map)
   if (
-    map === 'mercato' &&
+    bridge &&
     listener.y < bridge.y &&
     Math.abs(listener.x - bridge.x) < bridge.w / 2 &&
     Math.abs(listener.z - bridge.z) < bridge.d / 2
   )
-    return 'arcade'
+    return map === 'summit' ? 'underpass' : 'arcade'
   return map
 }
 

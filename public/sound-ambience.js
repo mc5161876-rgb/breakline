@@ -71,7 +71,15 @@ async function decode(map) {
 
 // Optional. A missing asset or unsupported local codec leaves the generated
 // layer audible. No requests are made from a lobby or a silent game.
-export function prepareAmbience(map) {
+// Share the coastal and mountain recordings. Reflections use the actual arena.
+function ambienceSource(space) {
+  if (space === 'summit' || space === 'underpass') return 'highline'
+  if (space === 'breakwater') return 'spillway'
+  return space === 'arcade' ? 'mercato' : space
+}
+
+export function prepareAmbience(space) {
+  const map = ambienceSource(space)
   if (!Object.hasOwn(gains, map) || !globalThis.OfflineAudioContext) return Promise.resolve(null)
   if (cached?.map !== map) {
     const entry = { map }
@@ -121,9 +129,9 @@ export function ambience(context, mix) {
   let cursor = (performance.now() / 61000) % 1
   return (space) => {
     if (playing?.space === space) return
-    const map = space === 'arcade' ? 'mercato' : space
+    const map = ambienceSource(space)
     const now = context.currentTime
-    const level = space === 'arcade' ? 0.4 : 1
+    const level = space === 'arcade' || space === 'underpass' ? 0.4 : 1
     if (playing && playing.map === map) {
       playing.space = space
       playing.fade.gain.setTargetAtTime(level, now, 0.16)

@@ -32,7 +32,7 @@ export function viewsFor(id) {
       pitch: -0.085,
     },
     { name: 'East platform', x, y: 1.62 + deck.top, z: 0.2, yaw: 1.28, pitch: -0.2 },
-    { name: 'Tracks', x: 0, y: 1.62, z: 0, yaw: 1.15, pitch: -0.075 },
+    { name: id === 'summit' ? 'Underpass' : id === 'breakwater' ? 'Berth' : 'Tracks', x: 0, y: 1.62, z: 0, yaw: 1.15, pitch: -0.075 },
     { name: 'North return', x: spawnX, y: 1.62, z: -spawnZ, yaw: 2.94, pitch: -0.05 },
   ]
 }
@@ -40,6 +40,8 @@ export function viewsFor(id) {
 const plazas = {
   spillway: { x: -10, y: 4.8, z: 4, yaw: -1.07, pitch: -0.065, fov: 54 },
   mercato: { x: -6.7, y: 4.8, z: -12, yaw: -2.61, pitch: -0.055, fov: 59 },
+  summit: { x: -14, y: 10, z: 22, yaw: -0.48, pitch: -0.23, fov: 50 },
+  breakwater: { x: -12.3, y: 7.4, z: 17.8, yaw: -0.58, pitch: -0.2, fov: 54 },
   highline: { x: 7.5, y: 6, z: 14, yaw: 0.44, pitch: -0.09, fov: 58 },
 }
 export function overview(id, seconds = 0) {

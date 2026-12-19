@@ -43,7 +43,7 @@ function boxTop(map, p) {
       if (['pale', 'clay', 'blue'].includes(b.material)) return 'wood'
       return b.material === 'stone' ? 'concrete' : 'tile'
     }
-    if (map.id === 'highline' && b.material === 'pale') return 'wood'
+    if (map.id !== 'spillway' && b.material === 'pale') return 'wood'
     // The pump cabinets, vaults and short Spillway steps all have metal lids.
     return 'metal'
   }

@@ -8,7 +8,7 @@
 2. Open **Play Breakline** in the new folder. Keep the launcher window open. Your browser will open a room automatically.
 3. Click **Copy link** and send the invite privately to your friend. Both players click **Ready up**.
 
-Choose an arena while you wait. First to five wins. Both players can vote for a rematch.
+Choose one of five arenas while you wait. First to five wins. Both players can vote for a rematch.
 
 After an elimination, the final shot plays out from your side of the fight. The recap shows the weapon, hit location and distance for gunfire. The next round starts on the same schedule. The final match recap can be skipped with Enter or Escape. System reduced-motion settings tone down the camera movement.
 
@@ -33,6 +33,11 @@ Open **Game → Extras → Play Solo**. Choose **Practice solo** for a stationar
 | Spillway | Mercato | Highline |
 | --- | --- | --- |
 | ![Spillway waterworks](public/arena-spillway.png) | ![Mercato market](public/arena-mercato.png) | ![Highline rail yard](public/arena-highline.png) |
+
+| Summit · 40 × 58 m | Breakwater · 44 × 64 m |
+| --- | --- |
+| ![Summit observatory](public/arena-summit.png) | ![Breakwater container port](public/arena-breakwater.png) |
+| Cross the high bridge to grab armor or flank underneath. | Take the elevated quays or cut between the container stacks for armor. |
 | Balanced routes | Short alleys and a bridge | Longer lanes and raised paths |
 
 ## Controls

@@ -4,6 +4,9 @@ const spaces = {
   spillway: { taps: [32, 54, 84, 115], gain: 0.16, decay: 0.48, color: 3100, wash: 0.24 },
   mercato: { taps: [18, 29, 43, 67], gain: 0.19, decay: 0.57, color: 3900, wash: 0.29 },
   arcade: { taps: [9, 16, 25, 34], gain: 0.23, decay: 0.71, color: 3250, wash: 0.39 },
+  summit: { taps: [68, 121, 204, 275], gain: 0.13, decay: 0.88, color: 2100, wash: 0.18 },
+  underpass: { taps: [11, 18, 31, 53], gain: 0.2, decay: 0.53, color: 3680, wash: 0.28 },
+  breakwater: { taps: [41, 73, 127, 193], gain: 0.15, decay: 0.61, color: 2900, wash: 0.22 },
   highline: { taps: [79, 119, 184, 249], gain: 0.14, decay: 0.82, color: 1920, wash: 0.19 },
 }
 

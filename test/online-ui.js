@@ -6,6 +6,9 @@ import { execFileSync } from 'node:child_process'
 // No network interface is exposed by this test. Opt in to test a temporary
 // session you have already started, without placing its link in this file.
 const live = process.argv.includes('--live')
+const [firstMap, secondMap] = process.argv.includes('--large')
+  ? ['summit', 'breakwater']
+  : ['mercato', 'highline']
 const { url, tab, done } = await setup({ friends: true })
 const lobby = live
   ? execFileSync(process.execPath, ['online.js', '--url'], { encoding: 'utf8' })
@@ -72,22 +75,23 @@ try {
   assert.equal(await a.locator('#review, #hear-steps').count(), 0)
   await a.click('#share-lobby')
   assert(await a.evaluate((l) => l === window.copied, lobby))
-  await a.click('[data-map=mercato]')
+  await a.click('[data-map=' + firstMap + ']')
   await a.click('#action')
   await title(a, 'Room open')
   assert.match(await a.textContent('#sub'), /any network/)
   const first = await copy(a)
   const c = await player(lobby)
-  await c.click('[data-map=highline]')
+  await c.click('[data-map=' + secondMap + ']')
   await c.click('#action')
   await title(c, 'Room open')
   const second = await copy(c)
   assert(first !== second)
   const b = await player(first)
   await Promise.all([a, b].map((p) => title(p, 'Two connected')))
-  assert.equal(a.state.map, 'mercato')
+  assert.equal(a.state.map, firstMap)
+  assert.equal(b.state.map, firstMap)
   assert.equal(b.seat, 1)
-  assert.equal(c.state.map, 'highline')
+  assert.equal(c.state.map, secondMap)
   assert.equal(c.state.phase, 'warmup')
   console.log('Two independent rooms and guest joining the correct arena passed')
   // Free cursor applies only to our test clients. Recording and OS input are untouched.
@@ -117,7 +121,8 @@ try {
   await b.reload({ waitUntil: 'domcontentloaded' })
   await Promise.all([a, b].map((p) => title(p, 'Two connected')))
   assert.equal(b.seat, 1)
-  assert.equal(a.state.map, 'mercato')
+  assert.equal(a.state.map, firstMap)
+  assert.equal(b.state.map, firstMap)
   await b.click('#leave')
   await title(a, 'Room open')
   await a.click('#leave')
