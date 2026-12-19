@@ -6,6 +6,7 @@ import { interpolateBody, viewPosition } from './jump.js'
 import { squadView, occupied, alive, side, tag } from './team-view.js'
 import { remoteMotion } from './remote-motion.js'
 import { vitals } from './vitals.js'
+import { training, huntReport, huntHint } from './training.js'
 import { challengeSummary, saveResult } from './challenge.js'
 import { gearName, primaryId } from './gear-names.js'
 import { bindings, keyboardCode, mouseCode, wheelCode, label } from './bindings.js'
@@ -42,7 +43,7 @@ const online = location.pathname.startsWith('/friends/')
 const launch = online && query.has('host-room')
 const quickStart =
   launch &&
-  !['practice', 'challenge', 'watch', 'look', 'loadout', 'crosshair', 'mouse', 'keybinds'].some(
+  !['training', 'practice', 'challenge', 'watch', 'look', 'loadout', 'crosshair', 'mouse', 'keybinds'].some(
     (mode) => query.has(mode),
   )
 if (launch) {
@@ -183,7 +184,8 @@ try {
   // Storage can be blocked. The current tab can still join a room.
 }
 let startPractice = false,
-  challengeRequested = false
+  challengeRequested = false,
+  huntRequested = null
 const grenadeRule = $('grenades')
 grenadeRule.checked = query.has('grenades') && !room
 const utilities =
@@ -270,6 +272,22 @@ const send = (m) => {
   if (socket?.readyState === 1) socket.send(JSON.stringify(m))
 }
 const flags = flagUI(send, display)
+const trainer = training({
+  world, scene, prefs, ctx, sound, controls, freeCursor,
+  showHome() {
+    dirty = true
+    display()
+  },
+  launchBots(map, hunt, difficulty) {
+    if (room || state || socket || picking) return
+    setMap(map)
+    huntRequested = {hunt, difficulty}
+    connect(true)
+  },
+})
+$('training').onclick = () => {
+  if (!room && !state && !socket && !picking) trainer.open(mapId)
+}
 // A flag duel, like a team game, needs independent fall animations while
 // the clock and any surviving players continue moving.
 const independentLives = (s) => s?.teamSize > 1 || s?.mode === 'flag'
@@ -484,6 +502,7 @@ let ending = null
 let dummyFall = null
 let revealResults
 function display() {
+  if (trainer.active) return
   const s = state,
     phase = s?.phase,
     waiting = phase === 'warmup'
@@ -508,6 +527,9 @@ function display() {
   if (!$('team-size').hidden)
     for (const b of $('team-size').children) b.setAttribute('aria-pressed', Number(b.dataset.size) === teamSize)
   if (teams && !hostAlone) $('maps').hidden = true
+  $('training').hidden = !onStart
+  $('training-tab').hidden = !(hostAlone && connected && !s.practice)
+  if (!$('training-tab').hidden) $('training-tab').href = '?training&map=' + mapId
   $('challenge').hidden = !onStart
   $('record').hidden = !s?.challenge || phase !== 'match'
   $('open-replay').hidden = !connected || !finishedFrame || !replay.available
@@ -555,11 +577,11 @@ function display() {
   const canPractice = !dead && !teams && (s?.mode ?? flags.mode(mapId)) !== 'flag' &&
     ((!socket && !room) || (waiting && connected))
   $('practice').hidden = !canPractice
-  $('practice').lastElementChild.textContent = s?.practice ? 'End practice' : 'Practice solo'
+  $('practice').lastElementChild.textContent = s?.practice ? 'End practice' : onStart ? 'Free practice' : 'Practice solo'
   const practiceKey = $('practice').querySelector('kbd')
   let localText =
     (practiceKey.hidden
-      ? 'Choose Practice solo to start.'
+      ? 'Choose ' + $('practice').lastElementChild.textContent + ' to start.'
       : 'Press ' + practiceKey.textContent + ' to practice solo.') +
     (freeCursor.checked ? ' Slide the cursor to look around.' : ' Use the mouse to look around.')
   action = () => connect(true)
@@ -764,6 +786,24 @@ function display() {
       sub = 'The clock keeps running while the menu is open. Stripes show where cover blocks your shots.'
     }
   }
+  if (s?.hunt && connected) {
+    const report = huntReport(s)
+    type = maps[mapId].name + '   /   ' + report.name
+    $('extras').hidden = $('invite').hidden = $('arena-heading').hidden = true
+    $('leave').textContent = 'Change drill'
+    $('action').disabled = !!voted
+    localText = ''
+    if (inLobby) {
+      title = phase === 'match' ? report.title : report.name
+      sub = phase === 'match' ? report.summary : report.tip
+      button = voted ? 'Starting…' : phase === 'match' ? 'Try again' : 'Start drill'
+      if (phase === 'match') localText = report.detail
+    } else {
+      title = report.name
+      sub = 'The timer keeps running. ' + report.tip
+      button = 'Resume'
+    }
+  }
   $('sub').hidden = onStart
   $('local').hidden = !localText || (onStart && !!preview)
   text('type', type)
@@ -832,6 +872,14 @@ function display() {
                   s.left
                 : '',
   )
+  if (s.hunt) {
+    text('mine-label', 'Cleared')
+    text('mine', s.hunt.kills + '/' + s.hunt.total)
+    text('other-label', 'Headshots')
+    text('theirs', s.hunt.headshots)
+    text('round', s.hunt.mode === 'hunt' ? 'Bot hunt' : 'Map sweep')
+    if (phase === 'live') text('notice', '')
+  }
   updateFlags()
 }
 // Only guard real online duels. Explicit Leave room, the lobby and solo
@@ -894,6 +942,7 @@ function protectMatch(s) {
     !dead &&
     !!s &&
     !s.challenge &&
+    !s.hunt &&
     !s.practice &&
     ['countdown', 'live', 'result', 'paused'].includes(s.phase)
   if (guardingMatch === needed) return
@@ -916,6 +965,10 @@ function home() {
   clearTimeout(retry)
   send({ type: 'leave' })
   socket?.close()
+  if (state?.hunt)
+    return location.replace(
+      location.pathname + '?map=' + mapId + '&training=' + state.hunt.mode + (freeCursor.checked ? '&free' : ''),
+    )
   if (state?.challenge)
     return location.replace(
       location.pathname + '?map=' + mapId + (freeCursor.checked ? '&free' : ''),
@@ -940,7 +993,8 @@ function connect(create = false) {
             map: mapId,
             mode: challengeRequested || startPractice ? undefined : flags.mode(mapId),
             challenge: challengeRequested,
-            resumeHost: quickStart && !challengeRequested,
+            ...huntRequested,
+            resumeHost: quickStart && !challengeRequested && !huntRequested,
           }
         : { type: 'join', id: room, token: seatToken },
     )
@@ -952,7 +1006,7 @@ function connect(create = false) {
       room = m.id
       me = m.i
       connected = true
-      if (create && !challengeRequested && grenadeRule.checked)
+      if (create && !challengeRequested && !huntRequested && grenadeRule.checked)
         send({ type: 'settings', values: { grenades: true } })
       pending = []
       if (scene.view) {
@@ -1010,7 +1064,8 @@ function update(m, firstSnapshot) {
   if (
     (firstSnapshot && m.protocol !== protocol) ||
     !validMap(m.map) ||
-    (challengeRequested && !m.challenge)
+    (challengeRequested && !m.challenge) ||
+    (huntRequested && !m.hunt)
   ) {
     dead = true
     warning = 'Older server'
@@ -1049,7 +1104,11 @@ function update(m, firstSnapshot) {
     (m.mode === 'flag' || m.players.some((player) => !player.hp))
   ) {
     ending = roundEnd(m, me, arrived, yaw, pitch)
-    if (m.teamSize > 1 && m.mode !== 'flag') {
+    if (m.hunt) {
+      const report = huntReport(m)
+      ending.report.title = report.title
+      ending.report.detail = report.summary
+    } else if (m.teamSize > 1 && m.mode !== 'flag') {
       ending.report.title = m.winner < 0 ? 'Draw' : side(m.winner) + ' wins'
       ending.report.detail = m.scores[me % 2] + ' – ' + m.scores[1 - me % 2] + '  ·  ' + tag(me)
     }
@@ -1062,7 +1121,7 @@ function update(m, firstSnapshot) {
         display()
       }, 2150)
     }
-  } else if (ending && !m.online.every(Boolean)) {
+  } else if (ending && !m.hunt && !m.online.every(Boolean)) {
     ending.show = false
     clearTimeout(revealResults)
   }
@@ -1149,6 +1208,10 @@ function update(m, firstSnapshot) {
       grenade.full = full
       utilityChanged()
     }
+  }
+  if (huntRequested && m.hunt && !old) {
+    huntRequested = null
+    if (m.phase === 'ready') enter()
   }
   if (challengeRequested && m.challenge && m.phase === 'ready' && !old) {
     challengeRequested = false
@@ -1266,6 +1329,7 @@ async function captureMouse() {
   }
 }
 document.addEventListener('pointerlockchange', () => {
+  if (trainer.active) return trainer.lockChange()
   if (document.pointerLockElement === world) {
     if (!active || picking || freeCursor.checked || clickToLook) return document.exitPointerLock()
     dragMode = false
@@ -1951,6 +2015,11 @@ function frame(now) {
   const elapsed = Math.max(0, Math.min(0.1, (now - lastFrame) * 0.001))
   budget = Math.min(budget + elapsed, 0.1)
   lastFrame = now
+  if (trainer.active) {
+    budget = 0
+    trainer.frame(now, elapsed)
+    return
+  }
   if (replay.active) {
     budget = 0
     replay.render(elapsed)
@@ -2132,6 +2201,7 @@ function frame(now) {
   }
   drawVitals(pose, state.config, now - hurtAt)
   flags.frame(state, me, view)
+  if (state.hunt && state.phase === 'live') text('notice', huntHint(state, view))
 }
 // Pasting a different invitation on the same origin changes only the
 // fragment. Start a fresh room connection instead of keeping the old seat.
@@ -2142,7 +2212,8 @@ if (room) connect()
 else if (quickStart) connect(true)
 else {
   display()
-  if (query.has('challenge')) $('challenge').focus()
+  if (query.has('training')) trainer.open(mapId, query.get('training'))
+  else if (query.has('challenge')) $('challenge').focus()
   else if (query.has('watch') && scene.view) $('watch').click()
   else if (query.has('loadout')) openPicker()
   else if (query.has('practice')) {

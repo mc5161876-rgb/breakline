@@ -1,0 +1,436 @@
+import { Drill } from './drills.js'
+import { rangeArt } from './range-art.js'
+import { direction, eye } from './arena.js'
+import { keyboardCode, mouseCode } from './bindings.js'
+import { maps } from './maps.js'
+import { shotPulse } from './balance.js'
+
+const el = (id) => document.getElementById(id)
+const modes = {
+  flick: [
+    'Flick',
+    'Tap once per sphere. Chain hits without missing.',
+    '<circle cx="19" cy="31" r="8"/><circle cx="52" cy="14" r="8"/><circle cx="79" cy="34" r="8"/>',
+  ],
+  micro: [
+    'Precision',
+    'Pick off small targets with short, precise movements.',
+    '<circle cx="49" cy="25" r="4"/><path d="M49 5v9m0 22v9M29 25h9m22 0h9"/><circle cx="49" cy="25" r="16" fill="none"/>',
+  ],
+  track: [
+    'Tracking',
+    'Hold fire and follow the moving sphere. Every moment counts.',
+    '<path d="M8 35Q27 4 52 23T89 11" fill="none" stroke-dasharray="4 4"/><circle cx="62" cy="28" r="10"/>',
+  ],
+  switch: [
+    'Switching',
+    'Hold fire. Land three hits on a moving sphere, then switch.',
+    '<circle cx="22" cy="16" r="9"/><circle cx="76" cy="33" r="9"/><path d="M39 21l17 6m-3-8 4 8-8 4" fill="none"/>',
+  ],
+  sweep: ['Map sweep', 'Find four stationary bots. They won’t shoot back. Aim for headshots.'],
+  hunt: ['Bot hunt', 'Clear four armed bots in one life. They patrol, spot you and fire back.'],
+}
+const bots = (m) => m === 'hunt' || m === 'sweep'
+const levels = ['easy', 'normal', 'hard']
+const title = (s) => s[0].toUpperCase() + s.slice(1)
+const clamp = (v, low, high) => Math.min(high, Math.max(low, v))
+const stat = (name, value) => '<div><small>' + name + '</small><b>' + value + '</b></div>'
+function read(key) {
+  try {
+    return localStorage.getItem('breakline.training.' + key)
+  } catch {
+    return null
+  }
+}
+function save(key, value) {
+  try {
+    localStorage.setItem('breakline.training.' + key, String(value))
+  } catch {
+    /* optional */
+  }
+}
+
+export function training({
+  world,
+  scene,
+  prefs,
+  ctx,
+  sound,
+  controls,
+  freeCursor,
+  showHome,
+  launchBots,
+}) {
+  const panel = el('training-panel')
+  const board = el('range-hud')
+  const result = el('range-report')
+  const arena = el('training-map')
+  const fireKeys = new Set()
+  const arrows = new Set()
+  let mode = read('mode'),
+    level = read('level')
+  if (!Object.hasOwn(modes, mode)) mode = 'flick'
+  if (!levels.includes(level)) level = 'normal'
+  for (const [id, map] of Object.entries(maps)) arena.add(new Option(map.name, id))
+  const recordKey = () => mode + '.' + level
+  function choose(next) {
+    mode = next
+    const bot = bots(mode)
+    el('train-aim').setAttribute('aria-pressed', !bot)
+    el('train-bots').setAttribute('aria-pressed', bot)
+    el('training-options').dataset.bots = bot
+    for (const btn of el('training-options').children) {
+      const id = btn.dataset.drill
+      btn.hidden = bots(id) !== bot
+      btn.setAttribute('aria-pressed', id === mode)
+    }
+    el('train-location').hidden = !bot
+    el('train-level').hidden = mode === 'sweep'
+    for (const btn of el('train-level').querySelectorAll('button'))
+      btn.setAttribute('aria-pressed', btn.dataset.level === level)
+    const best = Number(read(recordKey()))
+    el('train-meta').textContent = bot
+      ? '2 min  /  4 bots'
+      : '30 sec  /  ' + (best > 0 ? 'Best ' + best : 'Unlimited ammo')
+    el('train-go').textContent = 'Start ' + modes[mode][0].toLowerCase() + '   →'
+  }
+  for (const [id, [name, tip, icon]] of Object.entries(modes)) {
+    const button = document.createElement('button')
+    button.dataset.drill = id
+    button.innerHTML =
+      (icon ? '<svg viewBox="0 0 98 50" aria-hidden="true">' + icon + '</svg>' : '') +
+      '<b>' +
+      name +
+      '</b><span>' +
+      tip +
+      '</span>'
+    button.onclick = () => choose(id)
+    el('training-options').append(button)
+  }
+  for (const btn of el('train-level').querySelectorAll('button'))
+    btn.onclick = () => {
+      level = btn.dataset.level
+      choose(mode)
+    }
+  el('train-aim').onclick = () => choose('flick')
+  el('train-bots').onclick = () => choose('hunt')
+  el('train-close').onclick = () => panel.close()
+  function open(map, preset) {
+    arena.value = map
+    choose(Object.hasOwn(modes, preset) ? preset : mode)
+    panel.showModal()
+    el('training-options').querySelector('[aria-pressed=true]').focus({ preventScroll: true })
+  }
+  el('train-go').onclick = () => {
+    panel.close()
+    save('mode', mode)
+    save('level', level)
+    if (bots(mode)) launchBots(arena.value, mode, level)
+    else begin()
+  }
+
+  let art, run, countdown, paused, locked, pose, lastShot, hitAt, cooldown
+  const ongoing = () => run && !paused && !run.done
+  const displayRange = (visible) => {
+    board.hidden = el('aim').hidden = !visible
+    el('menu').hidden = !!run
+    world.classList.toggle('range-live', visible)
+  }
+  function exit() {
+    result.close()
+    run = null
+    arrows.clear()
+    fireKeys.clear()
+    displayRange(false)
+    art?.dispose()
+    art = null
+    showHome()
+  }
+  function capture() {
+    if (freeCursor.checked || !world.requestPointerLock) return
+    try {
+      world
+        .requestPointerLock({ unadjustedMovement: true })
+        ?.catch((e) => {
+          if (ongoing() && e.name === 'NotSupportedError') return world.requestPointerLock()
+        })
+        .catch(() => {})
+    } catch {
+      /* Relative mouse look remains available. */
+    }
+  }
+  function resume() {
+    result.close()
+    arrows.clear()
+    fireKeys.clear()
+    paused = false
+    locked = false
+    displayRange(true)
+    el('range-callout').textContent = ''
+    world.focus({ preventScroll: true })
+    capture()
+  }
+  function begin() {
+    art ??= rangeArt()
+    run = new Drill(mode, level, innerWidth / innerHeight)
+    pose = {
+      x: 0,
+      y: eye,
+      z: 0,
+      yaw: 0,
+      pitch: 0,
+      seat: 0,
+      reloadProgress: 1,
+      cycleProgress: 1,
+      swingProgress: 1,
+      zoom: 1,
+      appearance: scene.view?.status(),
+    }
+    scene.view?.cancelGesture()
+    lastShot = hitAt = -1000
+    cooldown = 0
+    countdown = 2
+    el('range-label').textContent = modes[mode][0] + '  /  ' + title(level)
+    el('range-hint').textContent = modes[mode][1]
+    resume()
+  }
+  function report() {
+    if (!run || result.open) return
+    paused = true
+    locked = false
+    arrows.clear()
+    fireKeys.clear()
+    if (document.pointerLockElement === world) document.exitPointerLock()
+    displayRange(false)
+    const best = Number(read(recordKey())) || 0
+    const record = run.done && run.score > best
+    if (record) save(recordKey(), run.score)
+    const track = mode === 'track'
+    el('range-summary').textContent =
+      modes[mode][0] + '  /  ' + title(level) + '  /  ' + (run.done ? '30 sec' : 'Paused')
+    el('range-total').textContent = run.score + ' pts'
+    el('range-record').textContent = record ? 'New best' : best ? 'Best ' + best : ''
+    el('range-stats').innerHTML =
+      stat(track ? 'On target' : 'Accuracy', run.accuracy + '%') +
+      stat(track ? 'Contact' : 'Cleared', track ? (run.hits / 60).toFixed(1) + 's' : run.kills) +
+      stat(
+        track ? 'Best hold' : 'Best streak',
+        track ? (run.bestCombo / 60).toFixed(1) + 's' : run.bestCombo,
+      )
+    el('range-again').textContent = run.done ? 'Play again' : 'Resume'
+    result.showModal()
+    el('range-again').focus({ preventScroll: true })
+  }
+  el('range-again').onclick = () => (run.done ? begin() : resume())
+  el('range-back').onclick = () => {
+    exit()
+    el('training').click()
+  }
+  el('range-end').onclick = exit
+  result.oncancel = (e) => {
+    e.preventDefault()
+    exit()
+  }
+  function lockChange() {
+    if (!ongoing()) return
+    if (document.pointerLockElement === world) locked = true
+    else if (locked) report()
+  }
+  function shoot(now) {
+    const style = pose.appearance?.style ?? 'Delta'
+    lastShot = now
+    const hit = run.fire(direction(pose))
+    sound.play('shot', { style, suppressed: pose.appearance?.suppressed, local: true })
+    if (hit) {
+      sound.play('hit')
+      hitAt = now
+    }
+  }
+  function trigger(code, pressed) {
+    if (!pressed) {
+      fireKeys.delete(code)
+      return
+    }
+    if (!ongoing() || fireKeys.has(code)) return
+    fireKeys.add(code)
+    if (countdown <= 0 && mode !== 'track' && (mode !== 'switch' || cooldown <= 0)) {
+      shoot(performance.now())
+      cooldown = 0.1
+    }
+  }
+  function move(dx, dy) {
+    if (!ongoing()) return
+    const p = prefs.look(pose.yaw, pose.pitch, dx, dy)
+    pose.pitch = clamp(p.pitch, -0.32, 0.66)
+    pose.yaw = clamp(p.yaw, -0.83, 0.83)
+  }
+  // Consume only the range's own controls. Browser shortcuts, menus and
+  // ordinary multiplayer bindings retain their default behavior.
+  for (const name of ['keydown', 'keyup', 'mousedown', 'mouseup']) {
+    addEventListener(
+      name,
+      (e) => {
+        if (!ongoing() || e.metaKey || e.altKey) return
+        if (e.target.closest?.('#range-pause')) return
+        e.stopImmediatePropagation()
+        const button = name.startsWith('mouse')
+        const code = button ? mouseCode(e) : keyboardCode(e)
+        if (code === 'Escape' && name === 'keydown') {
+          e.preventDefault()
+          return report()
+        }
+        if (e.ctrlKey && !button) return
+        e.preventDefault()
+        const action = controls.action(code)
+        if (!e.repeat && action === 'fire') trigger(code, name.endsWith('down'))
+        if (['lookUp', 'lookDown', 'lookLeft', 'lookRight'].includes(action))
+          name.endsWith('down') ? arrows.add(action) : arrows.delete(action)
+      },
+      true,
+    )
+  }
+  addEventListener('mousemove', (e) => {
+    if (ongoing() && !e.sourceCapabilities?.firesTouchEvents) move(e.movementX, e.movementY)
+  })
+  let finger
+  world.addEventListener('pointerdown', (e) => {
+    if (!ongoing() || e.pointerType !== 'touch') return
+    e.preventDefault()
+    world.setPointerCapture(e.pointerId)
+    finger = e
+    trigger('touch', true)
+  })
+  world.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== finger?.pointerId) return
+    move((e.clientX - finger.clientX) * 2, (e.clientY - finger.clientY) * 2)
+    finger = e
+  })
+  for (const type of ['pointerup', 'pointercancel'])
+    world.addEventListener(type, (e) => {
+      if (e.pointerId === finger?.pointerId) {
+        finger = null
+        trigger('touch', false)
+      }
+    })
+  el('range-pause').onclick = report
+  addEventListener('blur', () => {
+    if (ongoing()) report()
+  })
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && ongoing()) report()
+  })
+  addEventListener('resize', () => {
+    if (innerHeight && innerWidth) run?.resize(innerWidth / innerHeight)
+  })
+  const text = (id, v) => {
+    const n = el(id)
+    if (n.textContent !== String(v)) n.textContent = v
+  }
+  function frame(now, dt) {
+    if (!ongoing()) return
+    if (arrows.size)
+      move(
+        720 * dt * (Number(arrows.has('lookRight')) - Number(arrows.has('lookLeft'))),
+        540 * dt * (Number(arrows.has('lookDown')) - Number(arrows.has('lookUp'))),
+      )
+    const firing = fireKeys.size > 0
+    if (countdown > 0) {
+      countdown -= dt
+      text('range-callout', countdown > 0 ? Math.ceil(countdown) : '')
+      if (countdown <= 0) sound.play('start')
+    } else {
+      cooldown -= dt
+      if (firing && mode === 'switch' && cooldown <= 0) {
+        shoot(now)
+        cooldown = Math.max(-dt, cooldown) + 0.1
+      }
+      const contact = run.step(dt, direction(pose), firing)
+      if (mode === 'track') {
+        if (contact) hitAt = now
+        if (firing && cooldown <= 0) {
+          if (contact) sound.play('hit')
+          lastShot = now
+          cooldown = 0.16
+        }
+      }
+    }
+    art.update(run.targets, run.elapsed, run.bursts)
+    const kick = shotPulse(pose.appearance?.style, now - lastShot)
+    scene.render(pose, null, now, kick * 0.6, null, false, { rangeScene: art.scene }, dt)
+    ctx.clearRect(0, 0, innerWidth, innerHeight)
+    prefs.draw(ctx, innerWidth, innerHeight, 0, 1)
+    if (now - hitAt < 95) {
+      ctx.save()
+      ctx.translate(innerWidth / 2, innerHeight / 2)
+      ctx.strokeStyle = '#fff'
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      for (let i = 0; i < 4; i++) {
+        ctx.rotate(Math.PI / 2)
+        ctx.moveTo(7, 7)
+        ctx.lineTo(12, 12)
+      }
+      ctx.stroke()
+      ctx.restore()
+    }
+    text('range-score', run.score)
+    text('range-accuracy', run.accuracy + '%')
+    text('range-clock', '0:' + String(Math.ceil(30 - run.elapsed)).padStart(2, '0'))
+    text(
+      'range-chain',
+      mode === 'track' ? (run.combo / 60).toFixed(1) + 's hold' : run.combo + ' streak',
+    )
+    board.style.setProperty('--left', 100 - (run.elapsed * 100) / 30 + '%')
+    if (run.done) report()
+  }
+  return {
+    open,
+    frame,
+    lockChange,
+    get active() {
+      return !!run
+    },
+  }
+}
+
+export function huntReport(state) {
+  const h = state.hunt
+  const hitRate = h.shots ? Math.round((100 * h.hits) / h.shots) : 0
+  return {
+    name: h.mode === 'hunt' ? 'Bot hunt · ' + title(h.difficulty) : 'Map sweep',
+    tip: modes[h.mode][1],
+    title: state.winner === 0 ? 'Map cleared' : state.players[0].hp ? 'Time up' : 'Eliminated',
+    summary: h.kills + ' / ' + h.total + ' cleared  ·  ' + h.elapsed.toFixed(1) + 's',
+    detail: h.headshots + ' headshots  ·  ' + hitRate + '% accuracy  ·  ' + h.shots + ' shots',
+  }
+}
+
+// Training gives a bearing, never a silhouette through walls. Help players
+// find every stationary target and the last moving guard on large maps.
+export function huntHint(s, view) {
+  const h = s.hunt
+  if (h.mode !== 'sweep' && h.kills < h.total - 1) return ''
+  let nearest = Infinity,
+    angle
+  for (const p of s.players) {
+    if (!(p.seat % 2) || !p.hp) continue
+    const dx = p.x - view.x,
+      dz = p.z - view.z
+    const d = Math.hypot(dx, dz)
+    if (d >= nearest) continue
+    nearest = d
+    angle = Math.atan2(dx, -dz) + view.yaw
+  }
+  if (!Number.isFinite(nearest)) return ''
+  const arrow = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'][
+    ((Math.round((angle * 4) / Math.PI) % 8) + 8) % 8
+  ]
+  return (
+    arrow +
+    '  ' +
+    (h.kills === h.total - 1 ? 'Last bot' : 'Nearest bot') +
+    '  ·  ' +
+    Math.round(nearest) +
+    ' m'
+  )
+}

@@ -273,7 +273,7 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
     pose: () => ({ ...last, map: mapId, fov: camera.fov, aspect: camera.aspect }),
     render(p, other, now, kick, point, home = false, match = null, elapsed = 0) {
       renderer.info.reset()
-      clearMap.update(now)
+      if (!match?.rangeScene) clearMap.update(now)
       last = { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch }
       camera.position.set(p.x, p.y, p.z)
       camera.rotation.set(p.pitch, p.yaw, p.roll ?? 0, 'YXZ')
@@ -318,7 +318,7 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
       )
       drawImpacts(match, elapsed, p.seat ?? 0)
       renderer.clear()
-      renderer.render(scene, camera)
+      renderer.render(match?.rangeScene ?? scene, camera)
       if (!home && match?.challenge && p.seat === 0 && other?.seat === 1 && other.hp > 0) {
         outline ??= botVision()
         outline(renderer, scene, camera, bot)

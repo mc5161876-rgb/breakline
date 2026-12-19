@@ -1,3 +1,4 @@
+import { Hunt } from './hunt.js'
 import { GodDuel } from './god-bot.js'
 import { snapshotTicks } from './public/duel.js'
 import { randomBytes } from 'node:crypto'
@@ -59,7 +60,7 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
     if (!room.seats.some((s) => writable(s?.ws))) return
     // Every recipient gets the same snapshot. Keep tokens and browser keys
     // on the server and serialize the state only once even in an 8-seat game.
-    const online = room.seats.map((s, i) => !!s?.ws || (room.challenge && i === 1))
+    const online = room.seats.map((s, i) => !!s?.ws || (room.solo && i % 2 === 1))
     const reserved = room.seats.map((s) => !!s && !s.ws)
     const frame = JSON.stringify({ type: 'state', online, reserved, ...room.game.state() })
     // Keep duel and challenge broadcasts uncompressed even during large effects.
@@ -69,7 +70,7 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
   function resize(room, m) {
     const previous = room.game
     if (
-      room.challenge ||
+      room.solo ||
       !validTeamSize(m.teamSize) ||
       room.seats.length === 2 * m.teamSize ||
       previous.phase !== 'warmup' ||
@@ -149,11 +150,11 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
       }
       const belongs = (s) => !!returnKey && s?.browser === returnKey
       const reserved = (s) => belongs(s) && !s.ws && s.expires > Date.now()
-      if (m.type === 'create' && m.resumeHost === true && !m.challenge && returnKey) {
+      if (m.type === 'create' && m.resumeHost === true && !m.challenge && !m.hunt && returnKey) {
         // A fresh Play Breakline tab has no room fragment. Only resume the
         // last hosted match. A team guest may occupy any non-host seat.
         const matches = [...all.values()].filter(
-          (r) => !r.challenge && belongs(r.seats[0]) && hasGuests(r),
+          (r) => !r.solo && belongs(r.seats[0]) && hasGuests(r),
         )
         room = matches
           .filter((r) => reserved(r.seats[0]))
@@ -164,13 +165,19 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
       if (!resumeHost && m.type === 'create') {
         const id = key()
         const challenge = m.challenge === true
-        const size = challenge || m.teamSize === undefined ? 1 : m.teamSize
+        const training = m.hunt === 'hunt' || m.hunt === 'sweep'
+        if (m.hunt != null && (!training || challenge)) return reject('Invalid drill')
+        const size = training ? 4 : challenge || m.teamSize === undefined ? 1 : m.teamSize
         if (!validTeamSize(size)) return reject('Invalid team size')
         room = {
           id,
-          challenge,
+          solo: challenge || training,
           seats: Array(2 * size).fill(null),
-          game: challenge ? new GodDuel(m.map) : new Game(m.map, size, m.mode),
+          game: training
+            ? new Hunt(m.map, m.hunt, m.difficulty)
+            : challenge
+              ? new GodDuel(m.map)
+              : new Game(m.map, size, m.mode),
         }
         all.set(id, room)
       } else if (m.type === 'join') {
@@ -181,7 +188,7 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
       // A tab that lost its reservation must not silently join a different
       // seat, even when another tab shares its browser return cookie.
       if (i < 0 && m.type === 'join' && m.token != null) return reject('Seat expired')
-      if (i < 0 && !room.challenge && returnKey) {
+      if (i < 0 && !room.solo && returnKey) {
         // When several tabs share a cookie, guests return via the invitation.
         // The host can return explicitly through the launcher.
         i = room.seats.findLastIndex(reserved)
@@ -194,7 +201,7 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
       if (i >= 0 && room.seats[i].ws) {
         return reject('Seat busy')
       }
-      if (i < 0 && (!room.challenge || m.type === 'create')) i = room.seats.indexOf(null)
+      if (i < 0 && (!room.solo || m.type === 'create')) i = room.seats.indexOf(null)
       if (i < 0) {
         return reject('Room full')
       }

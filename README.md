@@ -37,7 +37,14 @@ For a group, use **Game → Extras → Open Lobby** and choose **Copy lobby link
 
 ## Play solo
 
-Open **Game → Extras → Play Solo**. Choose **Practice solo** for a stationary or moving dummy, or **God Bot** for one life against a fast opponent. In the challenge, beat the bot and survive within 45 seconds. God Bot carries a Gold Deagle. A red outline tracks God Bot through walls. Stripes mark the parts behind cover, where shots are blocked. Only the human player gets this view in the challenge. You can watch the final four seconds from either player's perspective.
+Open **Game → Extras → Play Solo**. Choose **Free practice** for a stationary or moving dummy, or **God Bot** for one life against a fast opponent. In the challenge, beat the bot and survive within 45 seconds. God Bot carries a Gold Deagle. A red outline tracks God Bot through walls. Stripes mark the parts behind cover, where shots are blocked. Only the human player gets this view in the challenge. You can watch the final four seconds from either player's perspective.
+
+### Training
+
+Choose **Training** from the main menu. In an empty room, the host can open **Training ↗** in a separate tab. The room stays open.
+
+- **Aim drills** use your sensitivity, crosshair and gun model with unlimited shots and no aim recoil. Choose Easy, Normal or Hard. Each run lasts 30 seconds. Tap spheres in Flick, make smaller corrections in Precision, hold fire on a moving sphere in Tracking or land three shots per moving target in Switching. Tracking accuracy measures time on target while firing divided by total drill time. Press **Esc** to pause. Best scores stay in this browser, separately for each drill and difficulty.
+- **Bot drills** use normal weapon handling on any arena. Choose **Map sweep** to find four stationary bots with a direction hint. In **Bot hunt**, four armed bots patrol and shoot back. Pick Easy, Normal or Hard. A hint points toward the last bot. Clear the map in two minutes with one life. The clock keeps running in the menu.
 
 | Spillway | Mercato | Highline |
 | --- | --- | --- |

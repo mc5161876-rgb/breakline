@@ -123,6 +123,9 @@ function stepTowards(p, to) {
   const sector = Math.round((angle(heading(p, to) - p.yaw) * 4) / Math.PI)
   return [1, 5, 4, 6, 2, 10, 8, 9][(sector + 8) % 8]
 }
+// Shared navigation and line of sight for the solo training range.
+export { graph, clear, heading, angle, stepTowards, clamp }
+
 export function challenger(id, random = Math.random, seat = 1) {
   const grid = graph(id)
   let frame = 0,

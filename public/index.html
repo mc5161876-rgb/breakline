@@ -33,6 +33,7 @@
     <link rel="preload" as="style" href="./lobby.css" />
     <link rel="preload" as="style" href="./replay.css" />
     <link rel="preload" as="style" href="./touch.css" />
+    <link rel="preload" as="style" href="./training.css" />
   </head>
   <body>
     <section id="startup" aria-labelledby="startup-name">
@@ -125,6 +126,54 @@
       <button type="button" id="touch-extra" data-pad="reload">Reload</button>
       <button type="button" id="touch-zoom" data-pad="zoom" hidden>Zoom</button>
     </div>
+    <dialog id="training-panel" class="train-panel" aria-labelledby="training-title">
+      <header>
+        <h2 id="training-title">Training</h2>
+        <button id="train-close" aria-label="Close training">×</button>
+      </header>
+      <div class="train-tabs">
+        <button id="train-aim">Aim drills</button>
+        <button id="train-bots">Bot drills</button>
+      </div>
+      <div id="training-options"></div>
+      <div class="train-settings">
+        <label id="train-location">Arena <select id="training-map"></select></label>
+        <div id="train-level" role="group" aria-label="Difficulty">
+          <button data-level="easy">Easy</button>
+          <button data-level="normal">Normal</button>
+          <button data-level="hard">Hard</button>
+        </div>
+      </div>
+      <footer>
+        <span id="train-meta"></span>
+        <button id="train-go"></button>
+      </footer>
+    </dialog>
+    <div id="range-hud" hidden>
+      <div id="range-numbers">
+        <div><small>Score</small><b id="range-score">0</b></div>
+        <div><b id="range-clock">0:30</b></div>
+        <div><small>Accuracy</small><b id="range-accuracy">0%</b></div>
+      </div>
+      <div id="range-callout"></div>
+      <div class="range-foot">
+        <strong id="range-label"></strong>
+        <span id="range-hint"></span>
+        <span id="range-chain"></span>
+        <small id="range-controls">Esc  ·  Pause</small>
+      </div>
+      <button id="range-pause" aria-label="Pause drill">Ⅱ</button>
+    </div>
+    <dialog id="range-report" class="train-panel" aria-labelledby="range-summary">
+      <div id="range-summary"></div>
+      <header><h2 id="range-total"></h2><b id="range-record"></b></header>
+      <div id="range-stats"></div>
+      <footer>
+        <button id="range-end">Main menu</button>
+        <button id="range-back">Drills</button>
+        <button id="range-again"></button>
+      </footer>
+    </dialog>
     <main id="menu">
       <nav>
         <div class="brand" aria-label="Breakline"><i></i></div>
@@ -267,19 +316,28 @@
           </button>
           <button id="leave" hidden>Leave room</button>
         </div>
-        <button id="challenge" hidden>
-          <svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              d="m2 6 5.7 4.3L12 3l4.3 7.3L22 6l-2.5 11h-15zM5 20h14"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linejoin="round"
-            />
-          </svg>
-          <span>God Bot <small>One life · 45 seconds</small></span
-          ><b aria-hidden="true">→</b>
-        </button>
+        <div id="solo-strip">
+          <button id="training" hidden>
+            <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>
+              <path d="M12 0v6m0 12v6M0 12h6m12 0h6"/>
+            </svg>
+            <span>Training <small>Aim &amp; bots</small></span><b aria-hidden="true">→</b>
+          </button>
+          <button id="challenge" hidden>
+            <svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="m2 6 5.7 4.3L12 3l4.3 7.3L22 6l-2.5 11h-15zM5 20h14"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linejoin="round"
+              />
+            </svg>
+            <span>God Bot <small>One life · 45 seconds</small></span
+            ><b aria-hidden="true">→</b>
+          </button>
+        </div>
         <div id="record" hidden>
           <span></span>
           <button id="open-replay" type="button" hidden>
@@ -291,6 +349,7 @@
           <button id="save-result" type="button">Save result ↓</button>
         </div>
         <div id="extras" hidden>
+          <a id="training-tab" target="_blank" rel="noopener" hidden>Training ↗</a>
           <button id="dev">Room settings</button><button id="note">Feedback &nbsp; F</button>
         </div>
         <small id="local"></small>
