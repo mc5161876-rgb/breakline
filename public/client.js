@@ -1,3 +1,4 @@
+import { drawTiming, lowerMs } from './draw-timing.js'
 import { practiceSummary, targetDisplay } from './practice-hud.js'
 import { snapshotSession } from './native-reader.js'
 import { allyInLine, drawAlly } from './ally-block.js'
@@ -2119,6 +2120,14 @@ function endQuickStrike() {
   quickStrike = null
   if (scene.view?.knife) equipSlot(back)
 }
+function drawSound(repeat = false) {
+  const style = world.dataset.look
+  if (reduceMotion.matches || !Object.hasOwn(drawTiming, style)) return sound.play('equip')
+  // Scroll reversals can replace a choice partway through lowering. Seek
+  // past the elapsed cloth rustle so both metal contacts stay on frame.
+  const remaining = repeat ? 0 : Math.max(0, scene.view.raiseAt - performance.now())
+  sound.play('draw', { style, offset: Math.max(0, lowerMs - remaining) / 1000 })
+}
 function equipSlot(next, curved = scene.view.karambit) {
   quickStrike = null
   if (grenade?.until) return
@@ -2131,7 +2140,10 @@ function equipSlot(next, curved = scene.view.karambit) {
   else if (prev === 2) scene.view.setKnife(false, performance.now(), curved)
   else scene.view.setSidearm(false)
   showLook(false)
-  if (active || camera) sound.play(next === 2 ? 'knife' : 'equip', { style: world.dataset.look })
+  if (active || camera) {
+    if (next === 2) sound.play('knife', { style: world.dataset.look })
+    else drawSound()
+  }
 }
 function showLook(sync = true) {
   const { style, suppressed, character, knife, karambit, sidearm, blade, ring } =
@@ -2514,7 +2526,7 @@ function press(code, id = controls.action(code)) {
         (!active || !equipped(state.players[me], scene.view.sidearm).reload) &&
         scene.view.redraw(performance.now())
       )
-        sound.play('equip')
+        drawSound(true)
     } else equipSlot(next)
   } else if (id === 'prevSlot' || id === 'nextSlot') {
     equipSlot((slot() + (id === 'nextSlot' ? 1 : 2)) % 3)
@@ -2534,7 +2546,10 @@ function press(code, id = controls.action(code)) {
       )
   } else if (!knife && id === 'suppressor') {
     toggleSilencer()
-  } else if (!knife && id === 'reload' && camera) scene.view.reload(performance.now())
+  } else if (!knife && id === 'reload' && camera) {
+    sound.cancelInspect()
+    scene.view.reload(performance.now())
+  }
 }
 
 function release(code, id = controls.action(code)) {

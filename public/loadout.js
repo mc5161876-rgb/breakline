@@ -1,3 +1,5 @@
+import { drawGun, mountHandle } from './gun-draw.js'
+import { lowerMs } from './draw-timing.js'
 import { lowArms } from './low-pose.js'
 import { griddyArms } from './griddy.js'
 import { dress, dressHands } from './outfit.js'
@@ -699,6 +701,7 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
   const models = firearms.map((name) => ({
     front: new T.Box3().setFromObject(props.getObjectByName(name + '_Body')).min.z,
     root: props.getObjectByName(name),
+    handle: mountHandle(props.getObjectByName(name)),
     end: props.getObjectByName(name + '_End'),
     accent: props.getObjectByName(name + '_Mag'),
     slide: props.getObjectByName(name + '_Slide'),
@@ -771,7 +774,6 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
   const jump = jumpMotion()
   // Logical selection changes immediately. Finish lowering the last displayed
   // pose before raising a new one, even if the player cycles several keys.
-  const lowerMs = 86
   let shown,
     blade,
     sidearm = false,
@@ -828,6 +830,7 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
     gesture.lowering(true)
   }
   let redrawAt = -Infinity
+  const drawCarry = { z: 0, angle: 0, weight: 0 }
   // Repeated slot taps start at the last visible pose, even mid-inspection.
   const previousGun = new T.Object3D()
   const previousPalm = new T.Object3D()
@@ -947,8 +950,18 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
       if (on) sidearm = false
       equip(now, karambit)
     },
+    get raiseAt() {
+      return raiseAt
+    },
     redraw(now) {
       if (blade || utility.item || lower || reduced?.matches) return false
+      const part =
+        shown?.getObjectByName(shown.name + '_Handle') ??
+        shown?.getObjectByName(shown.name + '_Slide') ??
+        shown?.getObjectByName('Spas_Pump') ??
+        shown?.getObjectByName('Tempest_Port')
+      drawCarry.z = part?.position.z ?? 0
+      drawCarry.angle = part?.rotation.z ?? 0
       previousGun.position.copy(group.position)
       previousGun.quaternion.copy(group.quaternion)
       previousPalm.position.copy(glove.position)
@@ -1169,6 +1182,7 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
         fingers[seat](clasp + (1 - clasp) * grasp * grasp)
         if (slide) {
           const travel = 0.7 * pull
+          slide.rotation.z = 0
           slide.position.z = travel
           const contact = (style === 'Ridge' ? -0.5 : -0.73) + travel
           const arc = Math.sin(Math.PI * grasp)
@@ -1233,38 +1247,18 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
         group.rotation.y -= (sidearm || gold ? 0.21 : 0.115) * turn * offset
         group.position.x += 0.24 * turn * offset
       }
+      if (model.handle) model.handle.position.z = 0
       if (busy) raiseAt = redrawAt = -Infinity
       if (!inspection && !reduced?.matches) {
-        const short = sidearm || gold
-        const heavy = shotgun || scoped
         const repeat = redrawAt > raiseAt
         const age = now - (repeat ? redrawAt : raiseAt)
-        const duration = short ? 290 : heavy ? 450 : compact ? 320 : 380
-        const phase = age / duration
-        if (phase >= 0 && phase < 1) {
-          // Sling up across the body, meet the support palm, rebound into aim.
-          const smooth = T.MathUtils.smoothstep
-          const sweep = (repeat ? smooth(phase, 0, 0.2) : 1) - smooth(phase, 0.22, 0.72)
-          const catchPulse = smooth(phase, 0.32, 0.61) - smooth(phase, 0.61, 1)
-          const loose = 4 * sweep * (1 - sweep)
-          group.position.x += offset * ((short ? -0.48 : 0.54) * sweep - 0.14 * catchPulse)
-          group.position.y += 0.14 * catchPulse - (repeat ? 0.87 : 0.24) * sweep
-          group.position.z -= 0.48 * sweep
-          group.rotation.z += (short ? 0.62 : heavy ? -0.33 : -0.51) * sweep + 0.08 * catchPulse
-          group.rotation.x += (short ? 0.26 : 0.16) * sweep - 0.043 * catchPulse
-          group.rotation.y += (short ? 0.12 : 0.26) * sweep
-          glove.position.x -= 0.32 * sweep
-          glove.position.y -= 0.47 * sweep + 0.18 * loose
-          glove.position.z += (short ? 0.24 : 0.83) * sweep
-          glove.rotation.z -= 0.24 * sweep
-          if (repeat && age < 90) {
-            const weight = 1 - smooth(age, 0, 90)
-            group.position.lerp(previousGun.position, weight)
-            group.quaternion.slerp(previousGun.quaternion, weight)
-            glove.position.lerp(previousPalm.position, weight)
-            glove.quaternion.slerp(previousPalm.quaternion, weight)
-          }
-          fingers[seat](short ? 0.15 * (1 - sweep) : 0, 0, 0.23 * sweep)
+        drawCarry.weight = repeat ? 1 - T.MathUtils.smoothstep(age, 0, 90) : 0
+        if (age < 800) drawGun(model, group, glove, fingers[seat], age, offset, repeat, drawCarry)
+        if (drawCarry.weight) {
+          group.position.lerp(previousGun.position, drawCarry.weight)
+          group.quaternion.slerp(previousGun.quaternion, drawCarry.weight)
+          glove.position.lerp(previousPalm.position, drawCarry.weight)
+          glove.quaternion.slerp(previousPalm.quaternion, drawCarry.weight)
         }
       }
       if (daylight) daylight.grip.value.copy(glove.position)

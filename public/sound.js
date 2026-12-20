@@ -1,3 +1,4 @@
+import { drawTiming, lowerMs } from './draw-timing.js'
 import {
   footsteps,
   footstepsReady,
@@ -12,6 +13,20 @@ import { bladePass, passesReady, hasPasses, panBlade } from './blade-pass.js'
 import { finaleSound } from './finale-sound.js'
 import { bladeSound } from './blade-sound.js'
 import { voiceFor, synthesize } from './sound-voices.js'
+
+// Fundamental, spring ring, rail texture and relative impact weight.
+const drawVoices = {
+  Ember: [485, 1410, 4100, 0.92],
+  Delta: [735, 1820, 5350, 0.78],
+  Swift: [1040, 2150, 6430, 0.67],
+  Surge: [625, 1250, 2950, 0.76],
+  Ridge: [508, 1940, 3760, 0.86],
+  Quarry: [367, 1085, 3410, 0.96],
+  Spas: [315, 892, 2540, 1],
+  Cove: [885, 2100, 5790, 0.68],
+  Deagle: [525, 1660, 4470, 0.94],
+  Tempest: [772, 2500, 7650, 0.61],
+}
 
 const spasHandling = (name, style) => style === 'Spas' && (name === 'cycle' || name === 'reload')
 const canSuppress = (style) => style !== 'Spas' && style !== 'Deagle' && style !== 'Tempest'
@@ -241,6 +256,35 @@ function render(context, name, style, suppressed, variation) {
     noise(0.32, 0.47, 1, 320, 2100, 0.12)
     noise(0.55, 0.38, 0.7, 900, 3500, 0.07)
     click(0.86, 1170, 0.48)
+  } else if (name === 'draw') {
+    const [contact, seat] = drawTiming[style].map((ms) => (ms + lowerMs) / 1000)
+    const [pitch, ring, cutoff, weight] = drawVoices[style]
+    const stroke = seat - contact
+    noise(0, 0.21, 0.34, 160, 1740, 0.032)
+    noise(lowerMs / 1000, 0.26, 0.31, 220, 2080, 0.026)
+    click(contact, pitch * 1.32, 0.4 * weight)
+    noise(contact + 0.009, stroke, 0.24, 340, cutoff, 0.026)
+    if (style === 'Spas') {
+      // Two long pump strokes, with a hollow clack at the reversal.
+      click(contact + stroke * 0.48, pitch, 0.56)
+      noise(contact + stroke * 0.52, stroke * 0.58, 0.34, 230, 3580, 0.017)
+    } else if (style === 'Ridge' || style === 'Quarry') {
+      click(contact + stroke * 0.36, ring, 0.32)
+      noise(seat - 0.084, 0.096, 0.24, 630, cutoff, 0.021)
+      click(seat + 0.045, pitch * 0.66, 0.36)
+    } else if (style === 'Tempest') {
+      tone(contact + 0.012, stroke, 0.022, 290, 1180)
+      tone(seat, 0.225, 0.013, 1210, 795)
+    } else {
+      // Short spring return with a separate rear stop on the steel actions.
+      const steel = style === 'Ember' || style === 'Deagle'
+      const release = seat - (steel ? 0.049 : 0.034)
+      click(release, pitch * 0.76, steel ? 0.53 : 0.32)
+      noise(release, 0.079, 0.23, 680, cutoff, 0.013)
+    }
+    click(seat, pitch, 0.68 * weight)
+    tone(seat + 0.002, 0.13, 0.024 * weight, ring)
+    tone(seat, 0.09, 0.069 * weight, pitch * 0.55, 113)
   } else if (name === 'equip') {
     noise(0, 0.25, 0.46, 160, 1950, 0.025)
     click(0.074, 570, 0.64)
@@ -510,9 +554,14 @@ export function createSound(offlineContext) {
   ) {
     if (!context || (!offlineContext && context.state !== 'running') || !volume || !clamp(gain))
       return
-    const inspect = name.startsWith('inspect')
-    if (inspect || (!pan && ['knife', 'equip', 'swing'].includes(name))) cancelInspect()
-    let key = name,
+    const handling = name === 'draw' || name.startsWith('inspect')
+    if (
+      handling ||
+      (!pan && !distance && ['knife', 'equip', 'swing', 'shot', 'reload'].includes(name))
+    )
+      cancelInspect()
+    if (name === 'draw' && !Object.hasOwn(drawVoices, style)) return
+    let key = name === 'draw' ? name + style : name,
       variation = 0
     if ((name === 'noseHigh' || name === 'noseLow') && hasPasses()) key += '-foley'
     if (name === 'knife' || name === 'swing') {
@@ -618,9 +667,9 @@ export function createSound(offlineContext) {
       }
       level.connect(direction).connect(mix)
     } else level.connect(mix)
-    if (inspect || preview) {
+    if (handling || preview) {
       const node = { source, level }
-      if (inspect) inspecting = node
+      if (handling) inspecting = node
       if (preview) previews.add(node)
       source.onended = () => {
         if (inspecting === node) inspecting = null

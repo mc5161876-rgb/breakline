@@ -1,4 +1,4 @@
-// Project actual inspection poses through the gameplay hand camera. The
+// Project actual inspection and draw poses through the gameplay hand camera. The
 // world camera and simulation should never need a per-weapon correction.
 import assert from 'node:assert/strict'
 import { setup } from './browser.js'
@@ -13,6 +13,7 @@ try {
     const kit = await import('/loadout.js')
     const { makeScene, loadCenter } = await import('/scene.js')
     const { tempestMuzzle } = await import('/tempest.js')
+    const { drawTiming, lowerMs } = await import('/draw-timing.js')
     const { inspectMs } = await import('/gestures.js')
     const [assets, pilot] = await Promise.all([kit.loadKit(), loadCenter()])
     const scene = makeScene(document.querySelector('#world'), pilot, {
@@ -114,7 +115,7 @@ try {
           view.cancelGesture()
           const gun = assets.props.getObjectByName(name)
           const label = [innerWidth, innerHeight, name, rigName].join(' ')
-          now += 4000
+          now += 10000
           const frame = (elapsed, kick = 0) => {
             view.draw(now + elapsed, kick, 0, 1, 0, 0, 1, player)
             rig.updateMatrixWorld(true)
@@ -142,21 +143,78 @@ try {
           }
           frame(inspectMs)
           if (!rest.equals(rig.matrix)) throw Error(label + ' changed rest pose')
-          for (const start of [2500, 3200]) {
-            if (start === 2500) view.redraw(now + start)
-            else view.setKnife(false, now + start)
-            for (let t = 0; t < 600; t += 20) {
-              frame(start + t)
-              checkArms(label + ' draw ' + t)
-              if (t === 180 && rest.equals(rig.matrix)) throw Error(label + ' missing draw')
+          const suffix = {
+            Spas: 'Pump',
+            Tempest: 'Port',
+            Ridge: 'Slide',
+            Quarry: 'Slide',
+            Deagle: 'Slide',
+            Cove: 'Slide',
+          }[name] ?? 'Handle'
+          const part = gun.getObjectByName(name + '_' + suffix)
+          if (!part) throw Error(label + ' missing ' + suffix)
+          const seated = part.matrix.clone()
+          const [contact, release] = drawTiming[name]
+          for (const start of [2500, 4500]) {
+            const repeat = start === 2500
+            if (repeat) view.redraw(now + start)
+            else {
+              // Actually change slots, including the lower before raising the new gun.
+              view.setSidearm(name !== 'Cove', now + 3500)
+              frame(4480)
+              if (gun.visible) throw Error(label + ' never switched away')
+              view.setSidearm(name === 'Cove', now + start)
             }
-            if (!rest.equals(rig.matrix)) throw Error(label + ' draw did not settle')
+            const id = label + (repeat ? ' redraw' : ' switch')
+            let travel = 0
+            for (let t = 0; t <= 850 + lowerMs; t += 20) {
+              frame(start + t)
+              checkArms(id + ' ' + t)
+              if (t === 180 && (!gun.visible || rest.equals(rig.matrix)))
+                throw Error(id + ' missing')
+              const age = t - (repeat ? 0 : lowerMs)
+              if (age >= contact && age <= release)
+                travel = Math.max(travel, part.position.z - seated.elements[14])
+            }
+            if (!(travel > 0.05)) throw Error(id + ' stationary ' + suffix)
+            if (!rest.equals(rig.matrix) || !part.matrix.equals(seated))
+              throw Error(id + ' did not settle')
           }
-          frame(3900, 1)
+          frame(5500, 1)
           const fire = rig.matrix.clone()
-          view.inspect(now + 4100)
-          frame(4640)
-          frame(4650, 1)
+          const firedPart = part.matrix.clone()
+          frame(5650)
+          view.redraw(now + 5700)
+          frame(5700 + release - 55)
+          if (part.matrix.equals(seated)) throw Error(label + ' missing mid-draw motion')
+          frame(5700 + release - 45, 1)
+          if (!fire.equals(rig.matrix) || !part.matrix.equals(firedPart))
+            throw Error(label + ' draw blocked shot')
+          frame(5700 + release - 25)
+          if (!rest.equals(rig.matrix) || !part.matrix.equals(seated))
+            throw Error(label + ' resumed draw after shot')
+          // A wheel notch during the pull restarts from the exact visible pose.
+          view.redraw(now + 6600)
+          const restart = 6600 + release - 55
+          frame(restart)
+          const pulled = part.position.z
+          const interrupted = rig.matrix.clone()
+          view.redraw(now + restart)
+          frame(restart)
+          if (
+            part.position.z !== pulled ||
+            interrupted.elements.some((v, i) => Math.abs(v - rig.matrix.elements[i]) > 1e-6)
+          )
+            throw Error(label + ' popped on redraw')
+          frame(restart + release - 55)
+          if (part.matrix.equals(seated)) throw Error(label + ' failed to replay draw')
+          frame(restart + 850)
+          if (!rest.equals(rig.matrix) || !part.matrix.equals(seated))
+            throw Error(label + ' queued extra draw')
+          view.inspect(now + 8200)
+          frame(8740)
+          if (rest.equals(rig.matrix)) throw Error(label + ' failed to inspect after draw')
+          frame(8750, 1)
           if (!fire.equals(rig.matrix)) throw Error(label + ' delayed firing pose')
         }
       }
@@ -181,7 +239,7 @@ try {
   }
   assert(total >= 4000)
   console.log(
-    total + ' projected firearm poses, both arm sets, rest and immediate shot checks passed',
+    total + ' inspection poses, both rigs, draw travel, return and shot interruptions passed',
   )
 } finally {
   await done()

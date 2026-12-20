@@ -19,6 +19,10 @@ const heels = {
 }
 
 export function resetMagazine(model) {
+  const slide = model.getObjectByName(model.name + '_Slide')
+  if (slide) slide.rotation.z = 0
+  const handle = model.getObjectByName(model.name + '_Handle')
+  if (handle) handle.position.z = 0
   const mag = model.getObjectByName(model.name + '_Mag')
   if (!mag) return
   mag.position.set(0, 0, 0)
