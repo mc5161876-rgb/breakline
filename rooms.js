@@ -1,3 +1,4 @@
+import { broadcast, snapshotClient } from './snapshot.js'
 import { Hunt, validSeries } from './hunt.js'
 import { validGoal } from './game.js'
 import { GodDuel } from './god-bot.js'
@@ -67,9 +68,7 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
     const online = room.seats.map((s, i) => !!s?.ws || (room.solo && i % 2 === 1))
     const reserved = room.seats.map((s) => !!s && !s.ws)
     const frame = JSON.stringify({ type: 'state', online, reserved, ...room.game.state() })
-    // Clients that decline compression still receive the same full state.
-    const options = { compress: true }
-    for (const seat of room.seats) if (writable(seat?.ws)) seat.ws.send(frame, options)
+    broadcast(room, frame, writable)
   }
   function resize(room, m) {
     const previous = room.game
@@ -233,6 +232,7 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
       seat = room.seats[i] ??= { token: key() }
       seat.browser = returnKey
       seat.ws = ws
+      snapshotClient(ws, m.snapshot)
       const otherReserved = room.seats.some((s) => s && !s.ws)
       room.game.connect(i, otherReserved)
       send(ws, { type: 'welcome', id: room.id, i, token: seat.token })

@@ -9,8 +9,8 @@ const two = (n) => String(n).padStart(2, '0')
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value))
 const letters = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD'])
 
-// Read-only. The lobby keeps its selected arena and renders the same
-// landscape. Never send a movement packet or instantiate a second game.
+// Touring uses the current world and never opens a room. Only an explicit
+// practice selection passes a numbered stop and look direction to the lobby.
 export function arenaTour(scene, onReturn) {
   const get = (tag) => document.getElementById('tour-' + tag)
   const dialog = document.getElementById('arena-tour')
@@ -20,6 +20,7 @@ export function arenaTour(scene, onReturn) {
   const toggle = get('aerial')
   const pins = get('pins')
   const zoom = get('zoom')
+  const practice = get('practice')
   let orbit
   const keys = new Set()
   const fingers = new Map()
@@ -73,10 +74,14 @@ export function arenaTour(scene, onReturn) {
     mode(false)
     index = (n + views.length) % views.length
     const v = views[index]
+    practice.hidden = !index
+    if (index) practice.title = 'Start fresh solo practice at ' + v.name
     get('name').textContent = v.name
     get('note').textContent = arenaNotes[map.id][index]
     get('count').textContent =
-      index === 0 ? 'Arena overview' : 'View ' + two(index) + ' / ' + two(views.length - 1)
+      index === 0
+        ? 'Choose a view to practice'
+        : 'View ' + two(index) + ' / ' + two(views.length - 1)
     const dy = Math.round((v.y - eye) * 10) / 10
     get('level').textContent = index
       ? dy === 0
@@ -90,8 +95,10 @@ export function arenaTour(scene, onReturn) {
     resetView()
     drawPlan = buildPlan(get('plan'), map, index ? v : null)
   }
-  function open(m, size, start = 0) {
+  function open(m, size, start = 0, restarting = false) {
     if (dialog.open) return
+    dialog.returnValue = ''
+    practice.querySelector('b').textContent = restarting ? 'Restart here' : 'Practice here'
     map = m
     toggle.hidden = !!m.interior
     marker = { armorSpot: armorSpots[m.id] }
@@ -136,9 +143,10 @@ export function arenaTour(scene, onReturn) {
     if (toggle.hidden) return
     if (orbit) return jump(index)
     mode(true)
+    practice.hidden = true
     get('count').textContent = 'Aerial view'
     get('name').textContent = map.name
-    get('note').textContent = 'Choose a number to see the arena from that spot.'
+    get('note').textContent = 'Pick a number to look around or practice there.'
     get('level').textContent = map.width + ' × ' + map.depth + ' m'
     for (const b of controls.children) b.removeAttribute('aria-current')
     resetView()
@@ -262,6 +270,9 @@ export function arenaTour(scene, onReturn) {
     if (!fingers.size) pan.removeAttribute('data-moving')
   }
   pan.ondblclick = resetView
+  practice.onclick = () => {
+    if (index && !orbit) dialog.close('practice')
+  }
   get('exit').onclick = () => dialog.close()
   get('prev').onclick = () => jump(index - 1)
   get('next').onclick = () => jump(index + 1)
@@ -295,10 +306,19 @@ export function arenaTour(scene, onReturn) {
     drawPlan = null
     mode(false)
     pins.replaceChildren()
-    onReturn()
+    onReturn(
+      dialog.returnValue === 'practice' && index
+        ? {
+            map: map.id,
+            stop: index,
+            ...(reset.hidden ? {} : { yaw: pose.yaw, pitch: pose.pitch }),
+          }
+        : null,
+    )
   }
   return {
     open,
+    close: () => dialog.close(),
     get active() {
       return dialog.open
     },

@@ -50,9 +50,21 @@ async function pick(p) {
     assert(!p.state.appearance[0].suppressed)
     await p.waitForFunction(() => document.querySelector('#ammo-count').textContent === '8 / 8')
     assert.match(await p.textContent('#look'), /SPAS-12.*Pump action/)
+    await p.waitForFunction(() =>
+      /[0-9]+\.[0-9] m$/.test(document.getElementById('round').textContent),
+    )
     await p.keyboard.down('j')
     await until(() => me()?.cycle && me().ammo === 7)
     assert.equal(p.contacts.length, spasPellets - 1)
+    const hit = p.state.practice.lastHit
+    assert.equal(hit.landed, 1 + p.contacts.filter((c) => c.hit).length)
+    assert.equal(hit.damage, 100 - p.state.practice.target.hp)
+    await p.waitForFunction(
+      (h) =>
+        document.getElementById('time').textContent === h.damage + ' DMG' &&
+        document.getElementById('round').textContent === h.landed + '/9 hit',
+      hit,
+    )
     await p.waitForFunction(
       () => document.querySelector('#reload-status').textContent === 'Pumping',
     )

@@ -1,4 +1,4 @@
-# Breakline · 0.10.0
+# Breakline · 0.10.1
 
 ## [Play in your browser](https://breakline-west.onrender.com/) · [Desktop downloads](https://mc5161876-rgb.github.io/breakline/)
 
@@ -22,6 +22,10 @@ Filter the arena cards by **Best for 1v1** through **Best for 4v4**. A filter le
 | 4v4 | Breakwater, Ridgeline, Freighter, Oil Rig |
 
 Choose a map and open **Tour** to explore before starting a room. Use the arrows to visit each stop, or choose **Aerial** on outdoor maps to orbit, zoom and jump to a numbered viewpoint. In play, look up and move forward at a ladder. Back up at the landing to descend. **Space** lets go.
+
+**Practice from any of 80 stops.** Pick a number in **Tour**, then **Practice here**. Start with [the close target in the spa](https://breakline-west.onrender.com/?map=solstice&tour=2), [glass at the tide gauge](https://breakline-west.onrender.com/?map=spillway&tour=6) or [the view from the crane arm](https://breakline-west.onrender.com/?map=oilrig&tour=6&look=Ridge). Bring your equipped blades. Each stop has a different target path. **T** or the dummy button starts and stops it. To change stops, press **Esc** or **Menu**, open **Tour** and choose **Restart here**. This resets your hits, ammo and breakable cover. Joining a match returns both players to their regular starts.
+
+The center display shows distance to the target. Each hit briefly shows damage before the dummy’s remaining health caps it. The SPAS-12 reports how many pellets connected. Open the menu for the last hit and the distance to its first contact point.
 
 After an elimination, the final shot plays out from your side of the fight. The recap shows the weapon, hit location and distance for gunfire. The next round starts on the same schedule. The final match recap can be skipped with Enter or Escape. System reduced-motion settings tone down the camera movement.
 
@@ -169,4 +173,4 @@ The desktop launcher’s first online session fetches the platform-specific [clo
 
 With Node.js 26 and npm installed, run `npm ci`, then `npm start`. Open [the local game](http://127.0.0.1:4193/). Use `node online.js --open --host-room` to host a room, `npm run online` for a temporary internet lobby, `npm run stop:online` to stop it, or `npm run lan` for a trusted local network.
 
-Run `npm test` for the simulation and server tests. Install the browser for local integration tests with `npx playwright install chromium`. Then use `npm run playtest` for a match or `npm run review:online` to test two isolated rooms on loopback. Use `npm run review:host` for the automatic room and invitation flow. The browser tests mute audio. See the [build instructions](packaging/README.md) for desktop ZIPs.
+Run `npm test` for the simulation and server tests. Install the browser for local integration tests with `npx playwright install chromium`. Then use `npm run playtest` for a match or `npm run review:online` to test two isolated rooms on loopback. Use `npm run review:host` for the automatic room and invitation flow. Run `node test/tour-practice-ui.js` to check entering practice and returning to match play. Use `node test/snapshot-ui.js` to check a mixed-browser room and recovery on a connection without WebSocket compression. The browser tests mute audio. See the [build instructions](packaging/README.md) for desktop ZIPs.

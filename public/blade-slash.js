@@ -154,6 +154,15 @@ function authored(item, ring, reverse) {
   return { sample: curve(keys), contact, tip, tint }
 }
 
+// Both weapons need the same minimum camera distance on a narrow screen.
+// Fitting them separately magnifies the crossing tip over the other hand.
+// Keep the authored horizontal reach and drop only the guarding wrist.
+function separatePair(p, offset, drop) {
+  if (offset >= 1) return
+  p.z = Math.min(p.z, -4.22 / Math.max(0.18, offset))
+  p.y -= drop * (1 - smooth(offset, 0.8, 1))
+}
+
 // Mirror one cut between the hands. The opposing arm only turns the
 // knuckles outward, keeping the tip clear of the descending blade.
 function shearCut(item, guard) {
@@ -198,6 +207,7 @@ export function slashes(group) {
     edge = v(),
     tip = v()
   const angle = q(),
+    wrist = q(),
     inverse = q()
   const slash = cutTrail(group)
   function stroke(item, ring, offset, t, weight, reverse) {
@@ -209,11 +219,20 @@ export function slashes(group) {
     const narrow = Math.max(0.11, offset)
     const warp = (p, turn) => {
       if (narrow < 1) {
-        point.copy(path.contact).applyQuaternion(turn)
-        // The long matched pair needs an open lane on each side even
-        // on a portrait screen. Fit it with depth instead of folding
-        // the wrists together as the points move back out.
-        if (!path.paired) p.x = (p.x + point.x) * (0.34 + 0.66 * narrow) - point.x
+        // Roll about the contact line to relax the wrist and show
+        // the crescent face as the camera fits the axe in portrait.
+        if (item.name === 'Crescent' && !reverse) {
+          const roll = 0.55 * (1 - smooth(narrow, 0.28, 0.94))
+          turn.multiply(wrist.setFromAxisAngle(point.copy(path.contact).normalize(), roll))
+        }
+        if (path.paired) {
+          // Keep the guarding blade close enough to read above the cuff.
+          if (path.guard) p.x *= 0.44 + 0.56 * smooth(narrow, 0.27, 0.68)
+          separatePair(p, narrow, path.guard ? 1.75 : 0)
+        } else {
+          point.copy(path.contact).applyQuaternion(turn)
+          p.x = (p.x + point.x) * (0.34 + 0.66 * narrow) - point.x
+        }
         p.x /= narrow
       }
     }
@@ -450,14 +469,13 @@ function tidePath(forward) {
           [1.531, ...home],
         ],
   )
-  return { contact, tip, cut, brace }
+  return { tip, cut, brace }
 }
 
 export function tideCuts(group, forward) {
   const slash = cutTrail(group)
-  const { contact, tip, cut, brace } = tidePath(forward)
-  const point = v(),
-    edge = v(),
+  const { tip, cut, brace } = tidePath(forward)
+  const edge = v(),
     end = v(),
     normal = v(),
     p = v()
@@ -466,12 +484,9 @@ export function tideCuts(group, forward) {
   function sample(time, active, offset) {
     const path = active ? cut : brace
     path(time, p, turn)
-    // The virtual left arm is reflected after posing. Correct the hit
-    // in its own coordinates, then mirror the entire movement together.
-    if (active) {
-      point.copy(contact).applyQuaternion(turn)
-      p.x = (p.x + point.x) * (0.24 + 0.76 * offset) - point.x
-    } else p.x *= offset
+    // The forward grip already braces outside the cut. The reverse
+    // grip needs to duck under the opposite tip on the second swing.
+    separatePair(p, offset, !active && !forward ? 2 : 0)
   }
   function pose(time, active, weight, offset) {
     if (!weight) return

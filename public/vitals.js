@@ -2,6 +2,23 @@
 export const shield = 'M12 1 22 4V11Q22 18 12 23Q2 18 2 11V4Z'
 export const chevron = 'M6 8 12 11 18 8V12L12 16 6 12Z'
 
+// Keep each shortcut with its label as the HUD narrows. Use text nodes so
+// readers, copying and the plain-text fallback retain the same line breaks.
+export function gearHints(panel, heading, slots, actions = []) {
+  const rows = [slots, actions].filter((row) => row.length)
+  const text = [heading, ...rows.map((row) => row.join('   '))].join('\n')
+  if (panel.textContent === text) return
+  const parts = [heading]
+  for (const row of rows) {
+    for (const [i, label] of row.entries()) {
+      const pair = document.createElement('span')
+      pair.textContent = label
+      parts.push(i ? '   ' : '\n', pair)
+    }
+  }
+  panel.replaceChildren(...parts)
+}
+
 export function vitals() {
   const health = document.getElementById('health')
   const label = document.getElementById('life-state')

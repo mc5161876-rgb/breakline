@@ -1,3 +1,4 @@
+import { frameReader } from './read-frame.js'
 import { setup } from './browser.js'
 import assert from 'node:assert/strict'
 import { version } from '../public/build.js'
@@ -9,8 +10,8 @@ const live = process.argv.includes('--live')
 const [firstMap, secondMap] = process.argv.includes('--new')
   ? ['flare', 'canopy']
   : process.argv.includes('--large')
-  ? ['summit', 'breakwater']
-  : ['mercato', 'highline']
+    ? ['summit', 'breakwater']
+    : ['mercato', 'highline']
 const { url, tab, done } = await setup({ friends: true })
 const lobby = live
   ? execFileSync(process.execPath, ['online.js', '--url'], { encoding: 'utf8' })
@@ -43,8 +44,9 @@ async function player(address) {
       failed.push([r.status(), u.pathname.split('/').at(-1)])
   })
   p.on('websocket', (s) => {
+    const read = frameReader()
     s.on('framereceived', ({ payload }) => {
-      const message = JSON.parse(payload)
+      const message = read(payload)
       if (message.type === 'state') p.state = message
       if (message.type === 'welcome') p.seat = message.i
     })

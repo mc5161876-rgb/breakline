@@ -98,8 +98,11 @@ try {
   await p.selectOption('#locker-gun', 'Delta')
   assert.deepEqual(new Set((await frame()).paint), new Set(['Koi']))
   await category('Blades')
+  assert.deepEqual(await locker.locator('[data-blade-key]').allTextContents(), ['3', '6'])
   for (const blade of blades) {
-    await edit(blade.curved ? 'ring' : 'blade', blade.id)
+    const field = blade.curved ? 'ring' : 'blade'
+    await edit(field, blade.id)
+    assert.equal(await locker.locator('[data-equipped=' + field + ']').textContent(), blade.name)
     assert.equal(await locker.locator('[data-showing]').getAttribute('data-option'), blade.id)
     assert.equal(await locker.locator('#locker-Blades [aria-pressed=true]').count(), 2)
     await inHand(blade.id)
@@ -148,7 +151,7 @@ try {
     for (const heading of ['Crew', 'Gear', 'Guns', 'Blades', 'Kits']) {
       await category(heading)
       const clipped = await locker.evaluate((el) =>
-        [...el.querySelectorAll('button,select,#locker-model')]
+        [...el.querySelectorAll('button,select,#locker-model,#locker-Blades .locker-label')]
           .filter((node) => {
             const r = node.getBoundingClientRect()
             // Shelves scroll vertically. The action strip, tabs and stage stay fixed.
@@ -213,6 +216,10 @@ try {
   await category('Guns')
   assert.equal(await locker.locator('.locker-title strong').textContent(), 'Regatta')
   await category('Blades')
+  assert.deepEqual(await locker.locator('[data-equipped]').allTextContents(), [
+    'Butterfly',
+    'Switchclaw',
+  ])
   assert.equal(
     await locker.locator('[data-field=blade][aria-pressed=true]').textContent(),
     'Butterfly',
@@ -233,12 +240,21 @@ try {
   await edit('crew', 'Kite')
   await p.keyboard.press('Escape')
   assert.deepEqual(await saved(), expected)
+  // Discarded previews cannot change weapon shortcuts or their labels.
+  await p.click('#open-loadout')
+  assert.deepEqual(await p.locator('.pick-play [data-blade-slot]').allTextContents(), [
+    'Sabre',
+    'Orbit',
+  ])
+  await p.click('#pick-confirm')
   await observeWardrobe(p)
   await p.click('#practice')
   await p.waitForSelector('#hud:visible')
   await p.waitForFunction(() => window.hands?.paint.includes('Koi'))
+  assert.match(await p.textContent('#look'), /3 Sabre.*6 Orbit/)
   await p.keyboard.press('6')
   await p.waitForFunction(() => window.hands?.item === 'Orbit')
+  assert.match(await p.textContent('#look'), /3 Sabre.*6 Orbit/)
   await p.keyboard.press('Escape')
   await p.click('#customize')
   await edit('crew', 'Lookout')
@@ -251,6 +267,8 @@ try {
   await p.click('#action')
   await p.waitForSelector('#hud:visible')
   await p.waitForFunction(() => window.hands?.item === 'Talon' && window.hands.rig === 0)
+  assert.match(await p.textContent('#look'), /3 Sabre.*6 Talon/)
+  assert.doesNotMatch(await p.textContent('#look'), /Orbit/)
   assert.ok(
     wire.some((m) => m.type === 'cosmetics' && m.wardrobe.head === 'Scout' && m.ring === 'Talon'),
   )

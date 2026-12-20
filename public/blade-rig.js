@@ -430,6 +430,12 @@ export function hookTrails(group) {
   }
 }
 
+// Deeper paired cuts on a phone make the forearms aim up from the same
+// point. Move the shoulder guides out to the sides as the cut extends.
+export function pairedShoulder(offset, weight) {
+  return offset + 3.9 * weight * (1 - T.MathUtils.smoothstep(offset, 0.28, 0.65))
+}
+
 // A second full fist, reflected about the camera centre. Cloning the right
 // glove preserves the original glove mesh, its finger seams and wardrobe.
 export function pairedGrip(group, item) {
@@ -527,7 +533,7 @@ export function pairedGrip(group, item) {
       virtual.position.y -= 3.61 * low
     }
     rig.shine(partner, reverse ? t : Infinity, track[0])
-    arm(virtual, offset)
+    arm(virtual, pairedShoulder(offset, focus + carry))
     const phase = rotation - Math.floor(rotation)
     for (const m of hand.children) {
       const w = m.morphTargetInfluences,

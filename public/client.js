@@ -1,3 +1,5 @@
+import { practiceSummary, targetDisplay } from './practice-hud.js'
+import { snapshotSession } from './native-reader.js'
 import { actionHint, drawHint } from './context-hint.js'
 import { infectionHUD } from './infection-hud.js'
 import { infectionLobby, infectionMenu } from './infection-lobby.js'
@@ -10,7 +12,7 @@ import { danceMenu } from './dance-menu.js'
 import { interpolateBody, viewPosition } from './jump.js'
 import { squadView, occupied, alive, side, tag } from './team-view.js'
 import { remoteMotion } from './remote-motion.js'
-import { vitals } from './vitals.js'
+import { gearHints, vitals } from './vitals.js'
 import { training, huntReport, huntHint } from './training.js'
 import { challengeSummary, saveResult } from './challenge.js'
 import { gearName, primaryId } from './gear-names.js'
@@ -161,6 +163,7 @@ try {
   // The checkbox still works for the current tab.
 }
 freeCursor.onchange = () => {
+  cursorOrigin()
   history.replaceState(history.state?.seat ? { seat: history.state.seat } : null, '', location.href)
   try {
     localStorage.setItem(cursorKey, String(freeCursor.checked))
@@ -211,6 +214,7 @@ try {
   // Storage can be blocked. The current tab can still join a room.
 }
 let startPractice = false,
+  practiceStart = null,
   challengeRequested = false,
   huntRequested = null
 const grenadeRule = $('grenades')
@@ -275,6 +279,7 @@ const held = new Set()
 // A direction can be held across the server acknowledgement for practice or a round.
 const startingKeys = new Set()
 const mouseButtons = new Map()
+let cursorX, cursorY
 let turning = 0
 let secondaryAt = -Infinity
 let viewRecoil = 0,
@@ -296,6 +301,7 @@ let keys = 0,
   seq = 0,
   kickAt = -500,
   hitAt = -500,
+  practiceHitUntil = 0,
   hurtAt = -500,
   point = null
 let lastFrame = performance.now(),
@@ -361,6 +367,7 @@ const clear = () => {
   scope.close(true)
   held.clear()
   mouseButtons.clear()
+  cursorOrigin()
   secondaryAt = -Infinity
   keys = pressed = 0
   arrows.clear()
@@ -454,6 +461,7 @@ let saveTimer
 const watch = characterPreview({
   scene,
   sound,
+  hint,
   close: closeWatch,
   equip(value, kitsSaved) {
     outfit = cosmetics(value)
@@ -534,13 +542,43 @@ function setMap(id) {
   bookmarks()
 }
 
-const tour = arenaTour(scene, () => {
+function canPracticeTour() {
+  return (
+    connected &&
+    state?.phase === 'warmup' &&
+    state.teamSize === 1 &&
+    state.practice?.owner === 0 &&
+    me === 0 &&
+    occupied(state) === 1 &&
+    !state.reserved?.some(Boolean)
+  )
+}
+const tour = arenaTour(scene, (start) => {
   dirty = true
+  if ($('open-tour').hidden || menu.hidden) return
+  if (
+    start &&
+    start.map === mapId &&
+    !startPractice &&
+    (canPracticeTour() || (!state && !socket && !room && !dead))
+  ) {
+    // Wait for the reset epoch even if we're already practicing at this stop.
+    practiceStart = { start, epoch: state?.epoch }
+    startPractice = true
+    if (!state) return connect(true)
+    send({ type: 'practice', mode: state.practice.mode, epoch: state.epoch, start })
+    return
+  }
   $('open-tour').focus({ preventScroll: true })
 })
 function openTour(start) {
-  if (state || socket || room || !menu.hasAttribute('data-home')) return
-  tour.open(maps[mapId], $('maps').querySelector('[aria-pressed="true"]').dataset.suggest, start)
+  if (menu.hidden || startPractice || !(menu.hasAttribute('data-home') || canPracticeTour())) return
+  tour.open(
+    maps[mapId],
+    $('maps').querySelector('[aria-pressed="true"]').dataset.suggest,
+    start ?? state?.practice?.stop,
+    !!state?.practice,
+  )
 }
 $('open-tour').onclick = () => openTour()
 
@@ -678,6 +716,7 @@ function unlock(keepVote = false) {
     dirty = true
   }
   startPractice = false
+  practiceStart = null
   if (!keepVote) readyAt = null
   clickToLook = false
   active = false
@@ -744,7 +783,8 @@ function display() {
   $('record').hidden = !s?.challenge || phase !== 'match'
   $('open-replay').hidden = !connected || !finishedFrame || !replay.available
   $('utility-rule').hidden = $('kit-actions').hidden || phase === 'countdown' || !!s?.challenge
-  $('open-tour').hidden = !onStart
+  $('open-tour').hidden = !onStart && !canPracticeTour()
+  if (tour.active && $('open-tour').hidden) tour.close()
   $('arena-guide').hidden = $('maps').hidden
   $('arena-label').hidden = !chooseGoal || $('maps').hidden
   $('arena-heading').hidden = $('maps').hidden && $('utility-rule').hidden
@@ -902,7 +942,7 @@ function display() {
     }
     if (s.practice) {
       title = 'Practice'
-      type = maps[mapId].name + '   /   Solo'
+      type = maps[mapId].name + '   /   ' + (views[s.practice.stop - 1]?.name ?? 'Solo')
       sub = touch.enabled
         ? 'Drag inside the ring to walk. Push farther to run. Swipe to look.'
         : hint('target') +
@@ -911,7 +951,7 @@ function display() {
           hint('walk') +
           ' to walk.'
       button = 'Resume practice'
-      localText = warning || ''
+      localText = warning || practiceSummary(s.practice.lastHit)
     }
     if (phase === 'paused') {
       title = 'Friend offline'
@@ -1263,18 +1303,20 @@ function home() {
         state.hunt.mode +
         (freeCursor.checked ? '&free' : ''),
     )
-  if (state?.challenge)
+  if (state?.challenge || state?.practice)
     return location.replace(
       location.pathname + '?map=' + mapId + (freeCursor.checked ? '&free' : ''),
     )
   location.replace(location.pathname)
   if (!location.hash) location.reload()
 }
+const receiveSnapshots = snapshotSession()
 function connect(create = false) {
   clearTimeout(retry)
   const endpoint = new URL('./play', location.href)
   endpoint.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
   socket = new WebSocket(endpoint.href)
+  const snapshot = receiveSnapshots(socket, receive)
   display()
   let requestedRoom = false
   socket.onopen = () => {
@@ -1283,6 +1325,7 @@ function connect(create = false) {
       create
         ? {
             type: 'create',
+            snapshot,
             teamSize:
               challengeRequested || startPractice
                 ? 1
@@ -1301,12 +1344,11 @@ function connect(create = false) {
             ...huntRequested,
             resumeHost: quickStart && !challengeRequested && !huntRequested,
           }
-        : { type: 'join', id: room, token: seatToken },
+        : { type: 'join', id: room, token: seatToken, snapshot },
     )
   }
   let firstSnapshot = true
-  socket.onmessage = ({ data }) => {
-    const m = JSON.parse(data)
+  function receive(m) {
     if (m.type === 'welcome') {
       room = m.id
       me = m.i
@@ -1465,6 +1507,7 @@ function update(m, firstSnapshot) {
     viewRecoil = viewRecoilYaw = 0
     rivalKickAt = -500
     kickAt = hurtAt = hitAt = breachedAt = bladeHitAt = -1000
+    practiceHitUntil = 0
     melee.cancel(true)
     endQuickStrike()
     scene.view?.cancelGesture()
@@ -1516,6 +1559,7 @@ function update(m, firstSnapshot) {
     if (!independentLives(m) && !m.practice && rival.shot > old.players[me ^ 1].shot)
       rivalKickAt = arrived - (rival.shotAge ?? 0) * dt * 1000
     prior = old.practice?.target ?? old.players[me ^ 1]
+    if (m.practice?.hits > old.practice?.hits) practiceHitUntil = arrived + 1350
     if (p.hp < old.players[me].hp || p.armor < old.players[me].armor) hurtAt = performance.now()
     if (p.bladeHits > (old.players[me].bladeHits ?? 0)) hitAt = bladeHitAt = arrived
     if (p.breaches > (old.players[me].breaches ?? 0)) breachedAt = arrived
@@ -1620,10 +1664,11 @@ function update(m, firstSnapshot) {
   }
   if (equipped(p).reload || !['live', 'warmup'].includes(m.phase)) scope.close()
   if (startPractice && m.phase === 'warmup' && !old) {
-    send({ type: 'practice', mode: 'still', epoch: m.epoch })
+    send({ type: 'practice', mode: 'still', epoch: m.epoch, start: practiceStart?.start })
   }
-  if (startPractice && m.practice) {
+  if (startPractice && m.practice && (!practiceStart || practiceStart.epoch !== m.epoch)) {
     startPractice = false
+    practiceStart = null
     camera = null
     down = tap = swingPressed = reloadPressed = throwBlade = placeInsert = false
     enter()
@@ -1713,6 +1758,7 @@ async function captureMouse() {
   }
 }
 document.addEventListener('pointerlockchange', () => {
+  cursorOrigin()
   if (trainer.active) return trainer.lockChange()
   if (document.pointerLockElement === world) {
     if (!active || picking || freeCursor.checked || clickToLook) return document.exitPointerLock()
@@ -1992,30 +2038,16 @@ function showLook(sync = true) {
         hint('suppressor') +
         ' Silencer ' +
         (suppressed ? 'on' : 'off')
-  const action = knife
-    ? hint('swap') +
-      ' ' +
-      gearName(style) +
-      '   ·   ' +
-      hint('fire') +
-      ' Swing  ·  ' +
-      hint(karambit ? 'knife' : 'karambit') +
-      ' ' +
-      (karambit ? blade : ring)
-    : hint('reload') +
-      (style === 'Spas' && !sidearm ? ' Load shells' : ' Reload') +
-      (!sidearm && isSniper(style) ? '   ·   ' + controls.hints('zoom') + ' 3× zoom' : '')
-  const tools =
-    hint('primary') + ' Primary   ' + hint('handgun') + ' Glock   ' + hint('knife') + ' ' + blade
-  const pickHint = canChoose() ? '   ·   ' + hint('loadout') + ' Loadout' : ''
-  const emoteHint =
-    canEmote && hint('emote') !== '—'
-      ? '  ·  ' +
-        hint('emote') +
-        ' ' +
-        currentEmote.name +
-        (hint('emoteMenu') !== '—' ? '  ·  ' + hint('emoteMenu') + ' Emotes' : '')
-      : ''
+  // Both direct draws are available from a firearm. Keep their positions
+  // stable when drawing either blade, including custom key assignments.
+  const tools = [hint('primary') + ' Primary', hint('handgun') + ' Glock']
+  if (!state?.infection) tools.push(hint('knife') + ' ' + blade, hint('karambit') + ' ' + ring)
+  const emoteKeys = []
+  if (canEmote && hint('emote') !== '—') {
+    emoteKeys.push(hint('emote') + ' ' + currentEmote.name)
+    if (hint('emoteMenu') !== '—') emoteKeys.push(hint('emoteMenu') + ' Emotes')
+  }
+  const emoteHint = emoteKeys.length ? '  ·  ' + emoteKeys.join('  ·  ') : ''
   if (dancing) {
     text('look', currentEmote.name + '\n' + hint('emote') + ' Stop  ·  Look to steer')
   } else if (state?.players[me]?.infected) {
@@ -2063,21 +2095,16 @@ function showLook(sync = true) {
         '   ·   ' +
         hint('swap') +
         ' Cancel'
-    text('look', name + '   /   Grenade\n' + prompt + '\n' + tools)
-  } else
-    text(
-      'look',
-      heading +
-        '\n' +
-        tools +
-        emoteHint +
-        '\n' +
-        action +
-        '  ·  ' +
-        hint('inspect') +
-        ' Inspect' +
-        pickHint,
-    )
+    gearHints($('look'), name + '   /   Grenade\n' + prompt, tools)
+  } else {
+    const actions = knife
+      ? [hint('swap') + ' ' + gearName(style), hint('fire') + ' Swing']
+      : [hint('reload') + (style === 'Spas' && !sidearm ? ' Load shells' : ' Reload')]
+    if (!knife && !sidearm && isSniper(style)) actions.push(controls.hints('zoom') + ' 3× zoom')
+    actions.push(hint('inspect') + ' Inspect')
+    if (canChoose()) actions.push(hint('loadout') + ' Loadout')
+    gearHints($('look'), heading, [...tools, ...emoteKeys], actions)
+  }
   $('look').hidden = false
   if (active && dragMode) display()
 }
@@ -2390,17 +2417,28 @@ function look(dx, dy) {
   yaw = next.yaw
   pitch = next.pitch
 }
+function cursorOrigin(e) {
+  cursorX = e?.clientX
+  cursorY = e?.clientY
+}
+document.addEventListener('mouseleave', () => cursorOrigin())
 addEventListener('mousemove', (e) => {
   if (touch.enabled && e.sourceCapabilities?.firesTouchEvents) return
   // The first movement may arrive before the pointerlockchange callback.
-  if (
-    document.pointerLockElement !== world &&
-    !freeCursor.checked &&
-    !scope.active &&
-    !(e.buttons & 2)
-  )
-    return
-  look(e.movementX, e.movementY)
+  const locked = document.pointerLockElement === world
+  const cursor = freeCursor.checked || e.buttons & 2
+  let dx = e.movementX,
+    dy = e.movementY
+  // WebKit can deliver both movement deltas as zero while the cursor
+  // travels. Prefer the native pair whenever either axis reports motion.
+  if (!locked && cursor && !touch.enabled && active && !picking) {
+    if (!dx && !dy && cursorX !== undefined) {
+      dx = e.clientX - cursorX
+      dy = e.clientY - cursorY
+    }
+    cursorOrigin(e)
+  } else cursorOrigin()
+  if (locked || cursor || scope.active) look(dx, dy)
 })
 // Mouse capture sends button events to the canvas. Pair the release to the
 // original press even when Control is released before a Mac trackpad click.
@@ -2416,6 +2454,8 @@ addEventListener('mousedown', (e) => {
   }
   if (!active && !camera) return
   e.preventDefault()
+  if (e.button === 2 && !freeCursor.checked && !touch.enabled && !document.pointerLockElement)
+    cursorOrigin(e)
   if (clickToLook && e.button === 0 && !e.ctrlKey) {
     clickToLook = false
     display()
@@ -2427,6 +2467,7 @@ addEventListener('mousedown', (e) => {
   press(code)
 })
 addEventListener('mouseup', (e) => {
+  if (e.button === 2 && !freeCursor.checked) cursorOrigin()
   const code = mouseButtons.get(e.button)
   if (!code) return
   mouseButtons.delete(e.button)
@@ -2843,6 +2884,7 @@ function frame(now) {
     }
     ctx.restore()
   }
+  if (state.practice && !camera) targetDisplay(text, state.practice, pose, now < practiceHitUntil)
   drawVitals(pose, state.config, now - hurtAt)
   flags.frame(state, me, view)
   infection.frame(state, me, view, now)

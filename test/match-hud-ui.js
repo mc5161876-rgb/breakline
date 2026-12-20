@@ -13,7 +13,7 @@ try {
   await page.waitForSelector('#startup', { state: 'detached' })
   assert.equal(await page.locator('link[href="./match-hud.css"]').count(), 1)
   await page.evaluate(async () => {
-    const { vitals } = await import('/vitals.js')
+    const { gearHints, vitals } = await import('/vitals.js')
     const $ = (id) => document.getElementById(id)
     $('menu').hidden = true
     for (const id of ['hud', 'ammo', 'look', 'utilities']) $(id).hidden = false
@@ -31,9 +31,14 @@ try {
       'ammo-count': '30 / 30',
       'reload-status': 'Wheel down Reload',
       utilities: 'Left Shift molotov    ·    Right Shift molotov',
-      look: 'Ballista  /  Bolt action  ·  X Silencer off\n1 Primary   2 Glock   3 Knife\nR Reload   ·   Right click / Z 3× zoom  ·  I Inspect   ·   B Loadout',
     }
     for (const [id, text] of Object.entries(values)) $(id).textContent = text
+    gearHints(
+      $('look'),
+      'Ballista  /  Bolt action  ·  X Silencer off',
+      ['1 Primary', '2 Glock', 'Mouse 5 Butterfly', 'Page down Switchclaw', 'G Griddy', 'N Emotes'],
+      ['R Reload', 'Right click / Z 3× zoom', 'I Inspect', 'B Loadout'],
+    )
     draw({ hp: 100, armor: 200 }, { damage: 100 })
     $('bar').style.setProperty('--life', '100%')
     $('ammo-track').style.setProperty('--fill', 1)
@@ -112,6 +117,17 @@ try {
       for (const id of ['score', 'time', 'ammo-count', 'reload-status', 'look', 'utilities']) {
         const el = document.getElementById(id)
         if (el.scrollWidth > el.clientWidth + 1) issues.push(id + ' text overflows')
+      }
+      // A label orphaned on the next line passes ordinary overflow checks.
+      const hints = [...document.querySelectorAll('#look > span')]
+      for (const name of ['Mouse 5 Butterfly', 'Page down Switchclaw']) {
+        const hint = hints.find((el) => el.textContent === name)
+        if (!hint) issues.push('missing ' + name)
+        else if (innerWidth >= 640) {
+          const range = new Range()
+          range.selectNodeContents(hint)
+          if (range.getClientRects().length !== 1) issues.push('split ' + name)
+        }
       }
       return issues
     })

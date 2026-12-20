@@ -7,8 +7,7 @@ const { url, tab, done } = await setup()
 try {
   const p = await tab(1280, 720)
   await p.route('**/client.js', (r) => r.fulfill({ contentType: 'text/javascript', body: '' }))
-  await p.goto(url)
-  const result = await p.evaluate(async () => {
+  const sample = async () => {
     const T = await import('/three.js')
     const kit = await import('/loadout.js')
     const { bindGeometry } = await import('/blade-arm.js')
@@ -158,16 +157,25 @@ try {
       }
     }
     return { count, nearest, worst: Math.round((worst * 180) / Math.PI) }
-  })
-  assert(result.count > 4200)
-  console.log(
-    result.count,
-    'paired camera and remote poses. Maximum wrist bend',
-    result.worst,
-    'degrees. Minimum tip clearance from torso axis',
-    result.nearest.toFixed(3),
-    'metres',
-  )
+  }
+  for (const [width, height] of [
+    [1280, 720],
+    [390, 844],
+  ]) {
+    await p.setViewportSize({ width, height })
+    await p.goto(url)
+    const result = await p.evaluate(sample)
+    assert(result.count > 4200)
+    console.log(
+      width + '×' + height,
+      result.count,
+      'paired camera and remote poses. Maximum wrist bend',
+      result.worst,
+      'degrees. Minimum tip clearance from torso axis',
+      result.nearest.toFixed(3),
+      'metres',
+    )
+  }
 } finally {
   await done()
 }

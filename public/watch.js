@@ -157,7 +157,7 @@ function camera(p, yaw, top, bottom) {
   }
 }
 
-export function characterPreview({ scene, sound, close, equip }) {
+export function characterPreview({ scene, sound, close, equip, hint }) {
   const query = new URLSearchParams(location.search)
   let direct = query.has('watch') && (query.has('inspect') || query.has('swing'))
   const root = document.createElement('section')
@@ -595,7 +595,7 @@ export function characterPreview({ scene, sound, close, equip }) {
       tick = bodyTick = paused ? actions[0].pose : 0
       root.hidden = false
       if (customize) {
-        editor ??= wardrobeEditor(root, { scene, preview, close, equip })
+        editor ??= wardrobeEditor(root, { scene, preview, close, equip, hint })
         editor.open(draft, saved)
         return
       }

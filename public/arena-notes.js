@@ -6,8 +6,8 @@ export const arenaNotes = {
     'Climb the ladder above the pump to enter the yellow crane cab.',
     'Use the pump as cover and check both ends of the raised lane.',
     'The armor sits beside the center block. Check the high lane before crossing.',
-    'Break the pane to watch the yard. Ladders on both sides lead into this cab.',
-    'Turn away from the gauges to watch the crane. Both doorways lead down.',
+    'Two ladders reach the cab. Break the glass to reveal the practice target.',
+    'Break the glass to see the practice target. Both doors lead down to the pumps.',
     'Cut behind the housing to change sides out of sight.',
   ],
   mercato: [

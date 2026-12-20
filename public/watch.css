@@ -960,6 +960,59 @@
     500 11px system-ui,
     sans-serif;
 }
+#locker-Blades .locker-label {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+#locker-Blades .locker-label small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--paper);
+  font:
+    700 14px/1 Barlow,
+    sans-serif;
+}
+#locker-Blades kbd {
+  display: inline-block;
+  min-width: 21px;
+  padding: 3px 5px;
+  border: 1px solid #b5ceda75;
+  border-radius: 3px;
+  background: #07141a;
+  text-align: center;
+  color: var(--bright);
+  font:
+    700 11px/1 Menlo,
+    monospace;
+}
+.locker-cycle,
+[data-touch] #locker-Blades kbd {
+  display: none;
+}
+[data-touch] .locker-cycle {
+  display: inline;
+}
+[data-touch] .locker-label .locker-cycle {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--bright);
+}
+@media (max-width: 600px) and (max-height: 480px) {
+  #locker-Blades .locker-label {
+    gap: 5px;
+    letter-spacing: 0.02em;
+  }
+  #locker-Blades .locker-label small {
+    font-size: 12px;
+    gap: 4px;
+  }
+  #locker-Blades kbd {
+    font-size: 10px;
+    padding-inline: 3px;
+  }
+}
 :is(#locker-Blades, #locker-Crew) .locker-cards:has(:nth-child(5):last-child) {
   grid-template-columns: repeat(6, minmax(0, 1fr));
 }

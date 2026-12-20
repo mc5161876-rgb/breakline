@@ -133,6 +133,26 @@ try {
     window.testCollection = (seat) => {
       const results = []
       const project = new T.Vector3()
+      // A gap in world space can still project both edges onto the
+      // same pixels. Check screen axes and diagonals during the cut.
+      function silhouette(root) {
+        const bounds = new T.Box2(),
+          diagonal = new T.Box2()
+        root.updateWorldMatrix(true, true)
+        root.traverseVisible((m) => {
+          if (!m.isMesh) return
+          const points = m.geometry.attributes.position
+          for (let i = 0; i < points.count; i++) {
+            project.fromBufferAttribute(points, i).applyMatrix4(m.matrixWorld).project(camera)
+            const x = project.x * innerWidth,
+              y = project.y * innerHeight
+            bounds.expandByPoint(project.set(x, y, 0))
+            diagonal.expandByPoint(project.set(x + y, x - y, 0))
+          }
+        })
+        if (bounds.isEmpty()) throw Error('Missing blade ' + root.name)
+        return [bounds, diagonal]
+      }
       const runner = { on: true, seat, vx: 0, vz: -5.6, yaw: 0, pitch: 0, gait: 0 }
       view.setSeat(seat)
       let start = 200000
@@ -308,6 +328,13 @@ try {
           if (!view.swing(start)) throw Error('Failed to advance on a ready tick for ' + id)
           for (let k = 0; k < (j === 2 ? 120 : Math.round((length * 120) / 1000)); k++) {
             view.draw(start + (k * 1000) / 120, 0, 0, 1, 0)
+            const phase = k / (2 * swingTicks)
+            if (partner && innerWidth < innerHeight && phase >= 0.55 && phase <= 0.75) {
+              const a = silhouette(model),
+                b = silhouette(partner)
+              if (a.every((box, i) => box.intersectsBox(b[i])))
+                throw Error(id + ' overlaps the guard at ' + j + ' / ' + k)
+            }
             arms.forEach((arm, i) => {
               const angle = last[i].angleTo(arm.quaternion)
               if ((j || k) && !(angle < 0.25))

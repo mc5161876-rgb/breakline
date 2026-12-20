@@ -718,6 +718,38 @@
   min-height: 32px;
   text-shadow: none;
 }
+#tour-practice {
+  pointer-events: auto;
+  min-height: 34px;
+  padding: 6px 11px;
+  gap: 7px;
+  color: #081b28;
+  background: var(--bright);
+  border-color: var(--bright);
+  font: inherit;
+  text-shadow: none;
+}
+#tour-practice:hover,
+#tour-practice:focus-visible {
+  background: white;
+  border-color: white;
+}
+#tour-practice b {
+  font-weight: 760;
+}
+@media (max-width: 500px) {
+  #tour-help:has(#tour-practice:not([hidden])):has(#tour-reset:not([hidden])) span {
+    display: none;
+  }
+}
+@media (max-width: 369px) {
+  #tour-practice {
+    padding-inline: 7px;
+  }
+  #tour-practice svg {
+    display: none;
+  }
+}
 #tour-help #tour-aerial {
   border-color: var(--bright);
   color: var(--bright);
@@ -793,7 +825,7 @@
   }
 }
 @media (max-height: 420px) {
-  #tour-help :is(#tour-aerial, #tour-in, #tour-out, #tour-reset) {
+  #tour-help :is(#tour-aerial, #tour-in, #tour-out, #tour-reset, #tour-practice) {
     min-height: 26px;
     padding-block: 4px;
   }

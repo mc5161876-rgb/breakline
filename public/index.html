@@ -290,6 +290,21 @@
       </figure>
       <footer>
         <div id="tour-help">
+          <button id="tour-practice" type="button" hidden>
+            <svg
+              aria-hidden="true"
+              width="15"
+              height="15"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <circle cx="10" cy="10" r="6.5" />
+              <path d="M10 0v6m0 8v6M0 10h6m8 0h6" />
+            </svg>
+            <b>Practice here</b>
+          </button>
           <button id="tour-aerial" type="button" aria-pressed="false" aria-keyshortcuts="O" hidden>
             Aerial
           </button>
@@ -493,7 +508,13 @@
           <span id="arena-caption">Arena</span>
           <span id="arena-summary" role="status">Any team size works</span>
           <button id="arena-reset" type="button" hidden>Show all</button>
-          <button id="open-tour" type="button" aria-haspopup="dialog" hidden>
+          <button
+            id="open-tour"
+            type="button"
+            aria-haspopup="dialog"
+            title="Explore the arena or practice from a numbered view"
+            hidden
+          >
             <svg
               width="17"
               height="16"

@@ -147,19 +147,19 @@ function swatches(field) {
   )
 }
 function bladesFor(curved) {
+  const slot = curved ? 'ring' : 'blade'
   return group(
     curved ? 'Karambit slot' : 'Knife slot',
     blades
       .filter((b) => b.curved === curved)
       .map((blade) =>
-        option(
-          curved ? 'ring' : 'blade',
-          blade.id,
-          portrait(outfits.length + blades.indexOf(blade)),
-          blade.kind,
-        ),
+        option(slot, blade.id, portrait(outfits.length + blades.indexOf(blade)), blade.kind),
       ),
     'locker-cards',
+    `<span class="locker-cycle">Tap <svg viewBox="0 0 24 24" width="18" height="18" fill="none"
+        stroke="currentColor" stroke-width="2" role="img" aria-label="switch weapon">
+        <path d="M3 7h17l-4-4M21 17H4l4 4"/></svg></span>
+      <kbd data-blade-key="${curved ? 'karambit' : 'knife'}"></kbd><span data-equipped="${slot}"></span>`,
   )
 }
 
@@ -167,7 +167,7 @@ const arrow = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" strok
     <path d="M4 12a8 8 0 1 1 3 6M4 5v7h7"/>
   </svg>`
 
-export function wardrobeEditor(root, { scene, preview, close, equip }) {
+export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
   const editor = document.createElement('div')
   editor.id = 'locker'
   editor.hidden = true
@@ -256,7 +256,7 @@ export function wardrobeEditor(root, { scene, preview, close, equip }) {
       </div>
       <div class="locker-shelf" id="locker-Blades">
         ${bladesFor(false)}${bladesFor(true)}
-        <p>Pick one blade for each slot. Try four alternating swings in hand. All blades share the same reach, damage and speed.</p>
+        <p>Pick one blade for each slot. <span class="locker-cycle">Tap your weapon in play to cycle through both blades. </span>Try four alternating swings in hand. All blades share the same reach, damage and speed.</p>
       </div>
       <div class="locker-shelf" id="locker-Kits"></div>
       <div class="locker-actions">
@@ -367,7 +367,7 @@ export function wardrobeEditor(root, { scene, preview, close, equip }) {
     const viewport = shelf.getBoundingClientRect()
     const top = tab === 'Crew' ? get('.locker-roster').getBoundingClientRect().bottom : viewport.top
     let start = box.top
-    if (tab === 'Crew' && choice.matches(':nth-child(-n+3)')) {
+    if (tab === 'Blades' || choice.matches(':nth-child(-n+3)')) {
       const label = choice.closest('.locker-group').getBoundingClientRect().top
       if (box.bottom - label + 12 <= viewport.bottom - top) start = label
     }
@@ -455,6 +455,12 @@ export function wardrobeEditor(root, { scene, preview, close, equip }) {
     } else if (tab === 'Blades') {
       title = blade.name
       description = blade.description
+      for (const key of all('[data-blade-key]')) {
+        const label = hint(key.dataset.bladeKey)
+        key.textContent = label === '—' ? 'Unbound' : label
+        const item = key.nextElementSibling
+        item.textContent = draft[item.dataset.equipped]
+      }
     }
     get('.locker-title strong').textContent = title
     editor.toggleAttribute('data-guest', !!role?.guest && !prop())

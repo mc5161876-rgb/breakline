@@ -231,6 +231,15 @@ test('practice and Hunt count contacts once per trigger pull', () => {
   Object.assign(g.practice.target, { x: -7.6, y: 0, z: -1.5 })
   move(g, aim)
   assert.deepEqual([g.practice.hits, g.practice.downs], [1, 1])
+  const report = g.practice.lastHit
+  assert.equal(report.landed, 9)
+  assert.equal(report.pellets, spasPellets)
+  assert.equal(report.damage, 135)
+  assert.equal(report.zone, 'body')
+  assert.equal(report.distance, Math.round(g.players[0].impact.distance * 10) / 10)
+  advance(g, 61)
+  assert.equal(g.practice.target.hp, 100)
+  assert.equal(g.practice.lastHit, report)
   const hunt = new Hunt('spillway', 'sweep', 'normal')
   hunt.random = () => 0.45
   hunt.connect(0)

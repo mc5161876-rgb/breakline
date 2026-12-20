@@ -1,7 +1,7 @@
 import { pairedBlade } from './blade-catalog.js'
 import { deploy, fold } from './blade-collection.js'
 import { bladeStudy } from './inspect.js'
-import { bladeRig, hookTrails, pairedGrip } from './blade-rig.js'
+import { bladeRig, hookTrails, pairedGrip, pairedShoulder } from './blade-rig.js'
 import { dt } from './arena.js'
 import { cutWeight } from './blade-slash.js'
 import { swingTicks } from './duel.js'
@@ -312,7 +312,7 @@ export function gestures(group, knife, curved) {
         Number(selected) * (1 - opened),
         selected ? opened : heavy ? 0 : release,
         group,
-        offset,
+        paired || shear ? pairedShoulder(offset, pull) : offset,
       )
       if (paired || shear) {
         if (!twins.has(item)) twins.set(item, pairedGrip(group, item))

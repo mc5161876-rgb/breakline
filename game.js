@@ -1,3 +1,4 @@
+import { practiceLanes } from './practice-lanes.js'
 import { canSetName, cleanPlayerName } from './public/player-names.js'
 import { cosmetics } from './public/cosmetics.js'
 import { pairedBlade } from './public/blade-catalog.js'
@@ -23,6 +24,7 @@ import {
 import { boardHP, damagePanel } from './public/vault-panels.js'
 import { flagHome } from './public/flag-home.js'
 import { maps, armorSpots } from './public/maps.js'
+import { viewsFor } from './public/views.js'
 import { applyKick, recoverKick, damageFor, shotBloom } from './public/balance.js'
 import { direction, dt, eye, ground, radius, spawn, trace, validMap } from './public/arena.js'
 import {
@@ -146,12 +148,17 @@ const player = (i, config, style, map) => ({
   ...counters(config, style),
   bloom: 0,
 })
-const dummy = (i, map) => ({
-  ...spawn(1 - i, map),
-  x: (i ? 1 : -1) * maps[map].spawnX,
-  z: (i ? -1 : 1) * maps[map].dummyZ,
-  hp: 100,
-})
+function dummy(i, map, stop) {
+  const target = { ...spawn(1 - i, map), hp: 100 }
+  if (stop) {
+    const [x, y, z] = practiceLanes[map][stop - 1]
+    const start = viewsFor(map)[stop - 1]
+    return { ...target, x, y, z, yaw: Math.atan2(x - start.x, z - start.z) }
+  }
+  target.x = (i ? 1 : -1) * maps[map].spawnX
+  target.z = (i ? -1 : 1) * maps[map].dummyZ
+  return target
+}
 const ticksPerSecond = Math.round(1 / dt)
 const defaultUtilities = () => ['smoke', 'flash']
 const neutralFlag = () => ({ ...armorSpots.flare, carrier: null, returnTicks: 0 })
@@ -359,9 +366,29 @@ export class Game {
           : []
     })
   }
-  hitDummy(amount) {
+  hitDummy(amount, impact) {
     const practice = this.practice
     if (!practice || !practice.target.hp) return
+    // Report damage before the remaining HP caps it. A nearly defeated
+    // dummy should give the same range feedback as a fresh one.
+    practice.lastHit = {
+      damage: amount,
+      distance: impact && Math.round(impact.distance * 10) / 10,
+      zone: !impact
+        ? 'fire'
+        : impact.blade
+          ? 'melee'
+          : impact.headshot
+            ? 'head'
+            : impact.legshot
+              ? 'legs'
+              : 'body',
+    }
+    if (impact?.pellets) {
+      // The primary hit represents one pellet. The array holds the rest.
+      practice.lastHit.landed = 1 + impact.pellets.filter((pellet) => pellet.hit).length
+      practice.lastHit.pellets = 1 + impact.pellets.length
+    }
     practice.target.hp = Math.max(0, practice.target.hp - amount)
     practice.hits++
     if (!practice.target.hp) {
@@ -403,7 +430,7 @@ export class Game {
       }
     }
   }
-  setPractice(i, mode) {
+  setPractice(i, mode, start) {
     if (this.flag || this.infection) return
     if (this.phase !== 'warmup' || !this.online[i] || this.online.filter(Boolean).length !== 1)
       return
@@ -413,29 +440,74 @@ export class Game {
       return
     }
     if (mode !== 'still' && mode !== 'moving') return
-    if (!this.practice) {
+    // Survey positions are authored eye points, not client coordinates.
+    // Only an unopposed host can start a fresh drill at a numbered stop.
+    let place
+    if (start !== undefined) {
+      if (
+        i !== 0 ||
+        this.teamSize !== 1 ||
+        !Number.isInteger(start?.stop) ||
+        start.stop < 1 ||
+        start.map !== this.map
+      )
+        return
+      place = viewsFor(this.map)[start.stop - 1]
+      if (!place) return
+    }
+    if (!this.practice || place) {
       this.reset('warmup')
       this.practice = { owner: i, hits: 0, downs: 0 }
+      if (place) {
+        this.practice.stop = start.stop
+        // Some views look up at a ladder or past a railing. Lower the
+        // untouched first view enough to keep the target above the rifle.
+        // Preserve the exact heading when the player has looked around.
+        const [x, y, z] = practiceLanes[this.map][start.stop - 1]
+        const pitch = Math.min(
+          place.pitch,
+          Math.atan2(y + 1.15 - place.y, Math.hypot(x - place.x, z - place.z)),
+        )
+        Object.assign(this.players[i], {
+          x: place.x,
+          y: place.y - eye,
+          z: place.z,
+          yaw: Number.isFinite(start.yaw) && Math.abs(start.yaw) <= 10000 ? start.yaw : place.yaw,
+          pitch: Number.isFinite(start.pitch) ? Math.max(-1.5, Math.min(1.5, start.pitch)) : pitch,
+        })
+      }
     }
-    Object.assign(this.practice, { mode, target: dummy(i, this.map), respawn: 0, time: 0 })
+    Object.assign(this.practice, {
+      mode,
+      target: dummy(i, this.map, this.practice.stop),
+      respawn: 0,
+      time: 0,
+    })
   }
   stepPractice() {
     const practice = this.practice
     if (!practice || !this.online[practice.owner]) return
     if (practice.respawn) {
       if (--practice.respawn === 0) {
-        practice.target = dummy(practice.owner, this.map)
+        practice.target = dummy(practice.owner, this.map, practice.stop)
         practice.time = 0
       }
       return
     }
     if (practice.mode !== 'moving') return
-    // A clear strip in front of either spawn, mirrored for the remaining seat.
-    const t = ++practice.time / 60
+    const t = (++practice.time / 60) * 1.65
     const target = practice.target
     const { x, z } = target
-    target.x = (practice.owner ? 1 : -1) * maps[this.map].spawnX + 1.45 * Math.sin(t * 1.65)
-    target.vx = 1.45 * 1.65 * Math.cos(t * 1.65)
+    // Ordinary practice uses the same mirrored strips in front of either spawn.
+    const lane = practice.stop && practiceLanes[this.map][practice.stop - 1]
+    const center = lane ? lane[0] : (practice.owner ? 1 : -1) * maps[this.map].spawnX
+    const dx = lane ? lane[3] : 1.45
+    target.x = center + dx * Math.sin(t)
+    target.vx = dx * 1.65 * Math.cos(t)
+    if (lane) {
+      target.z = lane[2] + lane[4] * Math.sin(t)
+      target.vz = lane[4] * 1.65 * Math.cos(t)
+    }
     target.walk = true
     advanceStride(target, x, z)
   }
@@ -647,7 +719,7 @@ export class Game {
     if (!this.players[i].hp) return
     // Other seats stay in the same epoch when only one player respawns.
     if ((this.flag || this.infection) && (m.life ?? 0) !== this.players[i].life) return
-    if (m.type === 'practice') return this.setPractice(i, m.mode)
+    if (m.type === 'practice') return this.setPractice(i, m.mode, m.start)
     if (m.type === 'reload' && this.phase !== 'countdown') return this.requestReload(i)
     if (m.type !== 'move') return
     if (
@@ -814,7 +886,7 @@ export class Game {
     }
     if (!target || (live && this.allies(i, target.seat))) return
     p.bladeHits = (p.bladeHits ?? 0) + 1
-    if (!live) this.hitDummy(60)
+    if (!live) this.hitDummy(60, { distance: nearest, blade: true })
     else if (this.damage(target.seat, p.infected ? 100 : 60, !p.infected) && !target.hp) {
       const kit = this.appearance[i]
       target.fatal = {
@@ -1042,7 +1114,7 @@ export class Game {
           if (sniper && torso && !impact.entry) this.players[victim].armor = 0
         }
       }
-      if (practice) this.hitDummy(dummyDamage)
+      if (practice) this.hitDummy(dummyDamage, p.impact)
     })
     if (this.infection) infectedActions(this, commands, previousHP)
     for (const [i, p] of this.players.entries()) {

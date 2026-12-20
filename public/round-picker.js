@@ -186,10 +186,11 @@ export function roundPicker({ choose, toggle, confirm, hint, utility }) {
         <b>In play</b>
         <span><kbd data-key="primary"></kbd> Primary</span>
         <span><kbd data-key="handgun"></kbd> ${gearName('Cove')}</span>
-        <span><kbd data-key="knife"></kbd> Knife</span>
+        <span><kbd data-key="knife"></kbd> <span data-blade-slot="blade"></span></span>
+        <span><kbd data-key="karambit"></kbd> <span data-blade-slot="ring"></span></span>
         <span hidden><kbd data-key="utility1"></kbd> Utility 1</span>
         <span hidden><kbd data-key="utility2"></kbd> Utility 2</span>
-        <span><kbd>Wheel</kbd> Cycle</span>
+        <span><kbd data-cycle></kbd> Cycle</span>
       </div>
     </div>`
   document.body.append(root)
@@ -216,6 +217,8 @@ export function roundPicker({ choose, toggle, confirm, hint, utility }) {
   function update({
     style,
     wardrobe,
+    blade = 'Knife',
+    ring = 'Karambit',
     suppressed = false,
     seconds,
     duration = 5,
@@ -256,12 +259,22 @@ export function roundPicker({ choose, toggle, confirm, hint, utility }) {
     }
     if (last.wardrobe !== wardrobe || last.suppressed !== suppressed || last.style !== style)
       updateFinishes(wardrobe, style, suppressed)
+    if (last.blade !== blade) find('[data-blade-slot=blade]').textContent = blade
+    if (last.ring !== ring) find('[data-blade-slot=ring]').textContent = ring
     if (last.grenades !== grenades) {
       find('.pick-utilities').hidden = !grenades
       for (const key of root.querySelectorAll('[data-key]')) {
         if (key.dataset.key.startsWith('utility')) key.parentElement.hidden = !grenades
-        if (!key.parentElement.hidden) key.textContent = hint(key.dataset.key)
+        if (!key.parentElement.hidden) {
+          const label = hint(key.dataset.key)
+          key.textContent = label === '—' ? 'Unbound' : label
+        }
       }
+      const cycle = find('[data-cycle]')
+      const keys = [hint('nextSlot'), hint('prevSlot')].filter((key) => key && key !== '—')
+      cycle.parentElement.hidden = !keys.length
+      cycle.textContent =
+        keys.length === 2 && keys.every((key) => key.startsWith('Wheel ')) ? 'Wheel' : keys[0]
     }
     if (grenades) {
       for (const [index, slot] of slots.entries()) {
@@ -324,6 +337,8 @@ export function roundPicker({ choose, toggle, confirm, hint, utility }) {
       style,
       suppressed,
       wardrobe,
+      blade,
+      ring,
       tick,
       duration,
       mode,
