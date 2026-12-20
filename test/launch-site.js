@@ -64,7 +64,7 @@ try {
       const issues = []
       if (document.documentElement.scrollWidth > innerWidth) issues.push('viewport overflow')
       for (const e of document.querySelectorAll(
-        'header,main,.tiles a,button,.button,h1,p,nav,footer',
+        'header,main,.tiles a,a.tour,button,.button,h1,p,nav,footer',
       )) {
         const { x, right, width } = e.getBoundingClientRect()
         if (!width) continue
@@ -82,6 +82,7 @@ try {
     'https://breakline-west.onrender.com/',
   )
   const host = await p.getAttribute('#play', 'href')
+  assert.equal(await p.getAttribute('a.tour', 'href'), host + '?map=solstice&tour=6')
   assert.deepEqual(
     await p.locator('.tiles a').evaluateAll((items) => items.map((item) => item.href)),
     [
