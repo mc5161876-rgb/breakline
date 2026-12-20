@@ -1,15 +1,16 @@
 // Milliseconds after the incoming gun begins to rise. The glove meets the
 // moving part on the first beat and the action seats on the second.
 export const drawTiming = {
-  Ember: [262, 482],
-  Delta: [250, 408],
-  Swift: [220, 350],
-  Surge: [270, 420],
-  Ridge: [300, 510],
-  Quarry: [310, 540],
-  Spas: [305, 507],
-  Cove: [190, 335],
-  Deagle: [235, 398],
-  Tempest: [250, 410],
+  Ember: [322, 593],
+  Delta: [308, 502],
+  Swift: [271, 430],
+  Surge: [332, 517],
+  Ridge: [369, 627],
+  Quarry: [381, 664],
+  Spas: [375, 624],
+  Cove: [234, 412],
+  Deagle: [289, 490],
+  Tempest: [308, 504],
 }
 export const lowerMs = 86
+export const drawSettleMs = 294

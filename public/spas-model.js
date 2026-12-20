@@ -514,18 +514,18 @@ export function spasAction(
   else root.userData.startAmmo ??= ammo
   const first = (startAmmo ?? root.userData.startAmmo) === ammo
   const last = t >= 1 || ammo >= spasCapacity - 1
-  const lift = (first ? step(t, 0, 0.29) : 1) - (last ? step(t, 0.65, 1) : 0)
+  const lift = (first ? step(t, 0, 0.35) : 1) - (last ? step(t, 0.59, 1) : 0)
   root.getObjectByName('Spas_Pump').position.z = 0.824 * pump
   const cartridge = root.getObjectByName('Spas_Shell')
   if (!world) {
     // The shell seats halfway through this stroke. Only fetch another
     // when needed, finishing at the exact start pose for the next shell.
-    const reach = (first ? step(t, 0, 0.2) : 1) - (last ? step(t, 0.61, 0.95) : 0)
-    const reset = last ? 0 : step(t, 0.598, 0.836)
-    const dip = (first ? step(t, 0, 0.151) : 1) - step(t, 0.17, 0.33) + reset
-    const align = step(t, 0.278, 0.396) - step(reset, 0.39, 1)
-    const push = step(t, 0.348, 0.497) - reset
-    const seat = step(t, 0.486, 0.547) - step(reset, 0, 0.095)
+    const reach = (first ? step(t, 0, 0.217) : 1) - (last ? step(t, 0.585, 0.99) : 0)
+    const reset = last ? 0 : step(t, 0.562, 0.982)
+    const dip = (first ? step(t, 0, 0.156) : 1) - step(t, first ? 0.156 : 0.065, 0.376) + reset
+    const align = step(t, 0.226, 0.401) - step(reset, 0.39, 1)
+    const push = step(t, 0.329, 0.5) - reset
+    const seat = step(t, 0.486, 0.552) - step(reset, 0, 0.095)
     cartridge.visible = t > 0.178 && t < 0.55
     cartridge.rotation.x = 0.203 * (1 - align)
     cartridge.position.set(

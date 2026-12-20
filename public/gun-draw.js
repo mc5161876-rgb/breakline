@@ -1,5 +1,5 @@
 import * as T from './three.js'
-import { drawTiming } from './draw-timing.js'
+import { drawSettleMs, drawTiming } from './draw-timing.js'
 
 // The imported receivers are one mesh. Build just the exposed moving pieces
 // in receiver coordinates, with a dark track that stays on the gun.
@@ -91,21 +91,23 @@ export function drawGun(model, group, hand, pose, age, offset, repeat, carry) {
   const root = model.root,
     id = root.name
   const [meet, seat] = drawTiming[id]
-  const duration = seat + 238
+  const duration = seat + drawSettleMs
   if (age < 0 || age >= duration) return
   const [distance, x, y, z, roll, tilt, yaw, pitch, shift] = paths[id]
   const ak = id === 'Ember',
     pump = id === 'Spas',
     bolt = id === 'Ridge' || id === 'Quarry'
   const pistol = id === 'Cove' || id === 'Deagle'
-  const spring = seat - (pump ? 92 : bolt ? 87 : 60)
+  const spring = seat - (pump ? 113 : bolt ? 107 : 74)
   const pull =
-    smooth(age, meet + (bolt ? 36 : 0), spring - (ak ? 30 : 14)) - smooth(age, spring, seat)
-  const lift = smooth(age, 0, meet - 10) - smooth(age, seat + 2, duration)
-  const dip = smooth(age, 0, 72) - smooth(age, 72, meet)
-  const strike = smooth(age, seat - 37, seat + 5) - smooth(age, seat + 5, seat + 98)
-  const reach = smooth(age, meet * 0.19, meet) - smooth(age, bolt ? seat + 42 : spring, seat + 187)
-  const arc = 4 * reach * (1 - reach)
+    smooth(age, meet + (bolt ? 45 : 0), spring - (ak ? 34 : 16)) - smooth(age, spring, seat)
+  const lift = smooth(age, 0, meet - 12) - smooth(age, seat + 3, duration)
+  const dip = smooth(age, 0, 105) - smooth(age, 105, meet)
+  const strike = smooth(age, seat - 55, seat + 10) - smooth(age, seat + 10, seat + 136)
+  const reach = smooth(age, meet * 0.15, meet) - smooth(age, bolt ? seat + 48 : spring, seat + 243)
+  // Keep the support palm moving through the midpoint of its sweep. A sine
+  // arc eases away from each socket without turning sharply at the wrist.
+  const arc = reach === 1 ? 0 : Math.sin(Math.PI * reach)
   const travel = distance * pull
   const part =
     model.handle ??
@@ -115,21 +117,21 @@ export function drawGun(model, group, hand, pose, age, offset, repeat, carry) {
   part.position.z = Math.max(part.position.z, travel) * (1 - carry.weight) + carry.z * carry.weight
   if (id === 'Tempest') {
     root.getObjectByName('Tempest_Starboard').position.z =
-      0.27 * (smooth(age, meet + 42, seat - 21) - smooth(age, seat - 15, seat + 72))
+      0.27 * (smooth(age, meet + 52, seat - 26) - smooth(age, seat - 18, seat + 90))
   }
-  group.position.x += offset * (shift * lift + 0.14 * dip - 0.085 * strike)
+  group.position.x += offset * (shift * lift + 0.14 * dip - 0.062 * strike)
   group.position.y +=
-    (ak ? 0.96 : pistol ? 0.37 : 0.49) * lift - (repeat ? 0.39 : 0.2) * dip + 0.074 * strike
+    (ak ? 0.96 : pistol ? 0.37 : 0.49) * lift - (repeat ? 0.39 : 0.2) * dip + 0.052 * strike
   group.position.z -= (ak ? 0.45 : bolt ? 0.57 : 0.35) * lift - 0.22 * pull
-  group.rotation.z += tilt * lift + 0.083 * strike - 0.11 * dip
+  group.rotation.z += tilt * lift + 0.059 * strike - 0.11 * dip
   group.rotation.y += yaw * lift + 0.043 * pull
-  group.rotation.x += pitch * lift - 0.061 * pull + 0.033 * strike
+  group.rotation.x += pitch * lift - 0.061 * pull + 0.024 * strike
   // Let the heavy pistol drop against the palm. The MPX snaps back
   // into the shoulder while the M4 holds the T-handle almost level.
   if (id === 'Deagle') group.rotation.x -= 0.17 * arc
   if (id === 'Swift')
     group.rotation.z +=
-      0.19 * (smooth(age, seat - 14, seat + 62) - smooth(age, seat + 62, duration))
+      0.19 * (smooth(age, seat - 18, seat + 83) - smooth(age, seat + 83, duration))
   if (id === 'Delta') group.position.z -= 0.36 * reach
   if (id === 'Surge') group.rotation.x += 0.09 * arc
   if (pump) {
@@ -139,7 +141,7 @@ export function drawGun(model, group, hand, pose, age, offset, repeat, carry) {
     return
   }
   // The palm clears the sight, then trails the spring on release.
-  const follow = age < spring || bolt ? travel : distance * (1 - smooth(age, spring, seat + 145))
+  const follow = age < spring || bolt ? travel : distance * (1 - smooth(age, spring, seat + 178))
   hand.position.x += (x - hand.position.x) * reach - (ak ? 0.69 : 0.52) * arc
   hand.position.y += (y - hand.position.y) * reach + (ak ? -1.95 : pistol ? 0.22 : -0.22) * arc
   hand.position.z += (z + follow - hand.position.z) * reach
@@ -148,14 +150,14 @@ export function drawGun(model, group, hand, pose, age, offset, repeat, carry) {
   hand.rotation.z += (roll - hand.rotation.z) * reach - 0.16 * arc
   if (bolt) {
     // Lift the bolt before it travels along the receiver, then lock it down.
-    const unlock = smooth(age, meet, meet + 40) - smooth(age, seat, seat + 58)
+    const unlock = smooth(age, meet, meet + 49) - smooth(age, seat, seat + 72)
     const angle = (id === 'Quarry' ? -0.47 : -0.27) * unlock
     part.rotation.z = angle * (1 - carry.weight) + carry.angle * carry.weight
     hand.position.y -= 0.64 * angle
     hand.rotation.z += angle * 0.32
   }
   pose(
-    (pistol ? 0.15 : 0) * (1 - reach) + 0.87 * smooth(reach, 0.78, 1),
+    (pistol ? 0.15 : 0) * (1 - reach) + 0.87 * smooth(reach, 0.66, 1),
     0,
     0,
     0,

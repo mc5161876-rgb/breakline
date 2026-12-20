@@ -131,7 +131,10 @@ export function weaponHandling(play, p, prev, location, at = 0) {
     else contact('cycle', spasCycleTicks, !prev.cycle || p.shot !== prev.shot)
     return
   }
-  if (p.reload && !prev.reload) play('reload', location, at)
+  if (p.reload && !prev.reload) {
+    const elapsed = p.reloadTotal ? Math.max(0, p.reloadTotal - p.reload) : 0
+    play('reload', { ...location, reloadTotal: p.reloadTotal, offset: elapsed * dt }, at)
+  }
   if (prev.reload && !p.reload && !p.knife) play('ready', location, at)
   if (prev.cycle > cycleTicks * 0.66 && p.cycle > 0 && p.cycle <= cycleTicks * 0.66 && !p.knife)
     play('cycle', location, at)

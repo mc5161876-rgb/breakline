@@ -1,3 +1,4 @@
+import { reloadClock } from './pose.js'
 import { drawTiming, lowerMs } from './draw-timing.js'
 import { practiceSummary, targetDisplay } from './practice-hud.js'
 import { snapshotSession } from './native-reader.js'
@@ -2813,6 +2814,7 @@ function resize() {
 addEventListener('resize', resize)
 resize()
 // Interpolate between server snapshots, keeping the lock until the server refills.
+const handReload = reloadClock()
 function reloadProgress(p, now) {
   if (!p.reload || !['warmup', 'live'].includes(state.phase)) return 1
   const elapsed = Math.max(0, now - received) / (1000 * dt)
@@ -3012,7 +3014,7 @@ function frame(now) {
     zoom: scope.zoom,
     yaw: yaw + (grenade ? 0 : viewRecoilYaw),
     pitch: Math.min(1.5, pitch + (grenade ? 0 : viewRecoil)),
-    reloadProgress: progress,
+    reloadProgress: handReload(selected, progress, now, selected.reloadTotal * dt * 1000),
     reloadTail,
     cycleProgress: cycle,
   }

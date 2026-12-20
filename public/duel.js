@@ -23,7 +23,7 @@ export const duelDefaults = {
   bloom: 10,
   settle: 100,
   capacity: 25,
-  reloadMs: 1560,
+  reloadMs: 1810,
 }
 export const roomDefaults = {
   grenades: false,
@@ -84,9 +84,9 @@ export const strikeTick = 18
 export const bladeReach = 1.8
 export const finishMs = (style) => (isSniper(style) ? 400 : 0)
 export function reloadTicks(config, style) {
-  if (style === 'Tempest') return ticks(1640)
+  if (style === 'Tempest') return ticks(1850)
   if (style === 'Spas') return spasShellTicks
-  return style === 'Deagle' ? ticks(1900) : ticks(config.reloadMs + finishMs(style))
+  return style === 'Deagle' ? ticks(2100) : ticks(config.reloadMs + finishMs(style))
 }
 export const finishFraction = (config, total) =>
   total ? Math.max(0, 1 - reloadTicks(config) / total) : 0

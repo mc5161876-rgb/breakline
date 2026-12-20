@@ -13,7 +13,8 @@ try {
     const kit = await import('/loadout.js')
     const { makeScene, loadCenter } = await import('/scene.js')
     const { tempestMuzzle } = await import('/tempest.js')
-    const { drawTiming, lowerMs } = await import('/draw-timing.js')
+    const { drawTiming, drawSettleMs, lowerMs } = await import('/draw-timing.js')
+    const { duelDefaults, finishFraction, isSniper, reloadTicks } = await import('/duel.js')
     const { inspectMs } = await import('/gestures.js')
     const [assets, pilot] = await Promise.all([kit.loadKit(), loadCenter()])
     const scene = makeScene(document.querySelector('#world'), pilot, {
@@ -134,6 +135,15 @@ try {
               throw Error(label + ' shifted muzzle')
           }
           const rest = rig.matrix.clone()
+          const tail = isSniper(name)
+            ? finishFraction(duelDefaults, reloadTicks(duelDefaults, name))
+            : 0
+          for (let step = 1; step < 100; step++) {
+            view.draw(now + step, 0, 0, step / 100, tail, 0, 1, player)
+            rig.updateMatrixWorld(true)
+            checkArms(label + ' reload ' + step)
+          }
+          frame(0)
           view.inspect(now)
           for (let t = 0; t < inspectMs; t += 50) {
             frame(t)
@@ -143,14 +153,15 @@ try {
           }
           frame(inspectMs)
           if (!rest.equals(rig.matrix)) throw Error(label + ' changed rest pose')
-          const suffix = {
-            Spas: 'Pump',
-            Tempest: 'Port',
-            Ridge: 'Slide',
-            Quarry: 'Slide',
-            Deagle: 'Slide',
-            Cove: 'Slide',
-          }[name] ?? 'Handle'
+          const suffix =
+            {
+              Spas: 'Pump',
+              Tempest: 'Port',
+              Ridge: 'Slide',
+              Quarry: 'Slide',
+              Deagle: 'Slide',
+              Cove: 'Slide',
+            }[name] ?? 'Handle'
           const part = gun.getObjectByName(name + '_' + suffix)
           if (!part) throw Error(label + ' missing ' + suffix)
           const seated = part.matrix.clone()
@@ -167,7 +178,8 @@ try {
             }
             const id = label + (repeat ? ' redraw' : ' switch')
             let travel = 0
-            for (let t = 0; t <= 850 + lowerMs; t += 20) {
+            const finish = release + drawSettleMs + (repeat ? 0 : lowerMs)
+            for (let t = 0; t < finish; t += 20) {
               frame(start + t)
               checkArms(id + ' ' + t)
               if (t === 180 && (!gun.visible || rest.equals(rig.matrix)))
@@ -176,11 +188,12 @@ try {
               if (age >= contact && age <= release)
                 travel = Math.max(travel, part.position.z - seated.elements[14])
             }
+            frame(start + finish)
             if (!(travel > 0.05)) throw Error(id + ' stationary ' + suffix)
             if (!rest.equals(rig.matrix) || !part.matrix.equals(seated))
               throw Error(id + ' did not settle')
           }
-          frame(5500, 1)
+          frame(5600, 1)
           const fire = rig.matrix.clone()
           const firedPart = part.matrix.clone()
           frame(5650)
@@ -208,7 +221,7 @@ try {
             throw Error(label + ' popped on redraw')
           frame(restart + release - 55)
           if (part.matrix.equals(seated)) throw Error(label + ' failed to replay draw')
-          frame(restart + 850)
+          frame(restart + release + drawSettleMs)
           if (!rest.equals(rig.matrix) || !part.matrix.equals(seated))
             throw Error(label + ' queued extra draw')
           view.inspect(now + 8200)

@@ -1,4 +1,4 @@
-# Breakline · 0.18.5
+# Breakline · 0.18.6
 
 **Performance update** · Practice prepares the weapon and target as the arena loads. Distant base characters retain their original movement and textures. Aiming through the scope restores the full model. Unchanged art and sound can stay in the browser cache across updates. Mac players can choose a smaller download for their chip or use the universal version.
 
@@ -79,6 +79,8 @@ Open **Locker** before you ready up. Both sides can equip their own look.
 Cross the [fuel bridge](https://breakline-west.onrender.com/?map=oilrig&tour=8) on Oil Rig. The cabinet shields you from the office roof. Check the crane before you push on to the stacks. In [Marine radio](https://breakline-west.onrender.com/?map=oilrig&tour=9), read the deck plan, then open a sightline over the cargo lane by striking the left shutter with **V**. God Bot now checks the office and the far side of the cabinet late in the round.
 
 ### Study a swing or a reload
+
+[Replay the AK reload](https://breakline-west.onrender.com/?map=mercato&watch&reload=AK) to see the replacement magazine knock the old one free. Press **R** to reload in play. The default reload setting is 1.81 seconds, with another 0.4 seconds for the sniper bolt. Hosts can adjust the base time. Gold Deagle takes 2.1 seconds and Tempest takes 1.85 seconds.
 
 Open [Undertow](https://breakline-west.onrender.com/?map=solstice&watch&swing=Undertow) and pause on a cut. Choose **Angle**, then drag across the character or focus the turn control and use **←** or **→**. **Home** restores the angle. **In hand** puts you back behind the same grip at the same instant. Use the camera menu to compare blades on that frame.
 

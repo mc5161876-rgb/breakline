@@ -414,9 +414,17 @@ export function pistolAction(root, kick, ammo, dip, progress = 1) {
   root.getObjectByName(root.name + '_Slide').position.z = (heavy ? 0.415 : 0.323) * open
   const mag = root.getObjectByName(root.name + '_Mag')
   // Sweep towards the belt only once the magazine clears the grip.
-  const sweep = smooth(progress, 0.418, 0.479) - smooth(progress, 0.49, 0.544)
+  // Fan the compact magazine away from the off wrist. The long gold
+  // magazine clears the well straight down before turning into the palm.
+  const sweep = smooth(progress, 0.353, 0.478) - smooth(progress, 0.49, 0.61)
+  const turn = sweep * (1 - 2 * smooth(progress, 0.445, 0.535))
+  mag.rotation.set(
+    (heavy ? -0.09 : 0.14) * turn,
+    (heavy ? 0.24 : -0.3) * turn,
+    (heavy ? -0.04 : 0.17) * sweep,
+  )
   return mag.position.set(
-    -0.37 * sweep,
+    (heavy ? -0.24 : -0.48) * sweep,
     (heavy ? -1.58 : -1.24) * dip - 0.91 * sweep,
     (heavy ? 0.37 : 0.246) * dip + 0.53 * sweep,
   )

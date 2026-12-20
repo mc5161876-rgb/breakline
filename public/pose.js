@@ -117,3 +117,42 @@ export function headCenter(p) {
       depth * Math.cos(yaw),
   }
 }
+
+// A late snapshot can move the estimated reload backwards. Run the local
+// wrists on frame time and ease out network jitter without ever replaying
+// a contact. The simulation, HUD, remote hit poses and replay keep raw time.
+export function reloadClock() {
+  let last = -Infinity,
+    phase = 1,
+    ammo,
+    sidearm,
+    life,
+    length
+  return (p, raw, now, duration) => {
+    const elapsed = now - last
+    if (
+      phase < 1 &&
+      raw < 1 &&
+      duration > 0 &&
+      duration === length &&
+      ammo === p.ammo &&
+      sidearm === p.sidearm &&
+      life === p.life &&
+      elapsed >= 0 &&
+      elapsed < 150
+    ) {
+      const step = elapsed / duration
+      const error = raw - (phase + step)
+      phase = Math.min(
+        0.999,
+        phase + step + clamp(error * (1 - Math.exp(-elapsed / 85)), -step, 0.45 * step),
+      )
+    } else phase = raw
+    last = now
+    length = duration
+    ammo = p.ammo
+    sidearm = p.sidearm
+    life = p.life
+    return phase
+  }
+}

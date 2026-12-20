@@ -93,6 +93,45 @@ try {
       })
       return regions.length === 0
     }
+    // Compare real feed lip vertices with the mounted magazine surface,
+    // not the overlapping bounding boxes of two curved magazines.
+    function noseContact(mag, spent) {
+      const relative = new T.Matrix4().copy(spent.matrixWorld).invert()
+      const lip = []
+      mag.traverse((mesh) => {
+        if (!mesh.isMesh) return
+        matrix.multiplyMatrices(relative, mesh.matrixWorld)
+        const a = mesh.geometry.attributes.position
+        for (let i = 0; i < a.count; i++) {
+          if (a.getY(i) > -0.51)
+            lip.push(new T.Vector3().fromBufferAttribute(a, i).applyMatrix4(matrix))
+        }
+      })
+      let contact = false
+      const triangle = new T.Triangle()
+      const box = new T.Box3()
+      spent.traverse((mesh) => {
+        if (contact || !mesh.isMesh) return
+        matrix.multiplyMatrices(relative, mesh.matrixWorld)
+        const {
+          index,
+          attributes: { position },
+        } = mesh.geometry
+        const vertex = (v, i) =>
+          v.fromBufferAttribute(position, index ? index.getX(i) : i).applyMatrix4(matrix)
+        for (let i = 0; i < (index?.count ?? position.count) && !contact; i += 3) {
+          vertex(triangle.a, i)
+          vertex(triangle.b, i + 1)
+          vertex(triangle.c, i + 2)
+          box.setFromPoints([triangle.a, triangle.b, triangle.c]).expandByScalar(0.004)
+          contact = lip.some(
+            (v) =>
+              box.containsPoint(v) && triangle.closestPointToPoint(v, point).distanceTo(v) < 0.004,
+          )
+        }
+      })
+      return contact
+    }
     function inFrame(mag) {
       let count = 0
       mag.traverse((mesh) => {
@@ -170,6 +209,21 @@ try {
                 'hand drift at ' + i,
               )
               if (i === 35 || i === 62) check(inFrame(mag), 'cropped reload')
+            }
+            if (name === 'Ember') {
+              const spent = gun.getObjectByName('Ember_Spent')
+              frame(0.36)
+              check(spent.visible && inFrame(spent) && inFrame(mag), 'strike hidden')
+              check(!spent.position.lengthSq() && noseContact(mag, spent), 'missed knock-out')
+              const strike = mag.matrix.clone()
+              frame(0.5)
+              check(spent.position.y < -1 && spent.rotation.x > 0.75, 'old magazine did not tumble')
+              const clone = kit.arrangeRival({ rival: assets.cloneMember(1), props: assets.props })
+              check(!clone.getObjectByName('Ember_Spent'), 'clone inherited loose magazine')
+              frame(0.36)
+              check(strike.equals(mag.matrix) && !spent.position.lengthSq(), 'nonrepeatable strike')
+              frame(0.8)
+              check(!spent.visible && mag.position.length() < 1e-6, 'magazine did not seat')
             }
             if (name === 'Swift') {
               const copy = kit

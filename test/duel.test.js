@@ -101,7 +101,7 @@ test('reload preserves movement, ignores repeats and appearance changes, then re
   assert.equal(p.reload, 0)
   reload(g)
   const ticks = reloadTicks(g.config)
-  assert.equal(ticks, 94)
+  assert.equal(ticks, 109)
   const x = p.x
   for (let i = 1; i < ticks; i++) {
     step(g, 8, true)
@@ -151,7 +151,7 @@ test('both scoped looks add 400 ms and keep the same timer through switches and 
     g.connect(0)
     const p = g.players[0]
     const extended = style === 'Ridge' || style === 'Quarry'
-    const expected = extended ? 118 : 94
+    const expected = extended ? 133 : 109
     g.input(0, { type: 'appearance', style, suppressed: true })
     step(g, 0, true)
     reload(g)
@@ -285,8 +285,8 @@ test('both snipers need a new press after cycling, after reload and across missi
       assert.equal(p.shot, n)
     }
     assert.equal(p.cycle, 0)
-    assert.equal(p.reload, 118)
-    for (let i = 0; i < 130; i++) step(g, 0, true)
+    assert.equal(p.reload, 133)
+    for (let i = 0; i < 145; i++) step(g, 0, true)
     assert.equal(p.shot, 5)
     assert.equal(p.ammo, 5)
     step(g)

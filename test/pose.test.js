@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { eye, spawn, trace } from '../public/arena.js'
-import { headCenter, torsoPose } from '../public/pose.js'
+import { headCenter, torsoPose, reloadClock } from '../public/pose.js'
 
 test('head checks follow the displayed torso through turns, strides, jumps and reloads', () => {
   for (const seat of [0, 1]) {
@@ -34,4 +34,20 @@ test('head checks follow the displayed torso through turns, strides, jumps and r
       }
     }
   }
+})
+
+test('live reload sampling absorbs jitter, resets each shell and ends on confirmation', () => {
+  const sample = reloadClock()
+  const player = { ammo: 5, life: 3, sidearm: false }
+  assert.equal(sample(player, 0.35, 0, 1800), 0.35)
+  const before = sample(player, 0.37, 33, 1800)
+  const late = sample(player, 0.34, 50, 1800)
+  assert(late >= before && late < before + 0.01)
+  assert(sample(player, 0.46, 67, 1800) < late + 0.015)
+  assert.equal(sample(player, 1, 84, 1800), 1)
+  assert.equal(sample(player, 0.96, 101, 500), 0.96)
+  player.ammo++
+  assert.equal(sample(player, 0.02, 118, 500), 0.02)
+  player.sidearm = true
+  assert.equal(sample(player, 0.62, 135, 500), 0.62)
 })

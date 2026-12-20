@@ -1,3 +1,4 @@
+import { detailReload } from './sidearm-reload.js'
 import { drawGun, mountHandle } from './gun-draw.js'
 import { lowerMs } from './draw-timing.js'
 import { lowArms } from './low-pose.js'
@@ -22,14 +23,7 @@ import { goldPistol, muzzle, pistolAction, pistolKick, pistolSupport } from './d
 import { dt } from './arena.js'
 import { tempestAction, tempestFactory, tempestMuzzle } from './tempest.js'
 import { carryMotion } from './carry.js'
-import {
-  duelDefaults,
-  finishMs,
-  isSniper,
-  reloadTicks,
-  spasShellTicks,
-  swingTicks,
-} from './duel.js'
+import { duelDefaults, finishMs, isSniper, reloadTicks, swingTicks } from './duel.js'
 import { blades, bladeId, pairedBlade } from './blade-catalog.js'
 import { kitModels } from './kit-models.js'
 import { assetUrl } from './asset-url.js'
@@ -54,12 +48,7 @@ export const characters = ['Harbor', 'Flint']
 // The secondary shares prop materials but is never a primary selection.
 const visualKick = { Swift: 0.54, Surge: 0.91, Ember: 0.81, Ridge: 1.04, Quarry: 1.29 }
 const firearms = [...looks, 'Cove']
-const previewDuration = (style) =>
-  style === 'Tempest'
-    ? reloadTicks(duelDefaults, style) * dt * 1000
-    : style === 'Spas'
-      ? spasShellTicks * dt * 1000
-      : duelDefaults.reloadMs + finishMs(style)
+const previewDuration = (style) => reloadTicks(duelDefaults, style) * dt * 1000
 export async function loadKit() {
   const loader = new GLTFLoader()
   const prepared = prepareFinish()
@@ -1168,16 +1157,7 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
           -0.036 - 0.19 * lift + 0.034 * settle - 0.27 * grasp - 0.045 * pull + 0.04 * returnKick,
           'YXZ',
         )
-        const clasp = longGunGrip(
-          group,
-          glove,
-          rests[seat],
-          model,
-          t / (1 - tail),
-          dip,
-          lift,
-          offset,
-        )
+        const clasp = longGunGrip(group, glove, rests[seat], model, t / (1 - tail), lift, offset)
         const slide = model.slide
         fingers[seat](clasp + (1 - clasp) * grasp * grasp)
         if (slide) {
@@ -1192,10 +1172,12 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
           if (grasp) {
             glove.rotation.x += (0.14 - glove.rotation.x) * grasp
             glove.rotation.y += (0.21 - glove.rotation.y) * grasp
-            glove.rotation.z += (-0.26 - glove.rotation.z) * grasp - 0.1 * pull
+            glove.rotation.z += ((t < 1 ? 0.43 : -0.26) - glove.rotation.z) * grasp - 0.1 * pull
           }
         }
       }
+      if ((sidearm || gold || shotgun) && t > 0 && t < 1)
+        detailReload(group, glove, item, t, offset, player)
       const compact = style === 'Swift'
       if (style === 'Surge' || compact || shotgun) {
         if (compact) group.position.x -= 0.13 * offset
@@ -1252,8 +1234,9 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
       if (!inspection && !reduced?.matches) {
         const repeat = redrawAt > raiseAt
         const age = now - (repeat ? redrawAt : raiseAt)
-        drawCarry.weight = repeat ? 1 - T.MathUtils.smoothstep(age, 0, 90) : 0
-        if (age < 800) drawGun(model, group, glove, fingers[seat], age, offset, repeat, drawCarry)
+        drawCarry.weight = repeat ? 1 - T.MathUtils.smoothstep(age, 0, 125) : 0
+        if (Number.isFinite(age))
+          drawGun(model, group, glove, fingers[seat], age, offset, repeat, drawCarry)
         if (drawCarry.weight) {
           group.position.lerp(previousGun.position, drawCarry.weight)
           group.quaternion.slerp(previousGun.quaternion, drawCarry.weight)
@@ -1264,7 +1247,7 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
       if (daylight) daylight.grip.value.copy(glove.position)
       followStride(player, now, offset)
       group.rotation.x -= 0.13 * landing
-      group.position.y -= landing + 4 * (1 - T.MathUtils.smoothstep(now - raiseAt, 0, 180))
+      group.position.y -= landing + 4 * (1 - T.MathUtils.smoothstep(now - raiseAt, 0, 215))
       if (kick > 0.57 && !(player?.lastSuppressed ?? suppressed)) {
         const energy = T.MathUtils.smoothstep(kick, 0.57, 1)
         const size = shotgun
