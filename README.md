@@ -1,4 +1,4 @@
-# Breakline · 0.16.1
+# Breakline · 0.16.2
 
 ## [Play in your browser](https://breakline-west.onrender.com/) · [Desktop downloads](https://mc5161876-rgb.github.io/breakline/)
 

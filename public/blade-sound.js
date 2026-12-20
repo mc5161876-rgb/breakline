@@ -142,37 +142,21 @@ export function bladeSound(blade, softTap, tone, noise) {
     noise(0.27, 0.34, 0.072, 120, 1540, 0.072)
     softTap(sword ? 0.64 : 0.55, 640, 0.86)
     if (sword) {
-      // A short celesta phrase in D major. The pickup leads into the
-      // fingertip trace (1.32–2.21 s), echoed on the returning glint.
-      const bell = (at, pitch, length, gain = 1) => {
-        tone(at, length, 0.031 * gain, pitch)
-        tone(at, length * 0.55, 0.009 * gain, pitch * 2.001)
-        tone(at, 0.115, 0.003 * gain, pitch * 3.97)
-        tone(at + 0.082, length * 0.75, 0.005 * gain, pitch * 0.997)
-      }
-      bell(0.64, 440, 0.84, 0.7)
-      bell(0.98, 587.33, 0.77, 0.86)
-      bell(1.39, 739.99, 0.65)
-      bell(1.66, 880, 0.4, 0.89)
-      bell(1.817, 987.77, 0.41)
-      bell(1.988, 880, 0.42, 0.85)
-      bell(2.21, 1174.66, 1.14)
-      bell(2.72, 987.77, 0.72, 0.76)
-      bell(3.06, 739.99, 0.71, 0.71)
-      bell(3.33, 659.26, 0.43, 0.85)
-      bell(3.49, 880, 0.5, 0.94)
-      bell(3.66, 587.33, 1.25)
-      // Soft fifths below the melody keep the final note ringing
-      // through the return to guard. All voices share inspect cancellation.
-      for (const [at, root] of [
-        [0.64, 146.83],
-        [1.39, 246.94],
-        [2.21, 196],
-        [3.06, 220],
-        [3.66, 146.83],
+      // Keep the entire phrase, including decays, inside full finger contact.
+      // Each attack follows a star on the blade, from tip to guard.
+      for (const [at, pitch, gain] of [
+        [1.275, 587.33, 0.8],
+        [1.362, 739.99, 0.95],
+        [1.59, 880, 1],
+        [1.765, 987.77, 0.95],
+        [1.963, 880, 0.9],
+        [2.16, 1174.66, 1],
       ]) {
-        tone(at, 1.22, 0.014, root)
-        tone(at + 0.033, 1.1, 0.008, root * 1.5)
+        const length = Math.min(0.54, 2.42 - at)
+        tone(at, length, 0.034 * gain, pitch)
+        tone(at, length * 0.55, 0.009 * gain, pitch * 2.001)
+        tone(at, 0.105, 0.003 * gain, pitch * 3.97)
+        tone(at, length, 0.012 * gain, pitch / 2)
       }
       noise(2.77, 0.52, 0.081, 102, 1570, 0.19)
       tone(3.35, 0.362, 0.0034, 1273, 1460)

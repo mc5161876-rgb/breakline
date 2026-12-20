@@ -92,7 +92,8 @@ export function reflections(group) {
     const shine = finishes.get(item)
     if (!shine) return
     const first = t > 0.121 && t < 0.71
-    if (!first && name === 'Sabre') return
+    // The Sabre highlight is driven by the fingertip in gestures.js.
+    if (name === 'Sabre') return
     const wave = first ? smooth(t, 0.121, 0.71) : smooth(ms, when - 151, when + 402)
     const strength = reduced?.matches ? 0 : Math.sin(Math.PI * wave) ** 2
     const position = name === 'Crescent' ? 0.98 - 0.96 * wave : 0.02 + 0.96 * wave

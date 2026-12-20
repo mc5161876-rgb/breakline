@@ -1,7 +1,7 @@
 // Shared by the running server and the modules loaded into the browser.
 // Change the protocol for incompatible snapshots. A previous dev server can
 // serve new files from disk while it still runs the old simulation in memory.
-export const version = '0.16.1'
+export const version = '0.16.2'
 export const protocol = 24
 export const localPort = 4199
 

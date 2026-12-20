@@ -81,3 +81,24 @@ for (const { id, curved } of blades) {
       assert(Math.abs(last - first) > 1.9)
     })
 }
+
+test('Sabre melody and its tails stay inside the fingertip trace', async () => {
+  const { bladeSound } = await import('../public/blade-sound.js')
+  const study = bladeStudy()
+  study.inspect(0, 'Sabre', false)
+  const stars = [692, 661, 515, 372, 227, 128]
+  const noop = () => {}
+  bladeSound(
+    { id: 'Sabre' },
+    noop,
+    (at, duration, gain, pitch, endPitch) => {
+      if (endPitch !== undefined) return // metallic swishes
+      for (const t of [at, at + duration]) assert.equal(study.read(t * 1000, 'Sabre')[9], 1)
+      if (gain < 0.02) return
+      const x = 1024 * (0.686 - 0.55 * study.read(at * 1000, 'Sabre')[10])
+      assert(Math.abs(x - stars.shift()) < 22)
+    },
+    noop,
+  )
+  assert.equal(stars.length, 0)
+})
