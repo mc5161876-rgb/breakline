@@ -12,7 +12,7 @@ export const arenaNotes = {
   ],
   mercato: [
     'One crossing, two heights. The arcade stays open beneath the market.',
-    'The fruit stall screens the first turn. Watch for a player coming up the ramp.',
+    'Break the shutters beside the scale to watch the arcade. Crouch behind the counter.',
     'The ramp ends at the upper crossing. The street continues around it.',
     'Use the low wall to cover the armor while a teammate takes the street.',
     'The pillars break up the long angle under the bridge.',
@@ -110,12 +110,14 @@ export const arenaNotes = {
     'Climb to the atrium, or follow the lit steps to the open deck.',
   ],
   freighter: [
-    'Cut through the containers or climb a crane to watch the cargo lanes.',
+    'Climb to Load Control above armor, or take a crane to watch the cargo lanes.',
     'Watch the deck from the console, then head past the chart to the stacks.',
     'Climb straight up the crane here or take the shorter ladder from the stacks.',
     'The crane spans the cargo lanes. Check both ladders before crossing.',
     'Break the shutter on the left for a side exit into the inner aisle.',
     'Follow the gangway across the stacks to the short crane ladder.',
+    'The first window covers armor. Break the next pane to open the forward angle.',
+    'Cross to Load Control or use the ladder on your right to drop into the cargo lane.',
   ],
   oilrig: [
     'From the rescue boat to the crane tip, more than 33 m of the rig is playable.',

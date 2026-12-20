@@ -307,6 +307,9 @@ function render(context, name, style, suppressed, variation) {
     click(0.483, 1410, 0.15)
     click(0.576, 685, 0.12)
     noise(0.612, 0.37, 0.09, 370, 2240, 0.044)
+  } else if (name === 'teamMark') {
+    tone(0, 0.09, 0.054, 784, 810)
+    tone(0.055, 0.16, 0.056, 1047, 1041)
   } else if (name === 'hurt') {
     tone(0, 0.45, 0.26, 225, 63)
     noise(0, 0.25, 0.91, 70, 1400)

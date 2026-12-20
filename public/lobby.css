@@ -1035,21 +1035,120 @@
 #hud[data-out] :is(#ammo, #health, #utilities, #input-help, #look) {
   display: none;
 }
+#follow-lens {
+  position: fixed;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  pointer-events: none;
+}
 #spectating {
+  --flank: 46px;
   position: absolute;
-  bottom: 9%;
+  bottom: max(env(safe-area-inset-bottom, 0px), 5.5%);
   left: 50%;
   transform: translateX(-50%);
-  padding: 10px 16px;
+  display: flex;
+  align-items: stretch;
+  max-width: calc(100% - 16px);
+  background: #081621ec;
+  color: #fff;
   border-bottom: 2px solid var(--bright);
-  background: #07141ee3;
-  color: white;
   text-transform: uppercase;
+  text-align: center;
   font:
-    700 19px/1 Barlow,
+    700 18px/1.12 Barlow,
     sans-serif;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
+  clip-path: polygon(0 9px, 9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%);
+}
+#spectating > div {
+  padding: 9px 18px;
+  min-width: 0;
   white-space: nowrap;
+}
+#spectating strong {
+  display: block;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#spectating span {
+  display: block;
+  color: var(--bright);
+  font-size: 15px;
+  margin-top: 3px;
+}
+#spectating small {
+  display: block;
+  margin-top: 4px;
+  font:
+    600 12px/1.1 Barlow,
+    sans-serif;
+  color: #cedde2;
+}
+#spectating button {
+  min-height: 46px;
+  width: var(--flank);
+  min-width: var(--flank);
+  -webkit-tap-highlight-color: transparent;
+  padding: 0;
+  color: white;
+  pointer-events: auto;
+  touch-action: manipulation;
+  background: #1d3442;
+  font: 600 32px/1 sans-serif;
+  border: none;
+  border-radius: 0;
+  clip-path: none;
+}
+@media (hover: hover) {
+  #spectating button:hover {
+    background: var(--bright);
+    color: #07151c;
+  }
+}
+#spectating button:is(:active, :focus-visible) {
+  background: var(--bright);
+  color: #07151c;
+}
+#hud[data-out]:has(#spectating[data-seat]:not([hidden]))::after {
+  content: '';
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  border: 1px solid #0a151c;
+  background: white;
+}
+#spectating[hidden],
+#spectating [hidden] {
+  display: none;
+}
+@media (max-width: 480px), (max-height: 460px) {
+  #spectating {
+    --flank: 44px;
+    bottom: max(env(safe-area-inset-bottom, 0px), 8px);
+    font-size: 16px;
+    letter-spacing: 0.015em;
+  }
+  #spectating > div {
+    padding: 7px 10px;
+  }
+  #spectating span {
+    font-size: 14px;
+  }
+}
+@media (max-width: 370px) {
+  #spectating > div {
+    padding-inline: 5px;
+  }
+  #spectating span {
+    font-size: 13px;
+  }
 }
 @media (max-width: 530px) {
   #menu #arena-heading:has(#team-size:not([hidden])) #arena-label {

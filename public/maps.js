@@ -1,5 +1,6 @@
 import { panelBoards, vaultBoards } from './vault-panels.js'
 import { pumpStations } from './spillway.js'
+import { marketStall, servingWindows } from './market-stalls.js'
 import { highline } from './highline.js'
 import { ridgeline } from './ridgeline.js'
 import { vault } from './vault.js'
@@ -77,7 +78,7 @@ export const maps = {
       }
       box(2.35, 2.4, 3.8, 0.36, 0.94, 'parapet', top)
       // A central stall hides each start. The alleys run behind the ramps.
-      box(-1.25, 4.8, 4.65, 1.9, 2.85, zone)
+      box(...marketStall, zone)
       box(3.85, 8.1, 1.5, 3.8, 1.12, 'pale')
       box(11.82, 5.7, 1.62, 3.55, 2.6, zone)
       box(10.11, 10.8, 1.32, 2.15, 1.13, 'pale')
@@ -104,6 +105,7 @@ export const maps = {
 // Static geometry is shared. Hit points are room-owned and never written
 // to a shared map, including during prediction, replay or a bot search.
 pumpStations(maps.spillway)
+servingWindows(maps.mercato)
 maps.vault.boards = vaultBoards
 for (const map of Object.values(maps)) {
   if (map.panels?.length) map.boards = panelBoards(map.panels)

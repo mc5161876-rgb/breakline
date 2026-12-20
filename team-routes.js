@@ -25,8 +25,18 @@ export function sideRoutes(id, s) {
       // Both cranes have a direct ladder on the outside lane. The
       // wheelhouse watches the exposed side opposite the port stacks.
       return s > 0
-        ? [at(13, 9.5, 10, at(13, 0, 20)), at(0.5, 5.24, 26.5), at(7.5, 0, 7)]
-        : [at(-13, 9.5, -10, at(-13, 0, -20)), at(-10, 5.24, -20.5), at(-7.5, 0, -7)]
+        ? [
+            at(13, 9.5, 10, at(13, 0, 20)),
+            at(0.5, 5.24, 26.5),
+            at(7.5, 0, 7),
+            at(4, 2.62, 0.5, at(4.5, 0, 5)),
+          ]
+        : [
+            at(-13, 9.5, -10, at(-13, 0, -20)),
+            at(-10, 5.24, -20.5),
+            at(-7.5, 0, -7),
+            at(4, 2.62, -0.5, at(6.5, 0, -6)),
+          ]
     case 'breakwater':
       return [at(-4 * s, 5.72, 10 * s), at(-9 * s, 6.49, 13 * s), at(-13 * s, 3.1, 11 * s)]
     case 'ridgeline':

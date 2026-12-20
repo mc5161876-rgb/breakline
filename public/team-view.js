@@ -12,15 +12,42 @@ export function alive(s, side) {
   return s.players.filter((p, i) => i % 2 === side && s.online[i] && p.hp > 0).length
 }
 
+function watchable(s, me) {
+  return (
+    s?.mode === 'elimination' &&
+    s.teamSize > 1 &&
+    !s.hunt &&
+    !s.challenge &&
+    !s.practice &&
+    s.phase === 'live' &&
+    !!s.online[me] &&
+    s.players[me]?.hp === 0
+  )
+}
+export function surviving(s, me) {
+  if (!watchable(s, me)) return []
+  return s.players.flatMap((p, i) => (p.hp && i % 2 === me % 2 && s.online[i] ? [i] : []))
+}
+
 // Each remote character keeps an independent interpolation history. Death
 // poses use the last confirmed shot direction rather than a nearby teammate.
 export function squadView() {
   const tracks = new Map()
   let cameraFall, observer, phaseEpoch
+  function release() {
+    tracks.clear()
+    cameraFall = observer = phaseEpoch = null
+  }
+  function cycle(s, me, step) {
+    if (observer == null || !watchable(s, me)) return false
+    const seats = surviving(s, me)
+    if (seats.length < 2) return false
+    observer = seats[(seats.indexOf(observer) + step + seats.length) % seats.length]
+    return true
+  }
   function observe(s, me, now, first, yaw, pitch) {
     if (first || s.epoch !== phaseEpoch) {
-      tracks.clear()
-      cameraFall = observer = null
+      release()
       phaseEpoch = s.epoch
     }
     for (const [seat, p] of s.players.entries()) {
@@ -41,15 +68,10 @@ export function squadView() {
       if (p.hp) entry.death = null
     }
     if (s.players[me].hp) cameraFall = observer = null
-    if (
-      s.mode !== 'infected' &&
-      cameraFall &&
-      now - cameraFall.start > 1150 &&
-      s.phase === 'live'
-    ) {
-      if (observer == null || !s.players[observer]?.hp)
-        observer = s.players.findIndex((p, i) => p.hp && i % 2 === me % 2 && s.online[i])
-      if (observer < 0) observer = null
+    if (!watchable(s, me)) observer = null
+    else if (cameraFall && now - cameraFall.start > 1150) {
+      const seats = surviving(s, me)
+      if (!seats.includes(observer)) observer = seats[0] ?? null
     }
   }
   function frame(s, me, view, now, received, reload, cycle, reduced) {
@@ -71,7 +93,8 @@ export function squadView() {
           y: p.y + eyeHeight(p),
           lower: 1,
           zoom: 1,
-          pitch: p.pitch + p.recoil,
+          yaw: p.yaw + (p.recoilYaw ?? 0),
+          pitch: Math.min(1.5, p.pitch + p.recoil),
         })
       } else bodies.push(p)
     }
@@ -80,6 +103,8 @@ export function squadView() {
   }
   return {
     observe,
+    release,
+    cycle,
     frame,
     get watching() {
       return observer

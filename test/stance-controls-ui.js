@@ -43,6 +43,11 @@ try {
     await page.click('[data-bind="' + action + '"][data-bind-slot="' + slot + '"]')
     await page.waitForSelector('#bind-capture[open]')
     await key.press(code)
+    if (code === 'h') {
+      const dialog = page.locator('#bind-capture')
+      assert.match(await dialog.innerText(), /Mark for team/i)
+      await dialog.getByText('Move here', { exact: true }).click()
+    }
     await page.waitForSelector('#bind-capture[open]', { state: 'hidden' })
   }
   // Keep a previous page in history so an accidental Back is observable.

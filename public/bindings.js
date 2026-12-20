@@ -8,6 +8,7 @@ export const groups = {
     ['emoteMenu', 'Choose emote', 'KeyN'],
     ['reload', 'Reload', 'KeyR'],
     ['melee', 'Quick melee', 'KeyV'],
+    ['mark', 'Mark for team', 'KeyH', 'Mouse1'],
     ['swap', 'Quick swap', 'KeyQ'],
     ['suppressor', 'Toggle silencer', 'KeyX'],
   ],
@@ -101,6 +102,9 @@ export function keyboardCode(e) {
 export const mouseCode = (e) => 'Mouse' + (e.button === 0 && e.ctrlKey ? 2 : e.button)
 export const wheelCode = (e) => (e.deltaY < 0 ? 'WheelUp' : 'WheelDown')
 
+// Actions added after the first synced loadout. Shared with profile
+// validation so upgrading a cloud save and a local save give the same bindings.
+export const addedActions = ['melee', 'emote', 'emoteMenu', 'crouch', 'holdCrouch', 'mark']
 const defaults = () => Object.fromEntries(rows.map(([id, , a, b]) => [id, [a, b ?? null]]))
 function load() {
   try {
@@ -119,7 +123,7 @@ function load() {
     }
     if (Array.isArray(data?.primary)) {
       const used = new Set(Object.values(data).flat())
-      for (const id of ['walk', 'melee', 'emote', 'emoteMenu', 'crouch', 'holdCrouch'])
+      for (const id of ['walk', ...addedActions])
         if (!Object.hasOwn(data, id))
           data[id] = result[id].map((key) => (used.has(key) ? null : key))
     }

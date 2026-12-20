@@ -8,6 +8,7 @@ const impact = strikeTick / swingTicks
 const bind = new T.Quaternion().setFromEuler(new T.Euler(1.32, 0, Math.PI))
 const root = v().set(0.01, -0.42, 0.23)
 const smooth = T.MathUtils.smoothstep
+export const hingeKick = (t) => smooth(t, 0.583, 0.836) - smooth(t, 0.836, 1.08)
 export const cutWeight = (t) => smooth(t, 0, 0.304) - smooth(t, 0.909, 1.526)
 
 // The forearm moves across a shallow plane under the eyes. Keep its
@@ -151,7 +152,17 @@ function authored(item, ring, reverse) {
   const tail = [...keys.at(-1)]
   tail[0] = 1.531
   keys.push(tail)
-  return { sample: curve(keys), contact, tip, tint }
+  const path = { sample: curve(keys), contact, tip, tint }
+  // Carry the folding blade's pivot and hinge axis into the hand frame.
+  if (name === 'Butterfly') {
+    path.pin = item
+      .getObjectByName('Butterfly edge')
+      .position.clone()
+      .multiply(item.scale)
+      .applyQuaternion(grip)
+    path.axis = v().set(1, 0, 0).applyQuaternion(grip)
+  }
+  return path
 }
 
 // Both weapons need the same minimum camera distance on a narrow screen.
@@ -208,13 +219,15 @@ export function slashes(group) {
     tip = v()
   const angle = q(),
     wrist = q(),
+    ready = q(),
     inverse = q()
+  const sampledWrist = { position, quaternion: angle }
   const slash = cutTrail(group)
   function stroke(item, ring, offset, t, weight, reverse) {
     if (!weight) return
     if (!cache.has(item)) cache.set(item, [authored(item, ring, false), authored(item, ring, true)])
     const path = cache.get(item)[Number(reverse)]
-    path.sample(t, position, angle)
+    ready.copy(group.quaternion)
     // Keep the instant of contact at the centre in a portrait window.
     const narrow = Math.max(0.11, offset)
     const warp = (p, turn) => {
@@ -236,37 +249,62 @@ export function slashes(group) {
         p.x /= narrow
       }
     }
-    warp(position, angle)
-    group.position.lerp(position, weight)
-    // In a backhand, guide the grip home from its follow-through.
-    // Twisting past the thumb and then blending back would force a
-    // second, much faster rotation when the next cut starts.
-    if (!ring && reverse && t > 0.676) {
+    // Route the point up over the wrist as it returns to guard. The
+    // rotations are almost a half-turn apart. Shortest-path interpolation
+    // alone can flip the tip down behind the sleeve on a different blade.
+    function aim(time) {
+      path.sample(time, position, angle)
+      warp(position, angle)
+      if (ring || !reverse || time <= 0.676) return
       path.sample(0.676, point, angle)
-      angle.slerp(group.quaternion, smooth(t, 0.676, 1.265))
+      const lift = smooth(time, 0.676, 1.265)
+      wrist
+        .set(angle.x + ready.x, angle.y + ready.y, angle.z + ready.z, angle.w + ready.w)
+        .normalize()
+      if (lift < 0.5) angle.slerp(wrist, 2 * lift)
+      else angle.copy(wrist).slerp(ready, 2 * lift - 1)
     }
+    function relax(target, time, gain) {
+      if (ring) return
+      const free = 1 - (smooth(time, 0.19, 0.41) - smooth(time, 0.51, 0.73))
+      soften(target, offset, free * smooth(gain, 0, 0.54))
+    }
+    aim(t)
+    group.position.lerp(position, weight)
     group.quaternion.slerp(angle, weight)
-    if (!ring) {
-      const free = 1 - (smooth(t, 0.19, 0.41) - smooth(t, 0.51, 0.73))
-      soften(group, offset, free * smooth(weight, 0, 0.54))
-    }
+    relax(group, t, weight)
     if (path.guard) return
     const sword = item.name === 'Sabre'
-    const power =
-      smooth(t, 0.289, 0.472) - (sword ? smooth(t, 0.652, 0.918) : smooth(t, 0.616, 0.839))
+    // Fade the rotor's cutting arc as its spinning afterimage takes over.
+    const fade =
+      sword && !reverse
+        ? smooth(t, 0.652, 0.918)
+        : item.name === 'Orbit'
+          ? smooth(t, 0.592, 0.716)
+          : smooth(t, 0.616, 0.839)
+    const power = smooth(t, 0.289, 0.472) - fade
     if (!power) return
     inverse.copy(group.quaternion).invert()
     centre.copy(group.position)
     slash.show(path.tint, power * 0.98, false, (fraction, index) => {
       const past = t - fraction * (path.paired ? 0.109 : sword ? 0.296 : 0.167)
-      path.sample(past, position, angle)
-      warp(position, angle)
+      // The leading edge of the trail follows the same wrist correction
+      // and hinge angle as the blade, even during the backhand return.
+      aim(past)
+      if (!ring) relax(sampledWrist, past, cutWeight(past))
       position.sub(centre)
       position.x *= narrow
       position.applyQuaternion(inverse).add(item.position)
       angle.premultiply(inverse)
-      tip.copy(path.tip).applyQuaternion(angle).add(position)
-      edge.copy(path.contact).applyQuaternion(angle).add(position)
+      tip.copy(path.tip)
+      edge.copy(path.contact)
+      if (path.pin) {
+        wrist.setFromAxisAngle(path.axis, -0.18 * hingeKick(past))
+        tip.sub(path.pin).applyQuaternion(wrist).add(path.pin)
+        edge.sub(path.pin).applyQuaternion(wrist).add(path.pin)
+      }
+      tip.applyQuaternion(angle).add(position)
+      edge.applyQuaternion(angle).add(position)
       slash.row(index, tip, edge, sword)
     })
   }

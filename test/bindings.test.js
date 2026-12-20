@@ -74,3 +74,25 @@ test('malformed storage and conflicting codes fall back to defaults', () => {
   saved.set(storageKey, '{')
   assert.equal(bindings().hint('inspect'), 'I')
 })
+
+test('a new mark action leaves both slots free when an older keyboard owns them', () => {
+  const b = bindings()
+  b.reset()
+  const raw =
+    JSON.parse(saved.get(storageKey) || 'null') ??
+    Object.fromEntries(
+      Object.values(groups)
+        .flat()
+        .map(([id]) => [id, b.slots(id)]),
+    )
+  delete raw.mark
+  raw.inspect = ['KeyH', 'Mouse1']
+  saved.set(storageKey, JSON.stringify(raw))
+  const next = bindings()
+  assert.deepEqual(next.slots('inspect'), ['KeyH', 'Mouse1'])
+  assert.deepEqual(next.slots('mark'), [null, null])
+  delete raw.inspect[1]
+  saved.set(storageKey, JSON.stringify(raw))
+  assert.deepEqual(bindings().slots('mark'), [null, 'Mouse1'])
+  saved.clear()
+})

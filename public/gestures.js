@@ -3,7 +3,7 @@ import { deploy, fold } from './blade-collection.js'
 import { bladeStudy } from './inspect.js'
 import { bladeRig, hookTrails, pairedGrip, pairedShoulder } from './blade-rig.js'
 import { dt } from './arena.js'
-import { cutWeight } from './blade-slash.js'
+import { cutWeight, hingeKick } from './blade-slash.js'
 import { swingTicks } from './duel.js'
 export { handPose } from './blade-rig.js'
 
@@ -224,7 +224,7 @@ export function gestures(group, knife, curved) {
         }
         if (fan) {
           const toss = pulse(drawing, 0.187, 0.569, 0.944)
-          const kick = pulse(t, 0.583, 0.836, 1.08)
+          const kick = hingeKick(t)
           fold(
             item,
             track[13] + Math.PI * (1 - ease(0.253, 0.807, drawing)) - 0.4 * toss - 0.18 * kick,
@@ -272,19 +272,26 @@ export function gestures(group, knife, curved) {
       // Pull the other glove in for balance and let it rise back into
       // view behind the departing edge. It follows the shoulder, one
       // beat behind the cutting hand, especially on a weighted return.
-      const high = alternate ? pulse(t, 0.675, 0.939, 1.415) : pulse(t, 0, 0.17, 0.46)
-      const brace = alternate ? pulse(t, 0.03, 0.326, 0.701) : pulse(t, 0.18, 0.584, 1.31)
       const blend = t < 0.304 ? 1 - focus : 0
-      const reach = high + (!alternate ? blend * pulse(prior + t, 0.675, 0.939, 1.415) : 0)
-      // On a wide forehand the weapon wrist sweeps through the free
-      // glove's rest position. Draw it underneath until the hilt clears.
-      const tucked = selected
+      const rise = alternate ? 0 : pulse(t, 0, 0.17, 0.46)
+      const back = alternate
+        ? pulse(t, 0.675, 0.939, 1.415)
+        : blend * pulse(prior + t, 0.675, 0.939, 1.415)
+      const brace = alternate
+        ? pulse(t, 0.03, 0.326, 0.701) + blend * pulse(prior + t, 0.18, 0.584, 1.31)
+        : pulse(t, 0.18, 0.584, 1.31)
+      // Keep the guarding palm below the returning hilt. A reverse-grip
+      // hook clears it earlier. In portrait the two wrists project onto
+      // almost the same column, so carry the balance hand lower still.
+      const twin = paired || shear
+      const room = twin ? 1 : (selected ? 1 : 0.61) * ease(0.31, 0.82, offset)
+      const reach = rise + room * back
+      const tuckTime = twin
         ? 0
         : alternate
           ? blend * pulse(prior + t, 0.559, 0.936, 1.394)
           : pulse(t, 0.559, 0.936, 1.394)
-      const hide =
-        brace + (alternate ? blend * pulse(prior + t, 0.18, 0.584, 1.31) : 0) + 0.97 * tucked
+      const hide = brace + (selected ? 0.73 : 0.97) * tuckTime + 0.93 * (1 - room) * back
       const stretch = heavy || axe || sword ? 1.22 : 1
       rig.offhand(
         glove,

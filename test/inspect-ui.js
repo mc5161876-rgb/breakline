@@ -168,6 +168,31 @@ try {
 
       const results = []
       const project = new T.Vector3()
+      // Compare the actual projected samples in units of half screen
+      // height. Use the deformed glove and moving parts of folding blades.
+      function nearest(target, meshes) {
+        let best = Infinity
+        const p = new T.Vector3()
+        for (const m of meshes) {
+          m.updateWorldMatrix(true, false)
+          mat.multiplyMatrices(camera.projectionMatrix, m.matrixWorld)
+          for (let i = 0; i < m.geometry.attributes.position.count; i++) {
+            m.getVertexPosition(i, p).applyMatrix4(mat)
+            const dx = (target.x - p.x) * camera.aspect
+            const dy = target.y - p.y
+            best = Math.min(best, dx * dx + dy * dy)
+          }
+        }
+        return Math.sqrt(best)
+      }
+      function attached(effect, vertex, meshes) {
+        const m = assets.props.parent.getObjectByName(effect)
+        if (!m.visible) throw Error('Missing ' + effect + ' for ' + meshes[0].name)
+        project.fromBufferAttribute(m.geometry.attributes.position, vertex)
+        m.localToWorld(project).project(camera)
+        const gap = nearest(project, meshes)
+        if (gap > 0.022) throw Error(effect + ' separated from ' + meshes[0].name + ' by ' + gap)
+      }
       // A gap in world space can still project both edges onto the
       // same pixels. Check screen axes and diagonals during the cut.
       function silhouette(root) {
@@ -208,6 +233,14 @@ try {
           runner.gait = ms * 0.012
           view.draw(start + ms, 0, 0, 1, 0, runner.gait, 1, runner)
           model.updateWorldMatrix(true, true)
+          if (
+            tag === 'inspect' &&
+            ((id === 'Orbit' && Math.abs(ms - 2355) < 8) ||
+              (id === 'Talon' && Math.abs(ms - 3385) < 8))
+          ) {
+            // The second sparkle should stay on the curved edge.
+            attached('Edge glint', 34, parts)
+          }
           if (id === 'Undertow' || id === 'Shear') {
             const rig = assets.props.parent
             if (!partner) {
@@ -363,6 +396,23 @@ try {
           if (!view.swing(start)) throw Error('Failed to advance on a ready tick for ' + id)
           for (let k = 0; k < (j === 2 ? 120 : Math.round((length * 120) / 1000)); k++) {
             view.draw(start + (k * 1000) / 120, 0, 0, 1, 0)
+            if (!partner && j < 2) {
+              if (k === 44 || (!ring && k === 58)) attached('Cut reflection', 1, parts)
+              if (k === 72 || k === 75 || k === 80) {
+                let free
+                assets.props.parent.traverseVisible((o) => {
+                  if (o.name === 'Free') free = o
+                })
+                const grip = model.localToWorld(project.set(0, 0, ring ? 0.64 : 0)).project(camera)
+                if (nearest(grip, free.children) < 0.1)
+                  throw Error(id + ' guard covered the returning grip at ' + j + '/' + k)
+                if (!ring && j === 1) {
+                  const edge = model.localToWorld(new T.Vector3(...contact)).project(camera)
+                  if (edge.y < grip.y + 0.1)
+                    throw Error(id + ' backhand tucked the point behind the cuff')
+                }
+              }
+            }
             if (id === 'Undertow' && k % 4 === 0) clearLinks(assets.props.parent, j, k)
             const phase = k / (2 * swingTicks)
             if (partner && innerWidth < innerHeight && phase >= 0.55 && phase <= 0.75) {

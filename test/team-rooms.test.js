@@ -27,6 +27,11 @@ async function lobby(t) {
     const upgrade = once(ws, 'upgrade')
     const frames = on(ws, 'message', { close: ['close'] })
     const closed = once(ws, 'close')
+    const callouts = []
+    ws.on('message', (bytes) => {
+      const message = JSON.parse(bytes)
+      if (message.type === 'mark') callouts.push(message)
+    })
     const send = (m) => ws.send(JSON.stringify(m))
     async function next(accept = () => true) {
       for (;;) {
@@ -42,6 +47,7 @@ async function lobby(t) {
     const hello = await next()
     return {
       ...hello,
+      callouts,
       cookie: response.headers['set-cookie'][0].split(';')[0],
       send,
       join: { type: 'join', id: hello.id },
@@ -375,3 +381,41 @@ test(
     }
   },
 )
+
+test('only the caller and friendly sockets receive live team marks', network, async (t) => {
+  const open = await lobby(t)
+  const a = await open({ type: 'create', map: 'mercato', teamSize: 2 })
+  const players = [a]
+  for (let i = 0; i < 3; i++) players.push(await open(a.join))
+  const ready = await a.state((s) => s.phase === 'ready')
+  a.send({ type: 'mark', epoch: ready.epoch })
+  for (const player of players) player.send({ type: 'ready', epoch: ready.epoch })
+  const round = await a.state((s) => s.phase === 'live')
+  for (const p of players) assert.deepEqual(p.callouts, [])
+  for (const seat of [0, 1]) {
+    const player = players[seat]
+    player.send({ type: 'mark', epoch: ready.epoch - 1 })
+    const aim = {
+      epoch: round.epoch,
+      type: 'mark',
+      seat: 3 - seat,
+      x: 800,
+      y: -900,
+      z: 500,
+      target: 7,
+    }
+    player.send(aim)
+    player.send(aim)
+  }
+  await Promise.all(players.map((p) => p.state((s) => s.roundTick > round.roundTick + 12)))
+  for (const [i, p] of players.entries()) {
+    assert.equal(p.callouts.length, 1)
+    const [m] = p.callouts
+    assert.equal(m.seat, i % 2)
+    assert.equal(m.epoch, round.epoch)
+    assert(!Object.hasOwn(m, 'target'))
+    assert(Math.abs(m.x) < 60 && Math.abs(m.z) < 60 && Math.abs(m.y) < 10)
+    assert.deepEqual(m, players[i % 2].callouts[0])
+  }
+  await Promise.all(players.map((p) => p.leave()))
+})

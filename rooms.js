@@ -1,3 +1,4 @@
+import { shareMark } from './team-marks.js'
 import { broadcast, snapshotClient } from './snapshot.js'
 import { TeamPractice } from './team-practice.js'
 import { Hunt, validSeries } from './hunt.js'
@@ -163,6 +164,10 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
           return
         }
         if ((m.type === 'mode' || m.type === 'map') && hasGuests(room)) return
+        if (m.type === 'mark') {
+          if (!room.solo || room.game instanceof TeamPractice) shareMark(room, i, m.epoch, send)
+          return
+        }
         room.game.input(i, m)
         return
       }

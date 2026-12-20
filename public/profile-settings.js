@@ -1,7 +1,7 @@
 // Only game preferences cross the account boundary. Room tokens, authentication,
 // and other applications' storage are never part of this allowlist.
 import { defaults, isColor, loadAim, movementModes, ranges, storageKey as aimKey } from './aim.js'
-import { bindings, names, supported, storageKey as bindKey } from './bindings.js'
+import { bindings, names, supported, addedActions, storageKey as bindKey } from './bindings.js'
 import { cosmeticsKey, cosmetics } from './cosmetics.js'
 import { primaryChoices } from './gear-names.js'
 
@@ -50,8 +50,7 @@ function controls(v) {
   // The bindings reader fills missing actions without taking an occupied key.
   if (!record(v)) return false
   const actions = Object.keys(names).filter(
-    (id) =>
-      !['melee', 'emote', 'emoteMenu', 'crouch', 'holdCrouch'].includes(id) || Object.hasOwn(v, id),
+    (id) => !addedActions.includes(id) || Object.hasOwn(v, id),
   )
   if (!shape(v, actions)) return false
   const seen = new Set()

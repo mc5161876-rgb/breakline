@@ -123,15 +123,16 @@ export function freighter() {
     solid(10.5, 25.8, 10.74, 32.66, stackHeight, 6.16, 'coaming')
   }
   const { solid, centered, ladder, shutter } = frame()
-  // Open the central crosswise load lengthways. Its boarded side fires
-  // toward the aft crane. The opposite stack is solid, with a roof crossing.
+  // The crosswise reefer has a boarded side facing the aft crane.
+  // A converted load office overlooks it from the opposite stack.
   solid(-8.71, -0.2, -2.59, -0.04, 0, 2.44, 'reefer')
   solid(-8.71, 2.12, -6.64, 2.28, 0, 2.44, 'reefer')
   solid(-4.64, 2.12, -2.59, 2.28, 0, 2.44, 'reefer')
   shutter(-5.64, 2.2, 2, 0.12, 0, 2.44)
   solid(-8.71, -0.2, -2.59, 2.28, 2.44, 2.62, 'reeferRoof')
   centered(-5.65, 1.04, 6.12, 2.48, 2.62, 'cargo', 2.62)
-  centered(4.47, -0.78, 2.48, 8.4, 5.24, 'cargo')
+  centered(4.47, -0.78, 2.48, 8.4, 2.62, 'cargo')
+  loadControl(frame())
   centered(-11.2, -2.45, 2.48, 6.12, 2.62, 'cargo')
   centered(10.39, -5.96, 5.46, 2.48, 2.62, 'cargo')
   solid(3.62, 3.42, 7.87, 6.49, 5.02, stackHeight, 'walkway')
@@ -155,4 +156,53 @@ export function freighter() {
     spawnZ: 29.67,
     dummyZ: 21.94,
   }
+}
+
+// A dispatch cabin fills the second tier of the centre stack. The inner ladder
+// still reaches the roof. A second ladder enters under the crossing,
+// and a short bridge connects the starboard stack to its other end.
+function loadControl({ solid, ladder, shutter }) {
+  const deck = 2.62
+  const ceiling = 5.02
+  const wall = (x0, z0, x1, z1, y, top, detail = 'wall') =>
+    solid(x0, z0, x1, z1, y, top, 'loadControl', { detail })
+  solid(3.23, -4.98, 5.71, 3.42, ceiling, stackHeight, 'loadControl', {
+    walkable: true,
+    detail: 'roof',
+  })
+  wall(3.23, -4.98, 5.71, -4.82, deck, ceiling, 'hydraulics')
+  wall(3.23, 3.24, 5.71, 3.42, 4.68, ceiling, 'lintel')
+  ladder(4.47, 3.42, 0, -1, deck, 'Load control')
+
+  // An open sill facing armor. The forward pane breaks independently.
+  function side(x, start, end, sills, endDetail) {
+    const lintel = 4.81
+    let z = start
+    for (const [a, b, rise, glass] of sills) {
+      wall(x, z, x + 0.16, a, deck, ceiling)
+      wall(x, a, x + 0.16, b, deck, deck + rise, 'sill')
+      wall(x, a, x + 0.16, b, lintel, ceiling, 'beam')
+      if (glass)
+        shutter(x + 0.08, (a + b) / 2, 0.12, b - a, deck + rise, lintel - (deck + rise), 'glass')
+      z = b
+    }
+    wall(x, z, x + 0.16, end, deck, ceiling, endDetail)
+  }
+  side(3.23, -4.82, 3.24, [
+    [-4.3, -1.69, 1.12, true],
+    [-0.88, 2.48, 0.99],
+  ])
+  side(5.55, -2.41, 3.24, [[-2.01, 0.49, 1.04]], 'vents')
+  wall(5.55, -4.82, 5.71, -4.66, deck, ceiling)
+  wall(5.55, -4.66, 5.71, -2.41, 4.68, ceiling, 'lintel')
+  wall(5.26, 0.98, 5.55, 2.47, deck, 4.72, 'cabinet')
+  wall(3.39, 2.59, 3.98, 3.24, deck, 4.68, 'breaker')
+
+  solid(5.71, -4.72, 9.43, -2.3, 2.4, deck, 'walkway')
+  ladder(6.75, -4.72, 0, 1, deck, 'Transfer bridge')
+  // Screen the sightline through the bow hangar behind the ladder.
+  // There is still a clear passage under the sign.
+  wall(5.52, -5.94, 8.5, -5.76, 2.4, 4.44, 'guard')
+  wall(5.52, -5.76, 5.71, -4.98, 2.4, 4.44)
+  solid(6.87, -2.47, 9.43, -2.3, deck, 3.49, 'coaming')
 }

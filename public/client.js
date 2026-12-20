@@ -10,6 +10,8 @@ import { walkBit } from './gait.js'
 import { emotes, isEmote } from './emotes.js'
 import { danceMenu } from './dance-menu.js'
 import { interpolateBody, viewPosition } from './jump.js'
+import { teamSignals, canMark } from './team-signals.js'
+import { teamCamera } from './team-camera.js'
 import { squadView, occupied, alive, side, tag } from './team-view.js'
 import { remoteMotion } from './remote-motion.js'
 import { gearHints, vitals } from './vitals.js'
@@ -320,6 +322,7 @@ let lastFrame = performance.now(),
 const send = (m) => {
   if (socket?.readyState === 1) socket.send(JSON.stringify(m))
 }
+const signals = teamSignals((...args) => sound.play(...args))
 const playerNames = installPlayerNames(send)
 const scores = matchScores(world)
 const eliminations = eliminationFeed($('eliminations'))
@@ -440,6 +443,11 @@ const touch = touchControls({
     display()
   },
 })
+const follow = teamCamera(world, scene.view, controls, cycleCamera)
+function cycleCamera(step) {
+  if (!active || !connected || !state || !squad.cycle(state, me, step)) return
+  follow.update(state, me, squad.watching, touch.enabled)
+}
 let outfit = readCosmetics()
 if (scene.view) applyCosmetics(scene.view, outfit)
 const dances = danceMenu({
@@ -860,18 +868,18 @@ function display() {
     text('finisher', detail)
     $('aim').hidden = down
   }
+  $('touch-mark').hidden = !(
+    playing &&
+    touch.enabled &&
+    !camera &&
+    canMark(s, me) &&
+    !s.players[me].emote
+  )
   $('spectating').hidden = !spectating || !playing
   $('hud').toggleAttribute('data-out', !!out)
   if (out) {
     $('aim').hidden = true
-    text(
-      'spectating',
-      squad.watching == null
-        ? 'Eliminated'
-        : 'Spectating  ·  ' +
-            tag(squad.watching) +
-            (low(s.players[squad.watching]) ? '  ·  Crouched' : ''),
-    )
+    if (spectating) follow.update(s, me, squad.watching, touch.enabled)
   }
   touch.show(
     !$('hud').hidden && !showing && (!out || spectating),
@@ -1443,6 +1451,7 @@ function connect(create = false) {
   }
   let firstSnapshot = true
   function receive(m) {
+    if (m.type === 'mark') return signals.receive(m, state, me)
     if (m.type === 'welcome') {
       room = m.id
       me = m.i
@@ -1494,6 +1503,9 @@ function connect(create = false) {
     }
   }
   socket.onclose = () => {
+    squad.release()
+    follow.release()
+    signals.clear()
     connected = false
     replay.reset()
     unlock()
@@ -1534,6 +1546,8 @@ function update(m, firstSnapshot) {
     return
   }
   const watching = squad.watching
+  if (firstSnapshot || m.epoch !== old?.epoch || !canMark(m, me)) signals.clear()
+  follow.observe(m, me, firstSnapshot)
   const newLife = respawns(m) && old?.epoch === m.epoch && old.players[me].life !== p.life
   if (m.epoch !== old?.epoch || newLife || (!p.hp && old?.players[me].hp)) {
     // Never carry cover into a new spawn. A reconnected seat can still be
@@ -1561,6 +1575,8 @@ function update(m, firstSnapshot) {
   }
   if (!p.hp || newLife || old?.phase !== m.phase || old?.epoch !== m.epoch) emotePressed = null
   if (independentLives(m)) squad.observe(m, me, arrived, firstSnapshot, yaw, pitch)
+  if (squad.watching != null && m.phase === 'live')
+    follow.update(m, me, squad.watching, touch.enabled)
   replay.observe(m)
   eliminations(m, firstSnapshot ? null : old, me)
   sound.update(m, firstSnapshot ? null : old, me, independentLives(m) ? squad.watching : null)
@@ -2107,7 +2123,7 @@ function equipSlot(next, curved = scene.view.karambit) {
 }
 function showLook(sync = true) {
   const { style, suppressed, character, knife, karambit, sidearm, blade, ring } =
-    scene.view.status()
+    follow.own ?? scene.view.status()
   world.dataset.character = character
   if (sync && !state?.infection) {
     if (connected) send({ type: 'appearance', style, suppressed })
@@ -2253,6 +2269,7 @@ function showLook(sync = true) {
     actions.push(hint('inspect') + ' Inspect')
     if (canChoose()) actions.push(hint('loadout') + ' Loadout')
     if (stanceKey) actions.push(stanceKey)
+    if (canMark(state, me) && hint('mark') !== '—') actions.push(hint('mark') + ' Mark')
     gearHints($('look'), heading, [...tools, ...emoteKeys], actions)
   }
   $('look').hidden = false
@@ -2337,9 +2354,19 @@ function press(code, id = controls.action(code)) {
   if (!state || !connected) return
   if (id === 'feedback') return show('feedback')
   if (!active && !camera) return
+  if (id === 'mark') {
+    if (active && !camera && canMark(state, me) && !state.players[me].emote)
+      send({ type: 'mark', epoch: state.epoch })
+    return
+  }
   if (eliminated(state)) {
+    if (!respawns(state)) {
+      if (id === 'fire' || id === 'nextSlot') cycleCamera(1)
+      if (id === 'zoom' || id === 'prevSlot') cycleCamera(-1)
+      return
+    }
     // Track held movement, never a buffered shot, throw, jump or look delta.
-    if (respawns(state) && active && keyBits[id] && id !== 'jump' && id !== 'holdCrouch') {
+    if (active && keyBits[id] && id !== 'jump' && id !== 'holdCrouch') {
       held.add(code)
       keys |= keyBits[id]
     }
@@ -2960,7 +2987,22 @@ function frame(now) {
     view.scopeZoom = scope.zoom
     ending.render(view, rival, now, reduceMotion.matches)
   }
-  const veil = scene.render(view, rival, now, kick, kick ? point : null, false, state, elapsed)
+  const watching =
+    connected &&
+    !camera &&
+    squad.watching != null &&
+    follow.frame(state, squad.watching, view, now, received, elapsed, reduceMotion.matches)
+  const pulse = watching ? view.kick : kick
+  const veil = scene.render(
+    view,
+    rival,
+    now,
+    pulse,
+    pulse ? (watching ? view.impact?.point : point) : null,
+    false,
+    state,
+    elapsed,
+  )
   if (state.challenge && state.phase === 'match' && !finishedFrame) {
     finishedFrame = document.createElement('canvas')
     finishedFrame.width = world.width
@@ -3025,8 +3067,18 @@ function frame(now) {
             scene.view?.knife,
             state.infection && !pose.infected,
           )
-    if (typeof prompt === 'string') drawHint(ctx, prompt)
   }
+  if (active && !ending && !dancing && !camera && pose.hp)
+    signals.draw(
+      ctx,
+      state,
+      me,
+      view,
+      reduceMotion.matches,
+      touch.enabled,
+      typeof prompt === 'string',
+    )
+  if (typeof prompt === 'string') drawHint(ctx, prompt)
   if (touch.enabled) touch.breach(quickStrike ? null : prompt?.melee)
   if (
     !ending &&
@@ -3063,7 +3115,9 @@ function frame(now) {
     ctx.restore()
   }
   if (state.practice && !camera) targetDisplay(text, state.practice, pose, now < practiceHitUntil)
-  drawVitals(pose, state.config, now - hurtAt)
+  // Once we cut to another player the fall and damage pulse are over.
+  if (watching) drawVitals(view, state.config)
+  else drawVitals(pose, state.config, now - hurtAt)
   flags.frame(state, me, view)
   infection.frame(state, me, view, now)
   if (state.hunt && state.phase === 'live') text('notice', huntHint(state, view))

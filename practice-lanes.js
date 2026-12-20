@@ -104,6 +104,8 @@ export const practiceLanes = {
     [-1.5, 9.5, 10, 0, 0.65], // Jib
     [7.2, 0, 9.2, 0.65, 0], // Reefer
     [-0.8, 9.5, -9.4, 1.45, 0], // Crossing
+    [4.39, 2.62, -3.66, 0.56, 0], // Load Control
+    [4.56, 2.62, -3.43, 0, 0.69], // Transfer bridge
   ],
   oilrig: [
     [18.3, -13.28, 2.2, 0.46, -0.46], // Rescue launch

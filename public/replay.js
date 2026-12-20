@@ -1,5 +1,5 @@
 import { replayLens, replayZoom } from './replay-focus.js'
-import { applyCosmetics, cosmetics } from './cosmetics.js'
+import { dressView, restoreView } from './seat-gear.js'
 import { eyeHeight } from './stance.js'
 import { dt } from './arena.js'
 import { interpolateBody } from './jump.js'
@@ -322,25 +322,9 @@ export function challengeReplay({ scene, world, close }) {
         : 'Save silent clip'
   }
 
-  // A seek can skip several slot changes. Use the recorded item and
-  // appearance even when the menu selection has changed since the match.
   function foreground(player) {
-    const { style = 'Delta', suppressed = false } = player.appearance ?? {}
-    const current = view.status()
-    const kit = cosmetics(player.appearance)
-    if (
-      kit.blade !== current.blade ||
-      kit.ring !== current.ring ||
-      Object.keys(kit.wardrobe).length !== Object.keys(current.wardrobe).length ||
-      Object.keys(kit.wardrobe).some((key) => current.wardrobe[key] !== kit.wardrobe[key])
-    )
-      applyCosmetics(view, kit)
-    if (current.style !== style || current.suppressed !== suppressed) view.select(style, suppressed)
-    const knife = !!player.knife
-    if (current.knife !== knife || (knife && current.karambit !== !!player.karambit))
-      view.setKnife(knife, -1000, !!player.karambit)
-    if (view.sidearm !== !!player.sidearm) view.setSidearm(!!player.sidearm, -1000)
-    if (knife) {
+    dressView(view, player)
+    if (player.knife) {
       const cut = player.stroke
       if (cut) view.seekSwing(cut.start * tickMs, cut.reverse, cut.previous * tickMs)
       else view.cancelGesture()
@@ -614,14 +598,7 @@ export function challengeReplay({ scene, world, close }) {
     root.hidden = true
     lens.hidden = true
     lens.width = lens.height = 0
-    view.seekUtility?.()
-    view.setSeat(saved.seat)
-    applyCosmetics(view, saved)
-    view.select(saved.style, saved.suppressed)
-    // Explicitly restore false as well. The human replay can end in a
-    // different slot from the player's post-match menu.
-    if (view.knife || saved.knife) view.setKnife(saved.knife, -1000, saved.karambit)
-    view.setSidearm(saved.sidearm, -1000)
+    restoreView(view, saved)
     saved = null
   }
   function reset() {

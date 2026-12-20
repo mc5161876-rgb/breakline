@@ -187,8 +187,33 @@ function teammate(game, p, flank) {
       fire: false,
     }
   }
+  function followMark() {
+    const call = game.backup
+    if (call?.seat !== p.seat || game.roundTick >= call.until || memory || p.climbing) return
+    if (distance(p, call.goal) > 1.3) {
+      const move = drive.follow(p, call.goal, game.boards)
+      if (move) return move
+    }
+    // Reach the called position, sweep the indicated angle, then rejoin
+    // the route. A mark never assigns a target or fires a shot.
+    call.arrived ??= game.roundTick
+    const age = game.roundTick - call.arrived
+    if (age > 54) {
+      game.backup = null
+      return
+    }
+    const bearing = heading(p, call.point) + 0.65 * Math.sin(age * 0.135)
+    return {
+      k: 0,
+      yaw: p.yaw + clamp(angle(bearing - p.yaw), level.turn),
+      pitch: p.pitch * 0.86,
+      fire: false,
+    }
+  }
   function search() {
     if (memory && (!game.players[memory.enemy].hp || tick - memory.at > 330)) memory = null
+    const support = followMark()
+    if (support) return support
     const watch = checkAngle()
     if (watch) return watch
     const beat = tick % 92
@@ -300,7 +325,7 @@ function teammate(game, p, flank) {
     }
   }
 
-  return () => {
+  function think() {
     tick++
     const hurt = p.hp < health
     if (hurt && settingUp) settingUp = opening = false
@@ -366,6 +391,10 @@ function teammate(game, p, flank) {
         p.bloom < 0.5,
     }
   }
+  // Preserve fights, recent sound cues and climbs when choosing a responder.
+  think.available = () =>
+    !memory && !p.climbing && !p.reload && tick >= hideUntil && (!p.shot || p.shotAge >= 60)
+  return think
 }
 
 // A private training session has one socket. Bots are actual living seats
@@ -390,9 +419,27 @@ export class TeamPractice extends Game {
     super.reset(phase)
     this.ready.fill(true, 1)
     this.agents = []
+    this.backup = null
     if (phase !== 'countdown') return
     const flank = this.random() < 0.5 ? -1 : 1
     this.agents = this.players.slice(1).map((p) => ({ p, think: teammate(this, p, flank) }))
+  }
+  rally(point) {
+    // Send one nearby teammate. Keep the remaining opening routes intact.
+    this.backup = null
+    const grid = graph(this.map)
+    const goal = grid.nearest({ ...point, y: point.y - 0.55 }, this.boards)
+    if (!goal || !grid.reachable.has(goal) || distance(goal, point) > 5) return
+    const helper = this.agents
+      .filter(
+        ({ p, think }) =>
+          p.hp && p.seat !== point.seat && this.allies(p.seat, point.seat) && think.available(),
+      )
+      .map((a) => a.p)
+      .sort((a, b) => distance(a, goal) - distance(b, goal))[0]
+    if (!helper) return
+    this.backup = { seat: helper.seat, point, goal, until: this.roundTick + Math.round(4.5 / dt) }
+    return helper.seat
   }
   input(i, m) {
     if (

@@ -63,6 +63,7 @@ test('older profiles and guest backups preserve custom bindings and only use fre
   const s = storage(t)
   bindings().reset()
   const prior = JSON.parse(s.getItem(bindKey))
+  delete prior.mark
   delete prior.emote
   delete prior.emoteMenu
   delete prior.crouch
@@ -75,6 +76,8 @@ test('older profiles and guest backups preserve custom bindings and only use fre
   delete earlier.melee
   activate('older', { [bindKey]: JSON.stringify(earlier) })
   assert.equal(bindings().action('KeyH'), 'inspect')
+  assert.deepEqual(bindings().slots('mark'), [null, 'Mouse1'])
+  assert(validateSettings(snapshot()))
   assert.equal(bindings().action('KeyG'), 'emote')
   assert.equal(bindings().action('KeyN'), 'emoteMenu')
   assert.equal(bindings().action('KeyV'), 'melee')
@@ -82,6 +85,7 @@ test('older profiles and guest backups preserve custom bindings and only use fre
   assert.deepEqual(bindings().slots('holdCrouch'), [null, null])
   restoreGuest()
   assert.equal(bindings().action('KeyE'), 'forward')
+  assert.deepEqual(bindings().slots('mark'), ['KeyH', 'Mouse1'])
   assert.deepEqual(bindings().slots('crouch'), [null, null])
   assert(bindings().assign('holdCrouch', 1, 'Mouse3'))
   assert.equal(bindings().action('Mouse3'), 'holdCrouch')
@@ -158,4 +162,24 @@ test('failed writes roll back and unavailable storage never authenticates a play
   assert.throws(snapshot, /Blocked/)
   assert.throws(() => activate('a', {}), /Blocked/)
   assert.throws(restoreGuest, /Blocked/)
+})
+test('0.12 accounts with both suggested mark keys in use keep their custom actions across a sign-in', (t) => {
+  const s = storage(t)
+  bindings().reset()
+  const prior = JSON.parse(s.getItem(bindKey))
+  delete prior.mark
+  prior.reload = ['Mouse1', 'KeyH']
+  const raw = JSON.stringify(prior)
+  s.setItem(bindKey, raw)
+  assert(validateSettings({ [bindKey]: raw }))
+  activate('earlier', { [bindKey]: raw })
+  for (const profile of ['earlier', null]) {
+    if (profile === null) restoreGuest()
+    assert.equal(activeId(), profile)
+    assert.deepEqual(bindings().slots('reload'), ['Mouse1', 'KeyH'])
+    assert.deepEqual(bindings().slots('mark'), [null, null])
+    assert(validateSettings(snapshot()))
+  }
+  const malformed = { ...prior, mark: ['KeyH', null] }
+  assert(!validateSettings({ [bindKey]: JSON.stringify(malformed) }))
 })

@@ -1,9 +1,11 @@
 import * as T from './three.js'
 import { rig } from './oilrig.js'
 import { timberCrate } from './works-detail.js'
+import { support, jacket, access } from './land-rig-jacket.js'
+import { line, fuelTank, supply, compressor } from './land-rig-process.js'
 import { offshorePlumes } from './rig-plumes.js'
 
-const { dock, tank, middle, top, pad, race, cab, crown, sea, padX, padZ, padR } = rig
+const { dock, tank, middle, top, pad, race, cab, crown, padX, padZ, padR } = rig
 const half = Math.PI / 2
 const sides = [-1, 1]
 const ink = 0x23282a,
@@ -17,7 +19,10 @@ const ink = 0x23282a,
   white = 0xe8e4d9,
   silver = 0xbcc6ce,
   green = 0x51967b
-const tube = new T.CylinderGeometry(1, 1, 1, 20)
+const tube = new T.CylinderGeometry(1, 1, 1, 16)
+const nut = new T.CylinderGeometry(1, 1, 1, 6)
+const hoop = new T.CylinderGeometry(1, 1, 1, 16, 1, true)
+const barrel = new T.CylinderGeometry(1, 1, 1, 12)
 const disk = new T.CylinderGeometry(1, 1, 1, 40)
 const ball = new T.SphereGeometry(1, 12, 8)
 const tire = new T.TorusGeometry(0.37, 0.084, 8, 24)
@@ -46,24 +51,6 @@ function rails(k, x, y, z, length, turn = 0, material = rust) {
   })
 }
 
-// Fill in a pipe route with round elbows, bolted joints and a darker gasket.
-function line({ pipe, add }, path, r, paint = gold, flanges = true) {
-  for (let j = 1; j < path.length; j++) {
-    const a = path[j - 1],
-      b = path[j]
-    pipe(a, b, r, paint, 'steel')
-    if (j > 1) add(ball, ...a, r * 1.02, r * 1.02, r * 1.02, paint, 'steel')
-    if (!flanges) continue
-    const n = Math.hypot(...a.map((p, i) => b[i] - p))
-    if (n < r * 5.8) continue
-    const at = (d) => a.map((p, i) => p + ((b[i] - p) * d) / n)
-    for (const s of [1.88, n / r - 2.45]) {
-      pipe(at(r * s), at(r * (s + 0.57)), r * 1.28, paint, 'steel')
-      pipe(at(r * (s + 0.22)), at(r * (s + 0.33)), r * 1.3, iron, 'steel')
-    }
-  }
-}
-
 function vessel(k, { x, y, z, w, h, d }) {
   const { add, box, local, label, pipe } = k
   const length = Math.max(w, d),
@@ -72,7 +59,7 @@ function vessel(k, { x, y, z, w, h, d }) {
   local(x, y, z, axis, () => {
     const mid = h - r,
       end = length / 2
-    add(tube, 0, mid, 0, r, length - 0.18, r, silver, 'steel', 0, 0, half)
+    add(hoop, 0, mid, 0, r, length - 0.18, r, 0xcdd6d4, 'steel', 0, 0, half)
     for (const s of sides) {
       add(tube, (end - 0.082) * s, mid, 0, r, 0.06, r, iron, 'steel', 0, 0, half)
       add(ball, (end - 0.066) * s, mid, 0, 0.083, r * 0.983, r * 0.983, alloy, 'steel')
@@ -89,19 +76,23 @@ function vessel(k, { x, y, z, w, h, d }) {
         'steel',
       )
       local(s * (end + 0.03), mid, 0, s * half, () => {
-        box(0, -r * 0.33, 0, 0.32, 0.32, 0.016, gold, 'steel', 0, 0, half / 2)
-        label(0, -r * 0.33, 0.013, 0.067, 0.18, '!', ink)
-        label(-r * 0.25, r * 0.38, 0.012, r * 0.62, 0.16, 'T-19', white)
+        box(0, -r * 0.39, 0, 0.276, 0.276, 0.016, gold, 'steel', 0, 0, half / 2)
+        label(0, -r * 0.39, 0.013, 0.067, 0.18, '!', ink)
+        box(-r * 0.246, r * 0.336, 0.003, r * 0.734, 0.247, 0.043, ink, 'steel')
+        label(-r * 0.25, r * 0.34, 0.029, r * 0.58, 0.162, 'T-19', white)
+        add(barrel, 0.293 * r, 0.303 * r, 0.023, 0.178, 0.106, 0.178, iron, 'steel', 0, half)
+        add(barrel, 0.293 * r, 0.303 * r, 0.083, 0.132, 0.035, 0.132, ox, 'steel', 0, half)
+        add(nut, 0.293 * r, 0.303 * r, 0.111, 0.081, 0.031, 0.081, alloy, 'steel', 0, half)
         for (let a = 0; a < 8; a++) {
           const t = (a * Math.PI) / 4
           add(
-            tube,
+            nut,
             0.84 * r * Math.cos(t),
             0.84 * r * Math.sin(t),
             -0.031,
-            0.022,
-            0.045,
-            0.022,
+            0.03,
+            0.087,
+            0.03,
             iron,
             'steel',
             0,
@@ -118,16 +109,22 @@ function vessel(k, { x, y, z, w, h, d }) {
       for (const s of sides) {
         const v = 1.13 * s
         add(tube, v, upper, 0, r + 0.024, 0.147, r + 0.024, ox, 'steel', 0, 0, half)
-        box(v, upper + 0.88, 0, 0.15, 0.79, 0.17, rust, 'steel')
+        box(v, upper + 1.073, 0, 0.195, 0.742, 0.256, rust, 'steel')
+        box(v, upper + 1.269, 0, 0.384, 0.142, 1.38, iron, 'steel')
         line(
           k,
           [
-            [v, mid + 0.55, 0.41],
-            [v, upper + 0.1, 0.41],
+            [v, mid + 0.58, 0.227],
+            [v, upper - 0.026, 0.227],
+            [v, upper - 0.026, -0.53],
           ],
-          0.184,
+          0.173,
           straw,
         )
+        add(tube, v, mid + 0.842, 0.227, 0.284, 0.13, 0.284, ox, 'steel')
+        add(tube, v, mid + 0.928, 0.227, 0.266, 0.077, 0.266, alloy, 'steel')
+        for (const sign of sides)
+          box(v, mid + 0.24, sign * 0.773, 0.166, 0.097, 0.112, iron, 'steel')
       }
     }
   })
@@ -184,78 +181,39 @@ function freight({ box, local, label, pipe }, b) {
 }
 
 function tankFarm(k, b) {
-  const { x, y, z, h, w } = b
-  const { add, box, local, label } = k
+  const { x, y, z, h } = b
+  const { add, box } = k
   if (b.detail === 'rig-barrels') {
     for (const s of sides)
       for (const a of sides) {
         const c = s * a < 0 ? iron : rust
-        add(tube, x + s * 0.34, y + h / 2, z + a * 0.34, 0.334, h, 0.334, c, 'steel')
+        add(barrel, x + s * 0.34, y + h / 2, z + a * 0.34, 0.334, h, 0.334, c, 'steel')
         for (const j of [0.15, 0.85])
-          add(tube, x + s * 0.34, y + h * j, z + a * 0.34, 0.345, 0.053, 0.345, ox, 'steel')
+          add(barrel, x + s * 0.34, y + h * j, z + a * 0.34, 0.345, 0.053, 0.345, ox, 'steel')
       }
     box(x, y + h / 2, z, 0.084, h, 1.29, ox, 'steel')
     return
   }
-  const r = w / 2
-  local(x, y, z, 0, () => {
-    add(disk, 0, h / 2, 0, r, h, r, 0xbe3a34, 'steel')
-    for (const level of [0.07, 0.35, h - 0.09])
-      add(disk, 0, level, 0, r + 0.056, 0.12, r + 0.056, level < 0.2 ? ox : 0xd75041, 'steel')
-    add(disk, 0, h, 0, r - 0.044, 0.045, r - 0.044, 0xc84437, 'steel')
-    add(tube, 0.91, h + 0.025, 0.56, 0.3, 0.092, 0.3, rust, 'steel')
-    for (const s of sides) {
-      local(0, 0, 0, s < 0 ? -half : half, () => {
-        for (const [i, c] of [...'BRENT'].entries()) {
-          const angle = (i - 2) * 0.188
-          label(
-            Math.sin(angle) * (r + 0.028),
-            h * 0.58,
-            Math.cos(angle) * (r + 0.028),
-            0.45,
-            0.63,
-            c,
-            white,
-            angle,
-          )
-        }
-        box(0, h * 0.35, r + 0.028, 1.12, 0.036, 0.04, white)
-      })
-    }
-  })
+  fuelTank(k, b)
 }
 
 // Rust-red trestles, corner piles and yellow risers run all the way to
 // the water. The suspended galleries leave space for swimmers below.
 function frame(k, map) {
-  const { box, pipe, add, local, label } = k
+  const { box, local, label } = k
   for (const b of map.structures) {
     const { x, y, z, h, w, d, detail } = b
     switch (detail) {
-      case 'rig-leg': {
-        add(tube, x, y + h / 2, z, w / 2, h, w / 2, rust, 'steel')
-        for (const v of [-13.64, -12.99, tank - 0.5, -1.37, -0.56]) {
-          add(tube, x, v, z, 1.24, 0.34, 1.24, v < -12 ? ink : ox, 'steel')
-          add(tube, x, v + 0.19, z, 1.29, 0.097, 1.29, rust, 'steel')
-        }
-        break
-      }
+      case 'rig-leg':
       case 'rig-riser':
-        line(
-          k,
-          [
-            [x, y, z],
-            [x, y + h - 0.12, z],
-          ],
-          0.498,
-          straw,
-        )
-        for (const a of [-10.6, tank, -3.2, -1.8])
-          add(tube, x, a, z, 0.55, 0.146, 0.55, iron, 'steel')
+        support(k, b)
         break
       case 'rig-beam':
         box(x, y + h / 2, z, w, h, d, rust, 'steel')
         for (const s of sides) box(x + w * 0.45 * s, y + h / 2, z, 0.088, h, d + 0.142, ox, 'steel')
+        break
+      case 'machine':
+        compressor(k, b)
         break
       case 'rig-tank':
         vessel(k, b)
@@ -272,33 +230,8 @@ function frame(k, map) {
         break
     }
   }
+  jacket(k)
   for (const s of sides) {
-    const z = 13.32 * s
-    for (const a of sides) {
-      const x = 12.91 * a
-      pipe([x, -13.27, z], [0, -1.05, z], 0.36, rust, 'steel')
-      pipe([x, -13.27, z], [x, -1.05, 0], 0.37, rust, 'steel')
-      pipe([x, -13.38, z], [-x, -13.38, z], 0.37, ox, 'steel')
-      pipe([x, -13.38, z], [x, -13.38, -z], 0.37, ox, 'steel')
-      for (const t of [-1, 1]) {
-        pipe([x, -5.62, z], [x + 2.01 * a, -0.67, z + t * 2.8], 0.236, rust, 'steel')
-        pipe([x, -5.62, z], [x + t * 2.91, -0.67, z + 3.27 * s], 0.25, rust, 'steel')
-      }
-    }
-    for (const dz of [-1, 1])
-      for (let j = 0; j < 4; j++) {
-        const u = (j * 0.61 + 3.28) * s
-        line(
-          k,
-          [
-            [u, -6.85, 11.5 * dz],
-            [u, -0.94, 11.5 * dz],
-            [u, -0.94, 14 * dz],
-          ],
-          0.154,
-          straw,
-        )
-      }
     for (const y of [0, middle, top]) {
       local(0, y, 0, s < 0 ? Math.PI : 0, () => {
         for (const j of [0, 1])
@@ -401,26 +334,30 @@ function decks(k, map) {
   for (const s of sides)
     local(0, 0, 0, s < 0 ? Math.PI : 0, () => {
       for (const y of [0, middle]) {
-        for (const z of [14.82, 4.08]) {
+        for (const z of [14.82, 4.318]) {
           const start = z > 12 ? -0.82 : 0
           for (const j of [-1, 1]) {
             const u = z + j * 0.182
             line(
               k,
               [
+                [-13.74, y + 3.728, u],
                 [-13.74, y + 3.12, u],
                 [start + 3.41, y + 3.12, u],
+                [start + 3.41, y + 3.728, u],
               ],
               0.121,
               j > 0 ? straw : rust,
             )
           }
           for (let a = -13; a < 4; a += 3.53) {
-            box(a, y + 3.37, z, 0.08, 0.57, 0.089, iron, 'steel')
+            box(a, y + 3.303, z, 0.08, 0.696, 0.089, iron, 'steel')
             box(a, y + 2.96, z, 0.08, 0.055, 0.83, ink, 'steel')
           }
         }
-        for (const x of [-10.56, -5.28, 0, 5.28, 10.56]) {
+        // Keep the ceiling fitting out of the ladder hatch at +5.91.
+        for (const x of [-10.56, -5.28, 0, y === 0 ? 3.886 : 5.28, 10.56]) {
+          box(x, y + 3.568, 13.63, 0.853, 0.178, 0.243, iron, 'steel')
           box(x, y + 3.44, 13.63, 1.57, 0.16, 0.47, iron, 'steel')
           box(x, y + 3.34, 13.63, 1.32, 0.05, 0.25, cool, 'grain')
         }
@@ -626,49 +563,7 @@ function processFloor(k) {
       pipe([-3.93, top - 0.181, z], [3.93, top - 0.181, z], 0.106, j % 2 ? iron : rust, 'steel')
     }
   }
-  // Large bore connections on the outside of the red fuel pair. A second
-  // line falls down the side of the platform in a long dog-leg.
-  for (const d of [0, 0.76]) {
-    line(
-      k,
-      [
-        [12.73, top + 2.24, 0.35 + d],
-        [12.73, top + 3.32, 0.35 + d],
-        [14.68 + d, top + 3.32, 0.35 + d],
-        [14.68 + d, top + 2.97, 6.39 + d],
-        [14.68 + d, top + 1.74, 6.39 + d],
-        [13.41, top + 1.74, 6.39 + d],
-      ],
-      0.236,
-      gold,
-    )
-  }
-  line(
-    k,
-    [
-      [12.63, top + 2.11, 13.78],
-      [12.63, top + 2.86, 13.78],
-      [15.6, top + 2.86, 13.78],
-      [15.6, top + 2.86, 10.55],
-      [15.6, middle + 1.54, 10.55],
-      [14.57, middle + 1.54, 10.55],
-    ],
-    0.208,
-    straw,
-  )
-  line(
-    k,
-    [
-      [14.4, top + 1.67, 7.33],
-      [15.41, top + 1.67, 7.33],
-      [15.41, top + 1.67, -3.01],
-      [15.41, 1.71, -3.01],
-      [15.41, 1.71, -9.81],
-      [14.65, 1.71, -9.81],
-    ],
-    0.17,
-    silver,
-  )
+  supply(k)
   // Vent louvres and fan housings on the field office.
   for (let j = 0; j < 2; j++) {
     const z = 9.11 + 2.49 * j
@@ -685,6 +580,7 @@ function processFloor(k) {
 export function oilrigScenery(k, map, scene, clock) {
   frame(k, map)
   decks(k, map)
+  access(k, map)
   launch(k)
   processFloor(k)
   landing(k)
@@ -716,6 +612,12 @@ function landing(k) {
         add(tube, 0, 0.033, padR - 0.2, 0.125, 0.087, 0.125, ink, 'steel')
         add(ball, 0, 0.077, padR - 0.2, 0.098, 0.05, 0.098, j % 4 === 2 ? lamp : cool)
         box(0, -0.45, padR * 0.65, 0.19, 0.22, padR * 0.62, rust, 'steel')
+        // Recessed tie points on the green ring, outside the landing H.
+        for (const s of sides) {
+          add(barrel, s * 1.61, 0.036, 7.644, 0.236, 0.019, 0.236, iron, 'steel')
+          add(barrel, s * 1.61, 0.047, 7.644, 0.17, 0.016, 0.17, ink)
+          box(s * 1.61, 0.052, 7.644, 0.321, 0.023, 0.058, silver, 'steel')
+        }
         for (const s of sides)
           pipe([0, -0.88, padR * 0.35], [s * l * 0.33, -0.33, padR - 0.44], 0.134, rust, 'steel')
       })
@@ -730,29 +632,42 @@ function landing(k) {
   })
   for (const s of sides) {
     const z = padZ + 3.31 * s
-    pipe([-14.51, 1.14, z + s * 1.54], [-30.53, pad - 0.34, z], 0.26, rust, 'steel')
-    pipe([-14.61, middle + 0.64, z], [-20, pad - 0.58, z - s * 1.3], 0.29, rust, 'steel')
+    pipe([-15.442, -0.429, z + s * 1.54], [-30.53, pad - 0.34, z], 0.26, rust, 'steel')
+    pipe([-15.442, middle - 0.451, z], [-20, pad - 0.58, z - s * 1.3], 0.29, rust, 'steel')
     box(-22.4, pad - 0.52, z, 15.51, 0.46, 0.28, rust, 'steel')
-    pipe([-15.38, top - 0.4, z], [-22, pad - 0.49, z], 0.153, rust, 'steel')
-    pipe([-15.28, 0, padZ + s * 3.31], [-15.28, pad - 0.38, z], 0.183, ox, 'steel')
+    pipe([-15.442, top - 0.4, z], [-22, pad - 0.49, z], 0.153, rust, 'steel')
+    pipe([-15.442, -0.455, z], [-15.442, pad - 0.38, z], 0.183, ox, 'steel')
+    for (const h of [0, middle, top]) {
+      box(-15.24, h - 0.424, z, 1.014, 0.418, h === 0 ? 3.8 : 0.675, ox, 'steel')
+      box(-15.43, h - 0.268, z, 0.699, 0.16, 0.85, rust, 'steel')
+    }
   }
 }
 
 function stacks(k, map) {
-  const { box, local, pipe, add, label } = k
+  const { box, pipe, add, label } = k
   const lo = top + 4.39,
     hi = crown + 3.64
   for (const b of map.structures)
     if (b.detail === 'rig-stack') {
       const { x, z } = b
-      add(tube, x, (lo + hi) / 2, z, 0.58, hi - lo, 0.58, 0x493f38, 'steel')
+      line(
+        k,
+        [
+          [x, lo, z],
+          [x, hi, z],
+          [x, hi, -10.434],
+        ],
+        0.555,
+        0x5c4e43,
+      )
       for (const level of [lo + 0.27, lo + 1.7, crown, crown + 2])
         add(tube, x, level, z, 0.633, 0.132, 0.633, iron, 'steel')
-      add(ball, x, hi, z, 0.59, 0.534, 0.59, iron, 'steel')
-      pipe([x, hi, z], [x, hi, -10.43], 0.532, iron, 'steel')
+      // A capped cleanout rises from the elbow to the top of the stack.
+      add(barrel, x, b.y + b.h - 0.204, z, 0.112, 0.328, 0.112, iron, 'steel')
+      add(nut, x, b.y + b.h - 0.033, z, 0.151, 0.066, 0.151, ink, 'steel')
       add(tube, x, hi, -10.424, 0.584, 0.16, 0.584, ink, 'steel', 0, half)
       add(tube, x, hi, -10.524, 0.467, 0.036, 0.467, 0x0e1113, 'grain', 0, half)
-      box(x, hi + 0.522, z, 0.15, 0.031, 0.16, ink, 'steel')
     }
   for (const s of sides) {
     const x = -2.34 + s * 3.99
@@ -760,10 +675,10 @@ function stacks(k, map) {
       const z = -11.52 + a * 3.68
       box(x, top + 5.85, z, 0.186, 11.7, 0.187, rust, 'steel')
       for (const y of [top + 4.48, crown, top + 11.53]) {
-        box(-2.34, y, z, 8.16, 0.21, 0.13, rust, 'steel')
-        box(x, y, -11.52, 0.133, 0.213, 7.5, rust, 'steel')
+        if (s === 1) box(-2.34, y, z, 8.16, 0.21, 0.13, rust, 'steel')
+        if (a === 1) box(x, y, -11.52, 0.133, 0.213, 7.5, rust, 'steel')
       }
-      pipe([x, crown, z], [x - a * 0.76, crown + 0.95, z], 0.073, rust, 'steel')
+      pipe([x, crown, z], [x - s * 0.76, crown + 0.95, z], 0.073, rust, 'steel')
     }
     pipe([x, lo, -14.97], [x, crown, -7.96], 0.093, rust, 'steel')
     pipe([x, crown, -7.96], [x, top + 11.53, -14.97], 0.077, rust, 'steel')
@@ -894,8 +809,17 @@ function cranes(k, map) {
       case 'rig-boom': {
         const c = Math.floor((i - 1) / 5) % 2 ? white : red
         box(x, y + h / 2, z, w + 0.001, h, d, c, 'steel')
-        box(x, y + 0.113, z, w, 0.14, d + 0.045, i < 6 ? ox : c, 'steel')
-        box(x, y + h - 0.038, z, w, 0.08, d + 0.021, c, 'steel')
+        for (const s of sides)
+          box(
+            x,
+            y + h + 0.006,
+            z + s * 0.561,
+            w - 0.016,
+            0.014,
+            0.063,
+            c === white ? ox : straw,
+            'steel',
+          )
         break
       }
       case 'rig-flare': {
@@ -916,15 +840,10 @@ function cranes(k, map) {
   rails(k, 14.29, race, -12.61, 6.54, half)
   for (const x of [9.32, 13.13]) rails(k, x, race, -9.36, 2.41)
   for (const z of [-14.69, -10.4]) rails(k, 8.17, race, z, z < -12 ? 2.29 : 1.87, half)
-  for (const s of sides) {
-    const z = -12.42 + s * 0.63
-    pipe([8.98, cab - 0.06, z], [12.95, cab + 1.27, z], 0.104, rust, 'steel')
-    pipe([12.95, cab + 1.27, z], [20.83, cab + 1.56, z], 0.041, ink, 'steel')
-    pipe([26.44, cab + 3.11, z], [34.71, cab + 4.74, z], 0.028, ink, 'steel')
-    pipe([34.72, 19.46, z], [34.72, 5.64, -12.42 + s * 0.18], 0.024, ink, 'steel')
-    add(tube, 34.67, 19.36, z, 0.356, 0.17, 0.356, ox, 'steel', 0, half)
-    label(14.56, cab - 0.2, z + 0.123 * s, 3.44, 0.51, 'OCEANIC', white, s === 1 ? 0 : Math.PI)
-  }
+  jib(
+    k,
+    map.structures.filter((b) => b.detail === 'rig-boom'),
+  )
   box(34.72, 5.42, -12.42, 0.54, 0.65, 0.683, gold, 'steel')
   for (const s of sides)
     box(34.72 + 0.131 * s, 5.42, -12.42, 0.088, 0.59, 0.716, ink, 'grain', 0, 0, -0.32)
@@ -942,6 +861,29 @@ function cranes(k, map) {
     0,
     0,
     half,
+  )
+  // Carry a closed flare header inside the truss, well below the catwalk.
+  const feed = top - 1.187
+  line(
+    k,
+    [
+      [3.56, top - 0.264, 15.171],
+      [3.56, feed, 15.171],
+      [3.56, feed, 16.875],
+    ],
+    0.182,
+    alloy,
+  )
+  pipe([3.56, feed, 16.787], [3.56, feed + 5.94, 41.144], 0.182, alloy, 'steel')
+  line(
+    k,
+    [
+      [3.56, feed + 5.94, 41.036],
+      [3.56, feed + 5.94, 43.12],
+      [3.56, 13.811, 43.12],
+    ],
+    0.182,
+    alloy,
   )
   for (const s of sides) {
     const x = 3.56 + 0.79 * s,
@@ -961,11 +903,110 @@ function cranes(k, map) {
         u = top + a * 5.94
       box(x, u - 0.36, z, 0.081, 2.75, 0.083, rust, 'steel')
       pipe([x, u - 0.17, z], [x, u + 0.457 - 1.85, z + 1.873], 0.07, rust, 'steel')
-      box(3.56, u - 1.84, z, 1.648, 0.083, 0.08, rust, 'steel')
+      if (s > 0) {
+        box(3.56, u - 1.84, z, 1.648, 0.083, 0.08, rust, 'steel')
+        if (j % 2 === 0) {
+          box(3.56, u - 1.582, z, 0.177, 0.54, 0.173, ox, 'steel')
+          add(barrel, 3.56, u - 1.198, z, 0.242, 0.16, 0.242, ox, 'steel', 0, half + 0.239)
+        }
+      }
+      if (j === 0 || j === 1 || j === 12)
+        pipe([x, u - 1.85, z], [x, u + 0.296, z + 1.873], 0.071, ox, 'steel')
     }
     rails(k, 3.56 + s * 1.414, y, 42.45, 2.59, half)
   }
   rails(k, 3.56, top + 5.94, 43.704, 2.84)
+  for (const s of sides) {
+    pipe(
+      [3.56 + s * 0.776, top + 4.09, 41.12],
+      [3.56 + s * 0.776, top + 5.747, 43.488],
+      0.109,
+      ox,
+      'steel',
+    )
+    pipe(
+      [3.56 + s * 0.776, top + 4.09, 41.12],
+      [3.56 + s * 0.776, top + 5.759, 41.12],
+      0.109,
+      rust,
+      'steel',
+    )
+  }
+}
+
+// The structural shell follows the incline, while the old stair geometry
+// still supplies the actual running surface on top of the crane arm.
+function jib(k, steps) {
+  const { box, pipe, add, label } = k
+  const first = steps[0],
+    last = steps.at(-1)
+  const left = first.x - first.w / 2,
+    len = last.x + last.w / 2 - left
+  const rise = last.y + last.h - cab
+  const slope = Math.atan2(rise, len)
+  const level = (x) => cab + (rise * (x - left)) / len
+  for (const s of sides) {
+    const z = first.z + s * 0.724
+    for (let i = 0; i < steps.length; i += 5) {
+      const end = steps[Math.min(i + 4, steps.length - 1)]
+      const start = steps[i]
+      const x = (start.x + end.x) / 2
+      const width = (end.x - start.x + first.w) / Math.cos(slope)
+      const c = i % 10 ? white : red
+      box(x, level(x) - 0.651, z, width, 1.206, 0.066, c, 'steel', 0, 0, slope)
+      box(x, level(x) - 1.297, z, width, 0.168, 0.13, i === 0 ? ox : c, 'steel', 0, 0, slope)
+      box(x, level(x) - 0.129, z, width, 0.105, 0.111, c, 'steel', 0, 0, slope)
+      const seam = start.x - start.w / 2 + 0.081
+      box(
+        seam,
+        level(seam) - 0.643,
+        z + 0.053 * s,
+        0.137,
+        1.247,
+        0.082,
+        i ? c : ox,
+        'steel',
+        0,
+        0,
+        slope,
+      )
+      for (const a of sides)
+        add(
+          nut,
+          seam - a * 0.092,
+          level(seam) - 0.65 + a * 0.416,
+          z + 0.11 * s,
+          0.046,
+          0.068,
+          0.046,
+          iron,
+          'steel',
+          0,
+          half,
+        )
+    }
+    // Slewing pin, fairlead posts and the two return wires run along
+    // the cheeks so the outer end has an uninterrupted aiming line.
+    add(tube, 12.53, cab - 0.559, z + s * 0.121, 0.466, 0.245, 0.466, ox, 'steel', 0, half)
+    add(tube, 12.53, cab - 0.559, z + s * 0.267, 0.312, 0.111, 0.312, iron, 'steel', 0, half)
+    add(nut, 12.53, cab - 0.559, z + s * 0.346, 0.147, 0.096, 0.147, alloy, 'steel', 0, half)
+    label(14.794, cab - 0.127, z + 0.059 * s, 2.794, 0.446, 'OCEANIC', white, s > 0 ? 0 : Math.PI)
+    const v = z + s * 0.094
+    pipe([9.21, cab - 0.085, z], [12.93, cab + 0.944, v], 0.077, rust, 'steel')
+    pipe([12.56, cab - 0.437, v], [12.93, cab + 0.944, v], 0.104, ox, 'steel')
+    pipe([12.93, cab + 0.944, v], [20.86, level(20.86) - 0.098, v], 0.034, ink, 'steel')
+    for (const x of [20.86, 26.44]) box(x, level(x) - 0.184, v, 0.211, 0.302, 0.133, iron, 'steel')
+    pipe([26.44, level(26.44) - 0.098, v], [34.71, 19.802, v], 0.028, ink, 'steel')
+    pipe([34.72, 19.46, v], [34.72, 5.64, -12.42 + s * 0.18], 0.024, ink, 'steel')
+    for (const [x, y, r] of [
+      [12.93, cab + 0.944, 0.218],
+      [34.67, 19.36, 0.447],
+    ]) {
+      add(tube, x, y, v, r, 0.157, r, ox, 'steel', 0, half)
+      add(barrel, x, y, v + s * 0.097, r * 0.66, 0.085, r * 0.66, iron, 'steel', 0, half)
+      add(nut, x, y, v + s * 0.157, r * 0.34, 0.081, r * 0.34, gold, 'steel', 0, half)
+    }
+  }
 }
 
 // The launch is held by spring lines while the sea moves underneath.

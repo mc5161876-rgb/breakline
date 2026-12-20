@@ -125,13 +125,34 @@ export function bladeArms(left, leftLower, right, rightLower, sockets) {
       }
       const seat = side * (0.237 + (px - 0.237) * (chain ? 0.95 : 1))
       const low = 0.233 + (py - 0.233) * (chain ? 0.94 : 1) + swing * (1 - weight)
-      solve(seat, low + lift * weight, pz, (ring ? 1 : -1) * side * dx, dy * (ring ? 1 : -1), roll)
+      // Arc out above the forward knee and boot after contact. Long
+      // blades need more lift through the bottom of the return.
+      const clearance =
+        !dual && !reverse ? (long ? 0.17 : 0.067) * (smooth(t, 0.56, 0.79) - smooth(t, 0.81, 1)) : 0
+      solve(
+        seat,
+        low + lift * weight + clearance,
+        pz - clearance,
+        (ring ? 1 : -1) * side * dx,
+        dy * (ring ? 1 : -1),
+        roll,
+      )
     }
     arm(first, 1, !dual || !reverse)
     if (dual) arm(other, -1, reverse)
     else {
       left.rotation.x -= 0.31 * weight
       leftLower.rotation.z += 0.36 * weight
+      if (!reverse) {
+        // Draw the open hand outside the cutting arc, damping its gait
+        // until the wrist has passed the raised knee and sleeve.
+        const tuck = smooth(t, 0.24, 0.5) - smooth(t, 0.76, 0.985)
+        left.rotation.x += (-0.28 - 0.33 * walk) * tuck
+        left.rotation.y += 0.46 * tuck
+        leftLower.rotation.x += (0.35 - leftLower.rotation.x) * tuck
+        leftLower.rotation.y += 0.63 * tuck
+        leftLower.rotation.z += 0.62 * tuck
+      }
     }
   }
 }

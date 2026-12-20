@@ -2,6 +2,7 @@ import { pennants, wirePoint } from './life.js'
 import { agrumi } from './arena-posters.js'
 import { marketDetail } from './market-detail.js'
 import { marketHall } from './market-hall.js'
+import { servingCounter } from './market-counter.js'
 import * as T from './three.js'
 
 const plaster = 0xf4dda8,
@@ -100,7 +101,8 @@ export function marketScenery(k, map) {
   marketHall(k, map)
   detail.pavement(map)
   detail.tilePanels(map.deck)
-  for (const { x, y, z, w, h, d, material: m } of map.boxes) {
+  for (const block of map.boxes) {
+    const { x, y, z, w, h, d, material: m } = block
     if (['pier', 'bridge', 'parapet', 'canopy', 'post'].includes(m)) continue
     const tint = m === 'clay' ? terra : green
     if (w > map.width || d === map.depth) {
@@ -165,8 +167,11 @@ export function marketScenery(k, map) {
     const stall = m !== 'stone'
     if (stall) {
       box(x, y + 0.422, z, w, 0.844, d, oak, 'oak')
-      box(x, y + h - 0.503, z, w, 1.006, d, oak, 'oak')
-      box(x, y + h / 2, z, w > d ? w : w - 0.61, h, d > w ? d : d - 0.61, oak, 'oak')
+      if (block.counter) servingCounter(k, detail, block, tint)
+      else {
+        box(x, y + h - 0.503, z, w, 1.006, d, oak, 'oak')
+        box(x, y + h / 2, z, w > d ? w : w - 0.61, h, d > w ? d : d - 0.61, oak, 'oak')
+      }
       for (const a of [-1, 1])
         for (const b of [-1, 1])
           box(x + a * (w / 2 - 0.08), y + h / 2, z + b * (d / 2 - 0.08), 0.16, h, 0.16, wood, 'oak')
@@ -176,9 +181,11 @@ export function marketScenery(k, map) {
         const width = i % 2 ? d : w,
           face = (i % 2 ? w : d) / 2
         if (stall) {
-          box(0, h - 0.61, face + 0.012, width, 0.78, 0.035, tint)
-          if (width > 1.91) detail.display(width, face, h, m === 'blue')
-          else {
+          const serving = block.counter && i % 2 === 0
+          if (!serving) box(0, h - 0.61, face + 0.012, width, 0.78, 0.035, tint)
+          if (width > 1.91) {
+            if (!serving) detail.display(width, face, h, m === 'blue')
+          } else {
             box(0, h / 2, face - 0.018, width - 0.14, h - 0.11, 0.035, wood, 'oak')
             if (m === 'clay') {
               box(0, 1.356, face + 0.029, 0.922, 0.947, 0.066, shade, 'oak')
@@ -227,7 +234,7 @@ export function marketScenery(k, map) {
             for (let j = 0; j < 15; j++)
               box((j - 7) * 0.08, 0.052, face + 0.043, 0.037, 0.093, 0.018, white)
           }
-          if (width > 1.91)
+          if (width > 1.91 && !serving)
             label(
               0,
               h - 0.718,

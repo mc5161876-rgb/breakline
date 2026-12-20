@@ -154,6 +154,46 @@ try {
           }
           now += period
         }
+        // Body-space clearance is the same at both camera sizes. Trace
+        // the exposed edge against the moving sleeve, knee and boot.
+        if (innerWidth > innerHeight && !pairedBlade(id)) {
+          const item = world.getObjectByName(id)
+          const tip = outerPoint(item, curved)
+          const bodies = []
+          world.traverseVisible((o) => {
+            if (o.isSkinnedMesh) bodies.push(o)
+          })
+          if (!bodies.length) throw Error('No skinned actor for ' + id)
+          const ray = new T.Raycaster()
+          ray.near = 0.13 // Skip the grip inside the right glove.
+          for (const [crouch, speed, pitch, phases] of [
+            [1, 0, -0.12, [0.58, 0.63, 0.68, 0.74, 0.79]],
+            [1, 2.8, 0.48, [0.82]],
+            [0, 5.6, -0.68, [0.76, 0.79, 0.82]],
+          ]) {
+            const pose = {
+              ...player,
+              swingReverse: false,
+              gait: Math.PI,
+              crouch,
+              vx: 0,
+              vz: -speed,
+              pitch,
+            }
+            for (const t of phases) {
+              pose.swingProgress = t
+              draw(pose, (now += period / swingTicks))
+              world.updateMatrixWorld(true)
+              const edge = tip(projection)
+              item.getWorldPosition(ray.ray.origin)
+              ray.ray.direction.subVectors(edge, ray.ray.origin)
+              ray.far = ray.ray.direction.length()
+              ray.ray.direction.normalize()
+              if (edge.y < 0.04 || ray.intersectObjects(bodies, false).length)
+                throw Error(id + ' clipped player or floor ' + JSON.stringify({ seat, crouch, t }))
+            }
+          }
+        }
       }
     }
     return { count, nearest, worst: Math.round((worst * 180) / Math.PI) }

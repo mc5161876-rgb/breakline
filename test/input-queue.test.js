@@ -87,3 +87,70 @@ test('the newest release survives a congested automatic burst and prevents furth
   for (let i = 0; i < 60; i++) game.tick()
   assert.equal(player.shot, shots)
 })
+
+test('a sustained backlog drains while normal-rate movement continues, without accelerating anyone', () => {
+  const { game, player, move, queue } = room()
+  const reference = room()
+  for (let seq = 1; seq <= 7; seq++) move(seq, { k: 1 })
+  for (let n = 1; n <= 36; n++) {
+    move(n + 7, { k: 1 })
+    reference.move(n, { k: 1 })
+    reference.game.tick()
+    game.tick()
+    assert.equal(reference.player.x, player.x)
+    assert.equal(reference.player.z, player.z)
+    assert.equal(player.shot, 0)
+    if (n < 8) assert.equal(queue.length, 7)
+  }
+  assert.equal(queue.length, 1)
+  move(44, { knife: true, karambit: true, swing: true })
+  game.tick()
+  assert.equal(player.swing, 0)
+  game.tick()
+  assert.equal(player.seq, 44)
+  assert(player.swing > 0)
+})
+
+test('late delivery at 15 or 30 fps preserves every command and never costs a movement tick', () => {
+  for (const batch of [2, 4, 6, 8]) {
+    const { game, player, move } = room()
+    const reference = room()
+    for (let t = 0; t < 96; t++) {
+      if (t % batch === 0)
+        for (let i = 1; i <= batch; i++) move(t + i, { k: 8, yaw: (t + i) * 0.003 })
+      reference.move(t + 1, { k: 8, yaw: (t + 1) * 0.003 })
+      reference.game.tick()
+      game.tick()
+      assert.deepEqual(player, reference.player)
+    }
+  }
+})
+
+test('recovering from a stall leaves a tap and release on the original ticks and preserves their aim', () => {
+  const r = room()
+  for (let seq = 1; seq <= 7; seq++) r.move(seq)
+  for (let seq = 8; seq <= 54; seq++) {
+    const tap = seq === 12 || seq === 33
+    r.move(seq, { yaw: tap ? seq / 50 : 0, fire: tap, k: seq === 12 ? 16 : 0 })
+    const previous = r.player.shot
+    r.game.tick()
+    if (r.player.shot !== previous) {
+      assert([12, 33].includes(r.player.seq))
+      assert.equal(r.player.yaw, r.player.seq / 50)
+      if (r.player.seq === 12) assert(r.player.y > 0)
+    }
+  }
+  assert.equal(r.player.shot, 2)
+  assert.equal(r.queue.length, 1)
+})
+
+test('when batches still fluctuate by several ticks, leave the extra commands in place', () => {
+  const { game, player, move } = room()
+  let seq = 0
+  for (let t = 0; t < 120; t++) {
+    const delivery = t === 0 ? 8 : t % 3 === 0 ? 3 : 0
+    for (let i = 0; i < delivery; i++) move(++seq, { k: 1 })
+    game.tick()
+    assert.equal(player.seq, t + 1)
+  }
+})

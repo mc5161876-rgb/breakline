@@ -1,3 +1,4 @@
+import { controlArt, accessMarks } from './land-load-control.js'
 import { printAtlas } from './land-prints.js'
 import * as T from './three.js'
 import { shipLadders, radar } from './ship-art.js'
@@ -48,7 +49,7 @@ function corrugation(n) {
   g.computeVertexNormals()
   return g
 }
-function container(k, w, load, skin) {
+function container(k, w, load, skin, ladder) {
   const { box, add, local, label } = k,
     [name, paint] = load,
     end = w / 2
@@ -65,22 +66,34 @@ function container(k, w, load, skin) {
           box(a * (end - 0.4), y, 1.25, 0.34, 0.062, 0.01, amber)
         }
       }
-      box(0, 1.54, 1.229, 3.65, 0.92, 0.012, paint, 'steel')
-      label(0.34, 1.57, 1.242, 2.76, 0.68, name, paper)
-      for (let j = 0; j < 3; j++)
-        box(
-          -1.64 + 0.16 * j,
-          1.57,
-          1.245,
-          0.113,
-          0.56,
-          0.014,
-          j === 2 ? paper : amber,
-          'grain',
-          0,
-          0,
-          -0.31,
-        )
+      // Leave the ladder stripe legible on both tiers of a stack.
+      const marked = ladder.side === s
+      const offset = marked ? (ladder.x * s > 0 ? -1 : 1) * 1.52 : 0
+      box(offset, 1.54, 1.229, marked ? 1.75 : 3.65, 0.92, 0.012, paint, 'steel')
+      label(
+        marked ? offset : 0.34,
+        1.57,
+        1.242,
+        marked ? 1.66 : 2.76,
+        marked ? 0.48 : 0.68,
+        name,
+        paper,
+      )
+      if (!marked)
+        for (let j = 0; j < 3; j++)
+          box(
+            -1.64 + 0.16 * j,
+            1.57,
+            1.245,
+            0.113,
+            0.56,
+            0.014,
+            j === 2 ? paper : amber,
+            'grain',
+            0,
+            0,
+            -0.31,
+          )
       box(end - 0.87, 2.21, 1.231, 1.19, 0.33, 0.018, ink)
       label(end - 0.87, 2.21, 1.243, 1, 0.21, 'FCRU 621054', paper)
       box(end - 0.45, 0.47, 1.24, 0.32, 0.32, 0.018, amber, 'grain', 0, 0, 0.785)
@@ -96,7 +109,7 @@ function container(k, w, load, skin) {
             box(a * 1.096, y, 0.018, 0.228, 0.128, 0.046, zinc, 'steel')
             box(a * 1.15, y, 0.044, 0.07, 0.17, 0.048, ink)
           }
-          for (const d of [0.154, 0.906]) {
+          for (const d of ladder.ends.includes(s) ? [0.906] : [0.154, 0.906]) {
             box(a * d, 1.31, 0.044, 0.055, 2.36, 0.051, zinc, 'steel')
             for (const y of [0.27, 1.13, 2.3]) box(a * d, y, 0.059, 0.11, 0.085, 0.063, ink)
             box(
@@ -112,6 +125,7 @@ function container(k, w, load, skin) {
           }
         }
         for (const y of [0.078, 2.54]) box(0, y, -0.016, 2.22, 0.136, 0.076, paint, 'steel')
+        if (ladder.ends.includes(s)) return
         label(0.515, 1.89, 0.002, 0.52, 0.18, '22 G1', paper)
         label(0.515, 1.63, 0.002, 0.58, 0.15, '30 480 KG', paper)
         box(-0.53, 1.71, 0.012, 0.411, 0.239, 0.033, amber)
@@ -340,8 +354,15 @@ function base(k) {
     pipe([-3.89, 12.31, v], [0.17, 16.13, v], 0.14, amber, 'steel')
     pipe([1.07, 9.47, v], [2.95, 12.74, v], 0.11, orange, 'steel')
     pipe([2.95, 12.74, v], [0.17, 16.13, v], 0.134, orange, 'steel')
-    pipe([0.17, 16.13, v], [-16.93, 9.41, v], 0.045, ink, 'steel')
-    pipe([0.17, 16.34, v], [-9.07, 9.41, v], 0.034, ink, 'steel')
+    // Terminate the stays at the top edges of the wind shields. A cable
+    // anchored below the deck crossed the aiming line at the end of the jib.
+    const stay = (x, y, apex, r) => {
+      pipe([0.17, apex, v], [x, y, a], r, ink, 'steel')
+      box(x, y - 0.02, a, 0.22, 0.142, 0.16, iron, 'steel')
+      pipe([x, y, a - 0.111], [x, y, a + 0.111], 0.047, zinc, 'steel')
+    }
+    stay(-16.93, a < 0 ? 10.24 : 9.97, 16.13, 0.028)
+    stay(a < 0 ? -8.24 : -8.71, a < 0 ? 9.98 : 10.11, 16.34, 0.022)
     pipe([-0.33, 12.72, v], [-4.15, 12.21, v], 0.066, orange, 'steel')
     for (const y of [8.38, 9.16])
       pipe([-1.12, y, a * 0.926], [-17.31, y, a * 0.926], 0.082, amber, 'steel')
@@ -942,10 +963,29 @@ export function freighterScenery(k, map) {
       const length = Math.max(w, d),
         n = Math.round(length / 0.325)
       if (!skins.has(n)) skins.set(n, corrugation(n))
+      const mount = { ends: [] }
+      for (const l of map.ladders) {
+        if (l.top <= y || l.bottom >= y + h) continue
+        const u = d > w ? z - l.z : l.x - x
+        const v = d > w ? l.x - x : l.z - z
+        if (Math.abs(u) < length / 2 && Math.abs(Math.abs(v) - 1.24) < 0.01)
+          Object.assign(mount, { side: Math.sign(v), x: u })
+        else if (Math.abs(v) < 1.24 && Math.abs(Math.abs(u) - length / 2) < 0.01)
+          mount.ends.push(Math.sign(u))
+      }
       for (let i = 0; i < Math.round(h / 2.62); i++)
         local(x, y + i * 2.62, z, d > w ? half : 0, () =>
-          container(k, length, loads[(count++ + (z < -7 ? 2 : 0)) % loads.length], skins.get(n)),
+          container(
+            k,
+            length,
+            loads[(count++ + (z < -7 ? 2 : 0)) % loads.length],
+            skins.get(n),
+            mount,
+          ),
         )
+    } else if (material === 'loadControl') {
+      if (b.detail === 'roof') count++ // Retain the surrounding cargo livery.
+      controlArt(k, b, screens.display, arcLamp, sheave)
     } else if (material === 'reefer' || material === 'reeferRoof') reefer(k, b)
     else if (material === 'hullPanel') bulkhead(k, b)
     else if (['walkway', 'coaming', 'serviceLevel', 'bridgeRoof'].includes(material))
@@ -955,6 +995,7 @@ export function freighterScenery(k, map) {
     else cranePart(k, b, screens.display)
   }
   shipLadders(k, map)
+  accessMarks(k, map)
   stations(k, screens.display)
   landings(k, screens.display)
   screens.finish()

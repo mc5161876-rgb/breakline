@@ -78,6 +78,19 @@ const fabric = `
 // Use a single shader for both sexes of a garment. Alternate dyes are
 // uniforms, so cycling through colours never compiles another shader.
 const cuts = {
+  Infantry: `
+    // Tan shoulder webbing has the same hue as a lit cheek. Restrict the
+    // skin mask to the actual helmet opening and the narrow neck instead.
+    bool neck = h>mix(1.452,1.477,feminine) && ax<.064 && abs(forward)<.075 &&
+      src.r>mix(1.26,1.46,feminine)*src.g;
+    bool head = h>1.528 && h<mix(1.68,1.707,feminine) && ax<.102 && forward>-.081;
+    skin *= (neck || head) ? 1. : 0.;
+    if (dipped>.5 && !neck && h<1.528) {
+      float carrier = smoothstep(.094,.147,abs(forward)) * step(ax,.191) * step(.988,h);
+      vec3 uniformColor=mix(jersey,denim,max(1.-step(.928,h),.58*carrier));
+      dyed=mix(swatch(src,uniformColor,5.3),src,.076);
+    }
+  `,
   Football: `
     bool arm=ax>.218 && h>.86;
     if(feminine>.5 && forward<-.105 && h>1.305) { skin=0.; }
@@ -89,6 +102,17 @@ const cuts = {
     else if(h<1.52) {
       if(flesh>.3 && ax<.12 && h>1.416) skin=1.;
       else dyed=swatch(src,jersey,feminine>.5?4.:8.);
+    }
+    // Calibrate the warmer base texture to its own forehead and forearm.
+    // Leave helmet trim, wrist tape and the ponytail out of the mask.
+    if(feminine>.5 && tanned>.5) {
+      bool face=h>1.51 && ax<.099 && forward>-.03;
+      if(face || (arm && h<1.365 && src.r<5.*src.g)) {
+        float warmth=src.g/(src.r+.001);
+        exposed=smoothstep(.04,.11,src.r)*smoothstep(.09,.16,warmth)*
+          (1.-smoothstep(.46,.83,warmth));
+        reference=vec3(.285,.085,.021);
+      }
     }
   `,
   Rapper: `
@@ -142,11 +166,45 @@ const cuts = {
     }
   `,
   Farmer: `
-    if(ax>.255 && h>.86 && h<1.24) skin=1.;
-    else if(dipped>.5 && h<1.481 && !(flesh>.4 && ax<.083 && h>1.38)) {
-      bool plaid=src.r>src.b*1.5;
-      dyed=swatch(src,plaid?jersey:denim,6.);
-      if(plaid && value>.32) dyed=mix(dyed,edge,.65);
+    // In bind space both faces are inside the straw brim. Its lower rear
+    // edge is the same height as the cheeks. Leave the brim, bandana,
+    // braid and the work gloves on the hip out of uniform recolouring.
+    float ratio=src.g/(src.r+.001);
+    float blue=src.b/(src.g+.001);
+    bool cheek=h<1.691 && ax<.122 && forward>-.046;
+    bool forehead=ax<.079 && forward>.047 && forward<mix(.141,.098,feminine);
+    bool face=h>1.513 && h<1.754 && (cheek || forehead);
+    bool neck=h>mix(1.4,1.418,feminine) && h<=1.513 && ax<.084 &&
+      abs(forward)<mix(.094,.060,feminine) && ratio>.18;
+    bool wrist=h>.89 && ax>mix(.249,.241,feminine) &&
+      h<mix(1.045+.61*(ax-.245),1.218,feminine) && ratio>.16;
+    skin=0.;
+    if(wrist || face || neck) {
+      float straw=smoothstep(.37,.50,ratio)*(1.-smoothstep(.25,.46,blue));
+      exposed=smoothstep(.07,.28,src.r)*smoothstep(.02,.11,ratio)*
+        (1.-smoothstep(.58,.89,ratio))*(wrist?1.:1.-straw);
+    } else if(dipped>.5 && h>.36 && h<1.51) {
+      bool boot=h<.41 && blue<.91;
+      bool copper=ratio>.22 && blue<.39;
+      bool hair=feminine>.5 && p.x<-.043 && ax<.205 && h>1.25 && forward>.025 &&
+        ratio>.036 && blue<.6;
+      bool bib=feminine<.5 && ax<.167 && h>1.46;
+      if(!hair && !bib && !copper && !boot) {
+        float plaid = smoothstep(.93,1.43,src.r/(src.b+.001))*smoothstep(1.02,1.095,h);
+        vec3 fresh=swatch(src,mix(denim,jersey,plaid),4.);
+        dyed=mix(src,fresh,.89);
+      }
+    }
+  `,
+  Claus: `
+    // Match both coats by their deep red pile instead of brightness. Dark
+    // velvet folds and the highlights on the nap belong to one garment.
+    skin*=1.-smoothstep(.58,.734,src.g/(src.r+.001));
+    if(h<1.478 && dipped>.5) {
+      float velvet=1.-smoothstep(.073,.194,src.g/(src.r+.0001));
+      bool trousers=h<mix(.821,1.012,feminine) && ax<.333;
+      vec3 coat=trousers ? denim : jersey;
+      dyed=mix(src,swatch(src,coat,mix(17.,34.,feminine)),velvet);
     }
   `,
   DrDisrespect: `
@@ -310,19 +368,20 @@ export function cloth(body, kit) {
         vec3 src=diffuseColor.rgb, dyed=src, p=goodSide;
         float h=p.z, ax=abs(p.x), forward=p.y;
         float value=dot(src,vec3(.28,.62,.10));
-        float flesh=pigment(src);
+        float flesh=pigment(src), exposed=0.;
+        vec3 reference=natural;
         float skin=step(1.413,h)*step(ax,.166)*smoothstep(.032,.113,value);
         ${cut}
-        if(tanned>.5 && skin>.0) {
+        if(tanned>.5 && (skin>.0 || exposed>.0)) {
           float warmth=src.g/(src.r+.001);
           float rose=src.b/(src.r+.001);
           float inside=smoothstep(.122,.235,warmth)*(1.-smoothstep(.69,.88,warmth));
           inside*=smoothstep(.069,.142,rose)*(1.-smoothstep(.56,.78,rose));
           float brow=smoothstep(.028,.114,src.r);
           float mid=mix(1.15,.84,smoothstep(.09,.87,skinTone.r));
-          vec3 adjusted=mid*skinTone*pow(clamp(dyed/natural,.001,2.5),vec3(.86));
+          vec3 adjusted=mid*skinTone*pow(clamp(dyed/reference,.001,2.5),vec3(.86));
           adjusted*=mix(vec3(1.),vec3(1.028,.94,.94),smoothstep(.47,.84,skinTone.r));
-          float coverage=skin*max(flesh,brow*inside);
+          float coverage=max(exposed,skin*max(flesh,brow*inside));
           dyed=mix(dyed,max(adjusted,vec3(.001)),coverage);
         }
         diffuseColor.rgb=${tribe ? 'paintFace(startPoint,dyed,feminine)' : 'dyed'};

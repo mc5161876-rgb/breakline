@@ -1,10 +1,10 @@
-# Breakline · 0.12.0
+# Breakline · 0.13.0
 
 ## [Play in your browser](https://breakline-west.onrender.com/) · [Desktop downloads](https://mc5161876-rgb.github.io/breakline/)
 
 Play 1v1 through 4v4 with friends, team up with bots or challenge God Bot. You can start a browser match as a guest. Use a browser with WebGL 2. Desktop Chrome works best with a keyboard and mouse.
 
-**Try it now** · [Engine room](https://breakline-west.onrender.com/?map=solstice&tour=6) · [Team match](https://breakline-west.onrender.com/?map=highline&training=team) · [Undertow swings](https://breakline-west.onrender.com/?map=solstice&watch&swing=Undertow) · [Undertow inspect](https://breakline-west.onrender.com/?map=solstice&watch&inspect=Undertow) · [Oil Rig tour](https://breakline-west.onrender.com/?map=oilrig&tour) · [Locker](https://breakline-west.onrender.com/?customize)
+**Try it now** · [Load Control](https://breakline-west.onrender.com/?map=freighter&tour=6) · [Engine room](https://breakline-west.onrender.com/?map=solstice&tour=6) · [Team match](https://breakline-west.onrender.com/?map=highline&training=team) · [Undertow swings](https://breakline-west.onrender.com/?map=solstice&watch&swing=Undertow) · [Undertow inspect](https://breakline-west.onrender.com/?map=solstice&watch&inspect=Undertow) · [Oil Rig tour](https://breakline-west.onrender.com/?map=oilrig&tour) · [Locker](https://breakline-west.onrender.com/?customize)
 
 1. Open the game. The shared server can take a minute to wake up.
 2. Choose a team size and arena. Click **Create room**, then **Copy link**. Send that link privately to your friends. If a friend is hosting, open their room link.
@@ -23,7 +23,7 @@ Filter the arena cards by **Best for 1v1** through **Best for 4v4**. A filter le
 
 Choose a map and open **Tour** to explore before starting a room. Use the arrows to visit each stop, or choose **Aerial** on outdoor maps to orbit, zoom and jump to a numbered viewpoint. In play, look up and move forward at a ladder. Back up at the landing to descend. **Space** lets go.
 
-**Practice from any of 82 stops.** Pick a number in **Tour**, then **Practice here**. Start with [the close target in the spa](https://breakline-west.onrender.com/?map=solstice&tour=2), [glass at the tide gauge](https://breakline-west.onrender.com/?map=spillway&tour=6) or [the view from the crane arm](https://breakline-west.onrender.com/?map=oilrig&tour=6&look=Ridge). Bring your equipped blades. Each stop has a different target path. **T** or the dummy button starts and stops it. To change stops, press **Esc** or **Menu**, open **Tour** and choose **Restart here**. This resets your hits, ammo and breakable cover. Joining a match returns both players to their regular starts.
+**Practice from any of 84 stops.** Pick a number in **Tour**, then **Practice here**. Start with [the close target in the spa](https://breakline-west.onrender.com/?map=solstice&tour=2), [glass at the tide gauge](https://breakline-west.onrender.com/?map=spillway&tour=6) or [the view from the crane arm](https://breakline-west.onrender.com/?map=oilrig&tour=6&look=Ridge). Bring your equipped blades. Each stop has a different target path. **T** or the dummy button starts and stops it. To change stops, press **Esc** or **Menu**, open **Tour** and choose **Restart here**. This resets your hits, ammo and breakable cover. Joining a match returns both players to their regular starts.
 
 The center display shows distance to the target. Each hit briefly shows damage before the dummy’s remaining health caps it. The SPAS-12 reports how many pellets connected. Open the menu for the last hit and the distance to its first contact point.
 
@@ -64,6 +64,17 @@ Open **Locker** before you ready up. Both sides can equip their own look.
 - **Blades** has 11 choices. Try **Sabre** on **3** and **Undertow** on **6**. Choose **Inspect & swing** for an in-hand preview. Compare another blade and select **Use in Locker** to try it before saving. Press **I** during play to inspect. With Undertow, the flourish belongs to the inspect. Each left click swings one blade and keeps both grips in your hands. The next swing uses the opposite hand. **Shear** is the unchained pair. Pause in first person and open **Camera → Compare blades** to see that same frame with another blade. This preview keeps your saved choices intact.
 - Open **Emotes** with **N** to preview and equip one of 134 moves. Press **G** to perform it. Move, attack or press **G** again to stop. At match end the winner celebrates, then the losing player gets the clown nose and two honks. Press **Enter** or **Esc** to skip.
 
+### Play the new angles
+
+- On [Freighter](https://breakline-west.onrender.com/?map=freighter&tour=6), take a ladder into **Load Control**. One window looks over armor. Open the second pane for a shot down the deck, then leave over the [transfer bridge](https://breakline-west.onrender.com/?map=freighter&tour=7). Choose **Practice here** at either stop to try the angle.
+- On [Mercato](https://breakline-west.onrender.com/?map=mercato&tour=1), strike a shutter beside a stall’s scale to open a narrow sightline into the arcade. Shoot or toss utility through the opening. Crouch below the counter to reload.
+
+### Cover a teammate
+
+In **2v2, 3v3 or 4v4 elimination**, point at a surface and press **H**, click the **middle mouse button**, or tap **Mark**. Teammates see a diamond, a distance in metres and an arrow for targets on another level or offscreen. It stays in place for 4½ seconds, even if a player moves away. Mark again after 1.4 seconds to replace it. In a [team drill](https://breakline-west.onrender.com/?map=freighter&training=team), one available ally can investigate a nearby route. A fight takes priority.
+
+After an elimination, follow a living teammate through their sights. Check their weapon and health at the bottom. Click **left** or **right**, scroll the wheel or tap **‹** and **›** to change seats. Your loadout returns next round.
+
 ### Below deck on Solstice
 
 Follow the brass rails down either outside staircase to the [engine room](https://breakline-west.onrender.com/?map=solstice&tour=6). Use the tool cabinets for cover or cut between the two diesels. A single melee hit opens the glass beside each ladder. Look up and move forward to climb through the [bow hatch](https://breakline-west.onrender.com/?map=solstice&tour=7) or its pool-side counterpart. Each exit comes up near the atrium. Listen for the change from metal footsteps to teak.
@@ -83,7 +94,7 @@ This is a reconstruction from match updates. It leaves out the desktop, chat and
 - Look for double downward chevrons on the counters in Vault, Blackout, Breakwater, Flare, Solstice and Oil Rig. Crouch behind one to break a level sightline, then stand to fire. A high angle can still see over it.
 - In elimination matches, hold **Tab** in play or choose **Scores** from the pause or final menu. The board lists kills, assists, deaths, headshot kills and damage. Deal at least 20 health damage to an opponent a teammate finishes that round for an assist. Damage totals update between rounds and exclude armor, overkill and self-damage.
 - From 2v2 to 4v4, a short feed shows who went down and how. Use seat labels to tell apart players with matching names, such as A2 for Alpha 2. Your own trades stay at the top.
-- If a teammate survives you, the camera and audio follow them. Opening the menu keeps the clock running. Choose **Watch team** to return, or **Change drill** to leave a bot match.
+- Opening the menu keeps the clock running. Choose **Watch team** to return, or **Change drill** to leave a bot match.
 
 ### Close combat
 
@@ -157,7 +168,7 @@ A capture wins the round. Eliminations drop the flag, and players respawn after 
 | Oil Rig | Solstice | Freighter |
 | --- | --- | --- |
 | ![Offshore processing platform with a crane and helipad](public/arena-oilrig.png) | ![Yacht with stepped decks](public/arena-solstice.png) | ![Container ship with deck cranes](public/arena-freighter.png) |
-| Swim to the launch, climb through the tank gallery or try the exposed walk out to the flare. Above the helipad, the crane offers a view back over the stack house. | Cut through the spa, climb the bridge or take the engine room beneath the atrium. | Cross through the containers, scramble up the stacks or climb a crane from the deck. |
+| Swim to the launch, climb through the tank gallery or try the exposed walk out to the flare. Above the helipad, the crane offers a view back over the stack house. | Cut through the spa, climb the bridge or take the engine room beneath the atrium. | Cut through cargo, cross the transfer bridge into Load Control or climb a crane from the deck. |
 
 ## Controls
 
@@ -194,6 +205,6 @@ The desktop launcher’s first online session fetches the platform-specific [clo
 
 ## Run from source
 
-With Node.js 26 and npm installed, run `npm ci`, then `npm start`. Open [the local game](http://127.0.0.1:4195/). Use `node online.js --open --host-room` to host a room, `npm run online` for a temporary internet lobby, `npm run stop:online` to stop it, or `npm run lan` for a trusted local network.
+With Node.js 26 and npm installed, run `npm ci`, then `npm start`. Open [the local game](http://127.0.0.1:4196/). Use `node online.js --open --host-room` to host a room, `npm run online` for a temporary internet lobby, `npm run stop:online` to stop it, or `npm run lan` for a trusted local network.
 
 Run `npm test` for the simulation and server tests. Install the browser for local integration tests with `npx playwright install chromium`. Then use `npm run playtest` for a match or `npm run review:online` to test two isolated rooms on loopback. Use `npm run review:host` for the automatic room and invitation flow. Run `node test/tour-practice-ui.js` to check entering practice and returning to match play. Use `node test/snapshot-ui.js` to check a mixed-browser room and recovery on a connection without WebSocket compression. Check bot matches with `node test/team-drill-ui.js`, ducking with `node test/stance-controls-ui.js` and live scoring with `node test/scoreboard-ui.js`. The browser tests mute audio. See the [build instructions](packaging/README.md) for desktop ZIPs.

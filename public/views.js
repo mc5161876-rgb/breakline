@@ -55,6 +55,8 @@ export function viewsFor(id) {
       { name: 'Jib', x: 12.7, y: 11.12, z: 10.15, yaw: 1.502, pitch: -0.221 },
       { name: 'Reefer', x: 7.25, y: 1.62, z: 12.13, yaw: 0.002, pitch: -0.028 },
       { name: 'Crossing', x: 9.46, y: 6.86, z: 21.8, yaw: 0.328, pitch: -0.012 },
+      { name: 'Load Control', x: 4.72, y: 4.24, z: 2.22, yaw: 0.076, pitch: -0.067 },
+      { name: 'Transfer bridge', x: 9.67, y: 4.24, z: -4.13, yaw: 1.7, pitch: -0.08 },
     ]
   if (id === 'flare')
     return [
@@ -168,7 +170,7 @@ export function viewsFor(id) {
 const plazas = {
   oilrig: { x: 47, y: 55, z: 53, yaw: 0.76, pitch: -0.611, fov: 40 },
   solstice: { x: 15.7, y: 8.4, z: 28.99, yaw: 0.672, pitch: -0.177, fov: 52 },
-  freighter: { x: -19.24, y: 15.55, z: -24.07, yaw: -2.47, pitch: -0.312, fov: 55 },
+  freighter: { x: 21.8, y: 10.1, z: -17.8, yaw: 2.367, pitch: -0.17, fov: 53 },
   noel: { x: 13.42, y: 5.53, z: -5.79, yaw: 2.3, pitch: 0.055, fov: 61 },
   hollow: { x: -0.21, y: 1.89, z: -1.27, yaw: -3.103, pitch: 0.252, fov: 60 },
   blackout: { x: 1.75, y: 1.8, z: 16.71, yaw: 0.32, pitch: 0.046, fov: 56 },

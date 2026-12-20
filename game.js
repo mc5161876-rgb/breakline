@@ -70,6 +70,26 @@ import {
 // onto a different aim, and always keep the newest command (e.g. release).
 const tapLifetime = Math.round(0.5 / dt)
 const cutWindow = Math.round(0.15 / dt)
+function sameHold(a, b) {
+  return (
+    !(
+      a.k & 16 ||
+      a.swing ||
+      a.reload ||
+      a.throwSlot !== null ||
+      a.throwKnife ||
+      a.insert ||
+      a.emote
+    ) &&
+    a.k === b.k &&
+    a.fire === b.fire &&
+    a.scoped === b.scoped &&
+    a.sidearm === b.sidearm &&
+    a.knife === b.knife &&
+    a.karambit === b.karambit &&
+    a.utilitySlot === b.utilitySlot
+  )
+}
 function enqueue(q, next) {
   if (q.length >= inputLimit) {
     let discard = 0
@@ -78,25 +98,7 @@ function enqueue(q, next) {
       const b = q[i + 1] ?? next
       // A stalled connection must not save very old actions indefinitely.
       if (next.seq - a.seq >= tapLifetime) break
-      if (
-        a.k & 16 ||
-        a.swing ||
-        a.reload ||
-        a.throwSlot !== null ||
-        a.throwKnife ||
-        a.insert ||
-        a.emote
-      )
-        continue
-      if (
-        a.k === b.k &&
-        a.fire === b.fire &&
-        a.scoped === b.scoped &&
-        a.sidearm === b.sidearm &&
-        a.knife === b.knife &&
-        a.karambit === b.karambit &&
-        a.utilitySlot === b.utilitySlot
-      ) {
+      if (sameHold(a, b)) {
         discard = i
         break
       }
@@ -104,6 +106,43 @@ function enqueue(q, next) {
     q.splice(discard, 1)
   }
   q.push(next)
+}
+
+// A burst can otherwise leave an eight-tick delay for the rest of the round
+// when the sender returns to 60 Hz. Wait longer than a complete batch before
+// easing out identical holds. Never combine shots, process two commands on
+// one tick, trim the last release or borrow aim from a different command.
+// Leave a two-command margin for normal render cadence. Demand 200 ms
+// within a one-tick range, then recover at most one tick every 50 ms.
+// Wider fluctuations mean the client still needs the jitter buffer.
+const stableTicks = Math.round(0.2 / dt)
+const trimEvery = Math.round(0.05 / dt)
+const sustained = new WeakMap()
+function take(q) {
+  let state = sustained.get(q)
+  if (q.length <= 2) {
+    if (state) sustained.delete(q)
+    return q.shift()
+  }
+  if (!state) {
+    state = { low: q.length, high: q.length, ticks: 0 }
+    sustained.set(q, state)
+  }
+  state.low = Math.min(state.low, q.length)
+  state.high = Math.max(state.high, q.length)
+  if (state.high - state.low > 1) {
+    state.low = state.high = q.length
+    state.ticks = 0
+  }
+  if (++state.ticks >= stableTicks) {
+    if (!q[0].fire && sameHold(q[0], q[1]) && sameHold(q[1], q[2])) {
+      q.splice(1, 1)
+      state.ticks = stableTicks - trimEvery
+      state.low--
+      state.high--
+    } else state.ticks = stableTicks
+  }
+  return q.shift()
 }
 
 // Ember/Delta/Surge/Swift and Ridge/Quarry each share a counter. Swapping never creates rounds.
@@ -996,7 +1035,7 @@ export class Game {
     if ((this.flag || this.infection) && this.phase === 'live') this.stepRespawns()
     const previousHP = this.players.map((p) => p.hp)
     this.stepPractice()
-    const commands = this.queues.map((q) => q.shift())
+    const commands = this.queues.map(take)
     this.players.forEach((p, i) => {
       const m = commands[i]
       if (!p.hp) {
