@@ -22,7 +22,7 @@ export const blades = [
     name: 'Sabre',
     kind: 'Sword',
     curved: false,
-    description: 'Star chart inlay and brass guard · constellation sweep',
+    description: 'Star chart inlay and brass guard · constellation melody',
     cue: 'inspectSabre',
   },
   {
