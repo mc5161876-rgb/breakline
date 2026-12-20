@@ -78,7 +78,7 @@ for (const touch of [false, true]) {
         await page.keyboard.up('l')
       }
     }
-    await look(true)
+    // Start both climbs with the camera level.
     await walk(1)
     await until(() => player.y === 3.52 && player.on, 6500)
     await walk(0)
@@ -89,7 +89,7 @@ for (const touch of [false, true]) {
     const tips = await page.evaluate(() => [...window.tips])
     for (const segment of ['Plunge pool', 'Sun bar']) {
       const local = tips.filter((v) => v.startsWith(segment)).join(' ')
-      assert.match(local, touch ? /Look up \+ forward/ : /Look up \+ O/)
+      assert.match(local, touch ? /Forward to climb/ : /O to climb/)
       assert.match(local, touch ? /Back to descend/ : /L descend/)
     }
     assert(tips.some((v) => v.includes(touch ? 'Back to descend' : 'L to descend')))

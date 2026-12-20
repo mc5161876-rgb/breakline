@@ -51,7 +51,7 @@ test('Freighter connects Load Control to the starboard stack in either direction
   walk(bow, 6.75, -10)
   walk(bow, 6.75, -5.62)
   // A player can also stay on the deck and pass underneath both structures.
-  walk({ ...bow }, 6.75, 1.05)
+  walk({ ...bow, pitch: -0.5 }, 6.75, 1.05)
   climb(bow, 'Transfer bridge')
   walk(bow, 6.75, -3.5, deck)
   walk(bow, 4.47, -3.5, deck)

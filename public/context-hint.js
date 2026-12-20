@@ -2,7 +2,7 @@ import { cableAt, ladderAt, ladderTopAt, trace } from './arena.js'
 import { bladeReach } from './duel.js'
 import { maps } from './maps.js'
 
-// Give a runner time to look up before passing a freestanding ladder.
+// Give a runner time to line up before passing a freestanding ladder.
 // This extends only the prompt. The hands still have to reach a rung.
 function visibleLadder(p, boards) {
   const ladder = ladderAt(p, 2.15)
@@ -42,8 +42,8 @@ export function actionHint(p, boards, hint, touch, melee, survivor) {
         ? 'Back to descend'
         : hint('back') + ' descend  ·  ' + hint('jump') + ' detach'
       : touch
-        ? 'Look up + forward'
-        : 'Look up + ' + hint('forward')
+        ? 'Forward to climb'
+        : hint('forward') + ' to climb'
     return ladder.name + '   /   ' + action
   }
   const top = ladderTopAt(p)

@@ -134,19 +134,16 @@ export function ladderAt(p, reach = 0.69) {
     const across = (p.x - l.x) * l.dz - (p.z - l.z) * l.dx
     const gap = (l.x - p.x) * l.dx + (l.z - p.z) * l.dz
     const facing = -l.dx * sin - l.dz * cos
-    if (!(Math.abs(across) <= 0.46 && gap >= 0 && gap <= reach && facing > 0.73)) continue
+    if (!(Math.abs(across) <= 0.46 && gap >= 0 && gap <= reach && (p.climbing || facing > 0.6))) continue
     if (gap >= 0.22 || p.climbing) return l
 
-    // No wall stops the last stride at a freestanding ladder. A straight
+    // No wall stops the last stride at a freestanding ladder. A grounded
     // approach can still catch the first rung until the feet pass it.
     // Sideways momentum, backing away and airborne dodges stay free.
     if (
       p.on &&
       Math.abs(p.y - l.bottom) < 0.03 &&
-      Math.abs(across) < 0.3 &&
-      facing > 0.94 &&
-      p.vx * l.dx + p.vz * l.dz >= 0 &&
-      Math.abs(p.vx * l.dz - p.vz * l.dx) < 1
+      p.vx * l.dx + p.vz * l.dz >= 0
     )
       return l
   }
@@ -242,7 +239,9 @@ export function move(p, k, speed = 5.6, health) {
     s = Math.sin(p.yaw)
   if (arena.ladders) {
     if (!a && !(k & 16)) {
-      if (p.climbing || (f > 0 && p.pitch > 0.13)) {
+      // Walk into the rungs to climb. Looking down lets runners pass
+      // underneath. Airborne grabs still require an upward reach.
+      if (p.climbing || (f > 0 && (p.on ? p.pitch >= -0.36 : p.pitch > 0.13))) {
         const ladder = ladderAt(p)
         if (ladder && climb(p, ladder, f, health, speed)) return
       } else if (f < 0 && p.pitch < -0.36) {

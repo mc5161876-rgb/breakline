@@ -53,6 +53,7 @@ test('Summit stairs feed the armor bridge, operations booth and both upper cabin
         walk(p, 2.11, 8.78, 3.6)
       } else if (path === 'bridge') {
         walk(p, 1.84, 11.42, 3.6)
+        p.pitch = -0.5 // Pass under the boarding ladder.
         walk(p, 1.84, 0, 3.6)
         walk(p, 0, 0, 3.6)
       } else if (path === 'cabin') {

@@ -432,7 +432,10 @@ export function installGraph(id, points, lookup, mounts, reachable) {
 function steer(p, target, slow = false, scan = 0) {
   const yaw = p.yaw + clamp(angle(heading(p, target) + scan - p.yaw), 0.18)
   const k = stepTowards({ ...p, yaw }, target)
-  return { k: k | (slow ? walkBit : 0), yaw, pitch: Math.min(0.12, p.pitch * 0.73), fire: false }
+  // A walking route may cross the base of a ladder on its way to the flag.
+  const pass = p.on && k === 1 && ladderAt({ ...p, yaw })
+  const pitch = pass ? -0.5 : Math.min(0.12, p.pitch * 0.73)
+  return { k: k | (slow ? walkBit : 0), yaw, pitch, fire: false }
 }
 
 function climb(p, l) {

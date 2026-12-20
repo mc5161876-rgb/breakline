@@ -243,6 +243,7 @@ test('Flare can be crossed from the pump house stairs to the open derrick booth 
   walkTo(p, 12.5, 15.03, mid)
   walkTo(p, 10.22, 15.06, mid)
   walkTo(p, 9.46, 0, mid)
+  p.pitch = -0.5 // Pass under the ladder before doubling back.
   walkTo(p, 0, 0, mid)
   walkTo(p, 3.975, 0.24, mid)
   const l = ladder('flare', 'Control room', 1)

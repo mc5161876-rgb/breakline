@@ -97,6 +97,7 @@ for (const [id, { turnZ, groundX, rampX, coverZ }] of Object.entries(routes)) {
         walkTo(p, s * near, 0)
         const level = Math.abs(near) === rampX ? deck.top : 0
         assert.equal(p.y, level)
+        if (id === 'flare') p.pitch = -0.5 // Pass under the control room ladder.
         walkTo(p, s * far, 0, level)
         walkTo(p, s * far, -s * turnZ)
         assert.equal(p.y, 0)

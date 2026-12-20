@@ -25,36 +25,49 @@ const outer = maps.highline.ladders.find(
   (l) => l.name === 'Signal bridge' && l.x > 0 && l.bottom > 0,
 )
 
-test('a last-stride look up still climbs every ladder from the front', () => {
+test('walking forward catches every ladder without aiming up and looking around stays attached', () => {
   for (const m of Object.values(maps))
     for (const l of m.ladders ?? [])
       for (const knife of [false, true]) {
         const p = runner(m.id, l, 1.17, knife)
         const lane = m.id + ' ' + l.name
+        p.pitch = knife ? -0.2 : 0
         const step = () => stepPlayer(p, 1, roomDefaults, knife)
-        // Each full-speed runner travels 1.12 m before looking up. A wall
-        // can stop them sooner. An open ladder must let them run through.
-        for (let i = 0; i < (knife ? 10 : 12); i++) step()
-        assert(!p.climbing && p.on, lane)
-        assert(label(p)?.includes(l.name), lane)
-        p.pitch = 0.56
+        for (let i = 0; i < 12 && !p.climbing; i++) step()
+        assert(p.climbing, lane)
+        p.yaw += Math.PI
+        p.pitch = -0.75
         const count = Math.ceil(((l.top - l.bottom) * 60) / 3.85)
         for (let t = 0; t < count + 12 && p.y < l.top; t++) step()
         assert(p.on && p.y === l.top, lane)
       }
 })
 
+test('angled approaches catch even on the last stride', () => {
+  for (const gap of [0.63, 0.12, 0.04])
+    for (const turn of [-0.82, 0.82]) {
+      const p = runner('highline', outer, gap)
+      p.yaw += turn
+      p.z += Math.sign(turn) * 0.35
+      p.vx = -Math.sin(p.yaw) * 5.6
+      p.vz = -Math.cos(p.yaw) * 5.6
+      move(p, 1)
+      assert(p.climbing)
+    }
+})
+
 test('give a running player time to react without reaching farther', () => {
   for (const knife of [false, true]) {
     const p = runner('highline', outer, 2.1, knife)
-    assert.equal(label(p), 'Signal bridge   /   Look up + W')
-    assert.match(label(p, null, true), /Look up \+ forward/)
+    assert.equal(label(p), 'Signal bridge   /   W to climb')
+    assert.match(label(p, null, true), /Forward to climb/)
     assert.equal(ladderAt(p), undefined)
-    assert.equal(label({ ...p, yaw: p.yaw + 0.45 }), undefined)
+    assert.equal(label({ ...p, yaw: p.yaw + 1.25 }), undefined)
     assert.equal(label({ ...p, on: false }), undefined)
+    p.pitch = -0.6
     for (let t = 0; t < 17; t++) stepPlayer(p, 1, roomDefaults, knife)
     assert(!p.climbing)
-    p.pitch = 0.49
+    p.pitch = 0
     for (let t = 0; t < 8; t++) {
       const predicted = JSON.parse(JSON.stringify(p))
       const { x, z } = p
@@ -69,15 +82,15 @@ test('give a running player time to react without reaching farther', () => {
 
 test('running through, dodging, jumping and approaching from behind stay free', () => {
   const p = runner('highline', outer, 0.8)
+  p.pitch = -0.6
   for (let i = 0; i < 14; i++) move(p, 1)
   assert(p.x < outer.x - 0.4 && p.y === outer.bottom && !p.climbing)
   for (const [k, patch] of [
     [1, { x: outer.x - 0.01 }],
-    [1, { yaw: p.yaw + 0.4 }],
-    [1, { vz: 2.1 }],
+    [1, { yaw: p.yaw + 1.2 }],
     [1, { vx: 1.2 }],
     [1, { on: false, vy: -0.2 }],
-    [1, { z: outer.z + 0.35 }],
+    [1, { z: outer.z + 0.55 }],
     [1 | 16, {}],
     [1 | 4, {}],
     [1 | 8, {}],

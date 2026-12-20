@@ -1,4 +1,4 @@
-# Breakline · 0.18.1
+# Breakline · 0.18.2
 
 **Performance update** · Practice prepares the weapon and target as the arena loads. Distant base characters retain their original movement and textures. Aiming through the scope restores the full model. Unchanged art and sound can stay in the browser cache across updates. Mac players can choose a smaller download for their chip or use the universal version.
 
@@ -25,7 +25,7 @@ Filter the arena cards by **Best for 1v1** through **Best for 4v4**. A filter le
 | 3v3 | Summit, Flare, Blackout, Noël |
 | 4v4 | Breakwater, Ridgeline, Freighter, Oil Rig |
 
-Choose a map and open **Tour** to explore before starting a room. Use the arrows to visit each stop, or choose **Aerial** on outdoor maps to orbit, zoom and jump to a numbered viewpoint. In play, look up and move forward at a ladder. Back up at the landing to descend. **Space** lets go.
+Choose a map and open **Tour** to explore before starting a room. Use the arrows to visit each stop, or choose **Aerial** on outdoor maps to orbit, zoom and jump to a numbered viewpoint. In play, face a ladder and hold forward to climb. Look down to walk through an open ladder or back up at the top to descend. **Space** lets go.
 
 **Practice from any of 92 stops.** Pick a number in **Tour**, then **Practice here**. Start with [the close target in the spa](https://breakline-west.onrender.com/?map=solstice&tour=2), [glass at the tide gauge](https://breakline-west.onrender.com/?map=spillway&tour=6) or [the view from the crane arm](https://breakline-west.onrender.com/?map=oilrig&tour=6&look=Ridge). Bring your equipped blades. Each stop has a different target path. **T** or the dummy button starts and stops it. To change stops, press **Esc** or **Menu**, open **Tour** and choose **Restart here**. This resets your hits, ammo and breakable cover. Joining a match returns both players to their regular starts.
 
@@ -106,7 +106,7 @@ After an elimination, follow a living teammate through their sights. Check their
 
 ### Below deck on Solstice
 
-Follow the brass rails down either outside staircase to the [engine room](https://breakline-west.onrender.com/?map=solstice&tour=6). Use the tool cabinets for cover or cut between the two diesels. A single melee hit opens the glass beside each ladder. Look up and move forward to climb through the [bow hatch](https://breakline-west.onrender.com/?map=solstice&tour=7) or its pool-side counterpart. Each exit comes up near the atrium. Listen for the change from metal footsteps to teak.
+Follow the brass rails down either outside staircase to the [engine room](https://breakline-west.onrender.com/?map=solstice&tour=6). Use the tool cabinets for cover or cut between the two diesels. A single melee hit opens the glass beside each ladder. Face the ladder and move forward to climb through the [bow hatch](https://breakline-west.onrender.com/?map=solstice&tour=7) or its pool-side counterpart. Each exit comes up near the atrium. Listen for the change from metal footsteps to teak.
 
 ### Watch the final play
 
@@ -195,7 +195,7 @@ For a solo game, open [Training → Bot drills → Capture the flag](https://bre
 
 Hold **Tab** in play or open **Scores** from the menu. Each row shows captures, pickups, carrier stops, kills and deaths. A stop goes to the opponent who takes down a carrier. On teams of two or more, **H**, middle-click or **Mark** calls out a position. A bot can cover the mark while its teammate runs for home.
 
-To play with friends, select **Flare**, then turn on **Capture the flag** before inviting players. The standard elimination rules stay available when the switch is off. The flag replaces armor on the service deck. The control room and the 14 m Crown are two levels above the objective. Take a ramp or face the ladder, look up and hold W. Touch the flag and return to your own pad, **A** for Alpha or **B** for Bravo.
+To play with friends, select **Flare**, then turn on **Capture the flag** before inviting players. The standard elimination rules stay available when the switch is off. The flag replaces armor on the service deck. The control room and the 14 m Crown are two levels above the objective. Take a ramp or face the ladder and hold W. Touch the flag and return to your own pad, **A** for Alpha or **B** for Bravo.
 
 A capture wins the round. Eliminations drop the flag, and players respawn after three seconds. A dropped flag returns to the tower after ten seconds. If time runs out without a capture, neither team scores.
 

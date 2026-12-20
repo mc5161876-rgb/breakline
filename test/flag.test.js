@@ -68,7 +68,7 @@ for (const n of [1, 2, 3, 4])
             seq: p.seq + 1,
             k: 1,
             yaw: Math.atan2(p.x - x, p.z - z),
-            pitch: 0,
+            pitch: -0.5, // Run under the control room ladder.
             life: p.life,
           })
           g.tick()

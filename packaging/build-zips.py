@@ -210,8 +210,8 @@ Blades > Undertow, save it and press 6 in the warmup. I inspects it.
 Each left click swings one blade. The next click uses the other hand.
 
 Play
-  WASD to move, Shift to walk, Space to jump. At a ladder, look up
-  and move forward. Back up to descend.
+  WASD to move, Shift to walk, Space to jump. Face a ladder and hold
+  forward to climb. Look down to pass underneath or back up to descend.
   B for Loadout, then 1 to 7 and Enter. During the round, press 1 for
   your primary, 2 for the Glock or 3 and 6 for your chosen blades.
   V for quick melee. Aim at a window to clear boards or shatter glass.
