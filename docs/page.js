@@ -23,24 +23,18 @@ const detected =
           : null
 const systems = {
   Windows: {
-    context: '64-bit · NVIDIA, AMD & Intel',
-    heading: 'Extract the ZIP',
     one: 'Right-click Breakline-Windows.zip and choose Extract All.',
     two: 'Double-click Play Breakline in the new folder. Keep its window open.',
     files:
       'In Downloads, right-click Breakline-Windows.zip and choose Extract All. Open the new folder. Double-click Play Breakline.cmd. Windows may hide the .cmd ending.',
   },
   Mac: {
-    context: 'Apple silicon & Intel',
-    heading: 'Unzip the download',
     one: 'Double-click Breakline-Mac.zip or open the folder if it’s already unzipped.',
     two: 'Double-click Play Breakline in the folder. Leave Terminal open.',
     files:
       'Open Downloads in Finder. If you see Breakline-Mac.zip, double-click it. Open the extracted folder and double-click Play Breakline.command. Both Intel and Apple silicon use the same download.',
   },
   Linux: {
-    context: 'x64 · NVIDIA, AMD & Intel',
-    heading: 'Extract the ZIP',
     one: 'Extract Breakline-Linux.zip and open the extracted folder in a terminal.',
     two: 'Run sh "Play Breakline.sh" in that folder. Keep the terminal open.',
     files:
@@ -54,8 +48,6 @@ function select(platform) {
   const data = systems[platform]
   primary.href = chosen.href
   byId('downloadLabel').textContent = 'Download for ' + platform
-  byId('context').textContent = data.context
-  byId('unzip').textContent = data.heading
   byId('step1').textContent = data.one
   byId('step2').textContent = data.two
   byId('files').textContent = data.files + ' Keep Play Breakline next to the Game folder.'
@@ -78,9 +70,9 @@ async function copyPage() {
   const link = new URL('./', location.href).href
   try {
     await navigator.clipboard.writeText(link)
-    byId('status').textContent = 'Link copied. Open it on the host computer.'
+    byId('status').textContent = 'Link copied. Open it on your computer.'
   } catch {
-    window.prompt('Copy this link and open it on the host computer.', link)
+    window.prompt('Copy this link and open it on your computer.', link)
   }
 }
 select(detected)
@@ -96,14 +88,13 @@ if (!chosen) {
   if (mobile || unsupported) {
     byId('getIcon').setAttribute('hidden', '')
     byId('copyIcon').removeAttribute('hidden')
-    byId('downloadLabel').textContent = 'Copy link for desktop'
-    byId('context').textContent = 'Play on a computer'
-    byId('other').textContent = 'All downloads'
-    document.querySelector('.intro').textContent =
-      'Open this page on a Windows PC, Mac or Linux computer to host. Only one friend needs to download.'
+    byId('downloadLabel').textContent = 'Copy page link'
+    byId('context').textContent = mobile
+      ? 'Free to play · Touch controls available'
+      : 'Free to play · WebGL 2 required'
   } else {
-    byId('context').textContent = 'Windows, Mac or Linux'
-    byId('other').hidden = true
+    byId('context').textContent = 'Free to play · Desktop and touch controls'
+    byId('other').hidden = false
   }
 }
 primary.addEventListener('click', (e) => {
@@ -130,6 +121,6 @@ for (const d of [platforms, guide]) {
       d.close()
   })
 }
-byId('help').onclick = () => guideFor('guest')
-byId('more').onclick = () => guideFor('privacy')
-for (const id of ['actions', 'help', 'more']) byId(id).hidden = false
+byId('help').onclick = () => guideFor('start')
+byId('more').onclick = () => guideFor('install')
+for (const id of ['actions', 'help', 'more', 'other']) byId(id).hidden = false

@@ -9,132 +9,153 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'"
     />
-    <title>Breakline · Host a match</title>
+    <title>Breakline · Play online</title>
     <meta
       name="description"
-      content="Host a private 1v1, 2v2, 3v3 or 4v4 on Windows, Mac or Linux. Friends join in Chrome."
+      content="Play private 1v1 to 4v4 matches across 15 arenas in your browser. Bring friends, practice solo or take on God Bot."
     />
-    <meta property="og:title" content="Breakline · Host a match" />
+    <meta property="og:title" content="Breakline · Play online" />
     <meta
       property="og:description"
-      content="Only the host needs the free download. Friends join by link."
+      content="Play in your browser. Invite friends to a private match, or go up against God Bot."
     />
-    <meta property="og:image" content="https://mc5161876-rgb.github.io/breakline/mercato.webp" />
+    <meta property="og:image" content="https://mc5161876-rgb.github.io/breakline/squad.webp" />
     <link rel="icon" href="mark.svg" />
     <link rel="preload" href="800-italic.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="mercato.webp" as="image" />
-    <link rel="stylesheet" href="page.css" />
-    <script defer src="page.js"></script>
+    <link rel="preload" href="squad.webp" as="image" />
+    <link rel="stylesheet" href="page.css?v=10" />
+    <script defer src="page.js?v=10"></script>
   </head>
   <body>
     <header>
-      <div class="brand">
+      <a class="brand" href="./" aria-label="Breakline home">
         <svg aria-hidden="true" viewBox="0 0 40 24">
           <path
             fill="currentColor"
             d="M0 24 10 0h7L7 24zm11 0L21 0h7L18 24zm11 0L32 0h7L29 24z"
           /></svg
-        >Breakline
-      </div>
-      <button type="button" id="help" aria-haspopup="dialog" hidden>
-        <svg aria-hidden="true" viewBox="0 0 24 24">
-          <circle cx="12" cy="12" r="9" />
-          <path d="M9 9a3 3 0 0 1 6 0c0 3-3 2-3 5m0 2v1" /></svg
-        >Help
-      </button>
+      ></a>
+      <nav aria-label="Game information">
+        <button id="help" type="button" aria-haspopup="dialog" hidden>How to play</button>
+        <button id="other" type="button" aria-haspopup="dialog" hidden>
+          All downloads
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+            <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
+          </svg>
+        </button>
+      </nav>
     </header>
     <main>
       <section class="hero" aria-labelledby="headline">
-        <p class="kicker">Free private matches</p>
-        <h1 id="headline">Host a <em>match</em></h1>
+        <div class="kicker">Private matches <i></i> 1v1 to 4v4</div>
+        <h1 id="headline">Breakline</h1>
         <p class="intro">
-          1v1 to 4v4. Only the host downloads.<br />Everyone else joins by link in Chrome.
+          Challenge your friends across 15 arenas.<br />Or go solo against God Bot.
         </p>
-        <div class="actions" id="actions" hidden>
-          <a class="primary" id="download" rel="noreferrer">
-            <svg id="getIcon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 2v13m-5-5 5 5 5-5M3 15v5h18v-5" />
+        <div class="actions">
+          <a
+            id="play"
+            class="button primary"
+            href="https://breakline-west.onrender.com/"
+            rel="noreferrer"
+          >
+            <svg width="24" height="24" fill="currentColor" aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M5 2.6V21.4L21 12Z" />
             </svg>
-            <svg id="copyIcon" viewBox="0 0 24 24" aria-hidden="true" hidden>
-              <path d="M9 9h12v12H9zM15 6V3H3v12h3" />
-            </svg>
-            <span id="downloadLabel">Choose your computer</span>
+            Play in browser
           </a>
-          <div class="under">
-            <span id="context"></span>
-            <button id="other" type="button" aria-haspopup="dialog">Other computers</button>
+          <div id="actions" hidden>
+            <a class="button secondary" id="download" rel="noreferrer">
+              <svg id="getIcon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 2v13m-5-5 5 5 5-5M3 15v5h18v-5" />
+              </svg>
+              <svg id="copyIcon" viewBox="0 0 24 24" aria-hidden="true" hidden>
+                <path d="M9 9h12v12H9zM15 6V3H3v12h3" />
+              </svg>
+              <span id="downloadLabel">Get the game</span>
+            </a>
           </div>
-          <p id="status" role="status"></p>
         </div>
+        <p class="under">
+          <span id="context">Free to play · No install needed</span>
+          <button id="more" hidden type="button" aria-haspopup="dialog">How to host</button>
+        </p>
+        <p id="status" role="status"></p>
         <noscript>
           <p class="intro">
             Download for
             <a
-              href="https://github.com/mc5161876-rgb/breakline/releases/download/v0.9.0/Breakline-Windows.zip"
+              href="https://github.com/mc5161876-rgb/breakline/releases/download/v0.10.0/Breakline-Windows.zip"
               >Windows</a
             >,
             <a
-              href="https://github.com/mc5161876-rgb/breakline/releases/download/v0.9.0/Breakline-Mac.zip"
+              href="https://github.com/mc5161876-rgb/breakline/releases/download/v0.10.0/Breakline-Mac.zip"
               >Mac</a
             >
             or
             <a
-              href="https://github.com/mc5161876-rgb/breakline/releases/download/v0.9.0/Breakline-Linux.zip"
+              href="https://github.com/mc5161876-rgb/breakline/releases/download/v0.10.0/Breakline-Linux.zip"
               >Linux</a
             >.
           </p>
         </noscript>
       </section>
-      <section aria-label="How to start a match" class="guide">
-        <ol>
-          <li>
-            <div>
-              <h2 id="unzip">Unzip the download</h2>
-              <p id="step1">Extract the whole ZIP on your computer.</p>
-            </div>
-          </li>
-          <li>
-            <div>
-              <h2>Open Play Breakline</h2>
-              <p id="step2">
-                Leave the window open. Your room opens automatically in your browser.
-              </p>
-            </div>
-          </li>
-          <li>
-            <div>
-              <h2>Send your invite</h2>
-              <p>
-                Pick a team size and map. Click <b>Copy link</b> and send it privately. Everyone clicks
-                <b>Ready up</b>.
-              </p>
-            </div>
-          </li>
-        </ol>
+      <section class="features" aria-labelledby="new">
+        <h2 id="new">New in 0.10.0</h2>
+        <div class="tiles">
+          <a href="https://breakline-west.onrender.com/?map=oilrig&amp;tour" rel="noreferrer">
+            <img src="rig.webp" alt="" width="1024" height="576" />
+            <span><small>Arena tour</small><b>Oil Rig</b></span
+            ><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 19 19 5M6 5h13v13" />
+            </svg>
+          </a>
+          <a
+            href="https://breakline-west.onrender.com/?map=solstice&amp;watch&amp;swing=Undertow"
+            rel="noreferrer"
+          >
+            <img src="undertow.webp" alt="" width="1280" height="720" />
+            <span><small>Blade preview</small><b>Undertow</b></span
+            ><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 19 19 5M6 5h13v13" />
+            </svg>
+          </a>
+          <a href="https://breakline-west.onrender.com/?customize" rel="noreferrer">
+            <img src="crew.webp" alt="" width="1280" height="720" />
+            <span><small>30 characters</small><b>Locker</b></span
+            ><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 19 19 5M6 5h13v13" />
+            </svg>
+          </a>
+        </div>
       </section>
     </main>
     <footer>
-      <span>Keep the host computer awake while playing.</span>
-      <span>Online play uses Cloudflare. <button id="more" hidden>How it works</button></span>
+      <span>Breakline · 0.10.0</span
+      ><a href="https://github.com/mc5161876-rgb/breakline/releases/tag/v0.10.0" rel="noreferrer"
+        >Release notes
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 19 19 5M6 5h13v13" /></svg
+      ></a>
     </footer>
     <dialog id="platforms" aria-labelledby="pick">
       <button class="close" aria-label="Close">×</button>
       <h2 id="pick">Choose your computer</h2>
-      <p>Choose the computer that will host the game.</p>
+      <p>To host from your own computer, choose a ZIP. For browser play, skip the download.</p>
       <div class="list">
         <a
           data-os="Windows"
-          href="https://github.com/mc5161876-rgb/breakline/releases/download/v0.9.0/Breakline-Windows.zip"
+          href="https://github.com/mc5161876-rgb/breakline/releases/download/v0.10.0/Breakline-Windows.zip"
           ><strong>Windows</strong><span>64-bit PC · NVIDIA, AMD or Intel graphics</span></a
         >
         <a
           data-os="Mac"
-          href="https://github.com/mc5161876-rgb/breakline/releases/download/v0.9.0/Breakline-Mac.zip"
+          href="https://github.com/mc5161876-rgb/breakline/releases/download/v0.10.0/Breakline-Mac.zip"
           ><strong>Mac</strong><span>Apple silicon and Intel · macOS 13.5+</span></a
         >
         <a
           data-os="Linux"
-          href="https://github.com/mc5161876-rgb/breakline/releases/download/v0.9.0/Breakline-Linux.zip"
+          href="https://github.com/mc5161876-rgb/breakline/releases/download/v0.10.0/Breakline-Linux.zip"
           ><strong>Linux</strong><span>64-bit PC · NVIDIA, AMD or Intel graphics</span></a
         >
       </div>
@@ -142,11 +163,40 @@
     <dialog id="guide" aria-labelledby="support">
       <button class="close" aria-label="Close">×</button>
       <h2 id="support">Game help</h2>
+      <details id="start">
+        <summary>Start a browser match</summary>
+        <p>
+          Choose <b>Play in browser</b>. The online server may take a minute to wake up. Choose your
+          team size and arena, then <b>Create room</b>. Use <b>Copy link</b> to invite friends
+          privately. Everyone clicks <b>Ready up</b> once the room is full.
+        </p>
+        <p>
+          Use <b>Locker</b> to change characters and weapons before you ready up. To play alone,
+          choose <b>Free practice</b>, <b>Training</b> or <b>God Bot</b>.
+        </p>
+      </details>
+      <details id="controls">
+        <summary>Controls and movement</summary>
+        <p>
+          <b>WASD</b> moves, <b>Shift</b> walks and <b>Space</b> jumps. Look up and move forward to
+          climb a ladder. Back up to descend. Click to fire, <b>R</b> to reload and <b>V</b> for
+          quick melee.
+        </p>
+        <p>
+          <b>B</b> opens the loadout. During play, <b>1</b> and <b>2</b> select guns, <b>3</b> and
+          <b>6</b> draw blades. Use <b>I</b> to inspect. Press <b>N</b> to browse emotes and
+          <b>G</b> to perform one.
+        </p>
+        <p>
+          Use a browser with WebGL 2. Desktop Chrome with a mouse and keyboard works best. Touch
+          controls appear on supported phones and tablets.
+        </p>
+      </details>
       <details id="guest">
         <summary>My friend is hosting</summary>
         <p>
-          Ask for their room link. Open it in desktop Chrome and click <b>Ready up</b>. You can skip
-          this download.
+          Ask for their room link. Open it in Chrome and click <b>Ready up</b>. You can skip this
+          download.
         </p>
       </details>
       <details>
@@ -157,6 +207,15 @@
           acceleration is enabled in Chrome and that your graphics driver is current.
         </p>
       </details>
+      <details id="install">
+        <summary>Host from a download</summary>
+        <p id="step1">Extract the whole ZIP on your computer.</p>
+        <p id="step2">Open Play Breakline in the extracted folder and leave its window open.</p>
+        <p>
+          Pick a map and team size, then select <b>Copy link</b> and share it privately. Keep the
+          host computer awake while you play.
+        </p>
+      </details>
       <details id="zip">
         <summary>I can't find Play Breakline</summary>
         <p id="files">
@@ -165,7 +224,7 @@
         </p>
       </details>
       <details>
-        <summary>The game is still starting</summary>
+        <summary>The downloaded game is still starting</summary>
         <p>
           Leave the launcher window open for a few minutes. The first launch downloads and verifies
           a connection helper. If your browser doesn't open, copy the address printed in the
@@ -175,8 +234,13 @@
       <details id="privacy">
         <summary>How does hosting work?</summary>
         <p>
-          The game runs on the host computer. A temporary Cloudflare connection carries game traffic
-          between the players. Anyone with the full invitation can open it. Keep it private.
+          The browser version runs on a shared server. Rooms and scores last for the session. A
+          server restart ends the match.
+        </p>
+        <p>
+          With a download, your computer hosts the game. A temporary Cloudflare connection carries
+          game traffic between the players. Anyone with the full invitation can open it. Keep it
+          private.
         </p>
         <p>
           Press <b>Ctrl+C</b> in the launcher window to stop hosting. Share the new invite next
@@ -186,14 +250,15 @@
       <details>
         <summary>A tab closed or I lost my connection</summary>
         <p>
-          Keep the launcher running. If the tab is open, let it reconnect. If it closed, reopen the
-          invite in the same browser profile within 60 seconds. The host can also reopen
+          If hosting from a download, keep the launcher running. If the tab is open, let it
+          reconnect. If it closed, reopen the invite in the same browser profile within 60 seconds.
+          The host can also reopen
           <strong>Play Breakline</strong>. All players can ready up again with the score intact.
           Returning in a new tab uses a temporary cookie that lasts two hours.
         </p>
       </details>
       <details>
-        <summary>How do I update?</summary>
+        <summary>How do I update a download?</summary>
         <p>
           After the match, open <strong>Game → Extras → Stop Online</strong>. Extract the new
           download into a fresh folder, open <strong>Play Breakline</strong> and share a new link.
