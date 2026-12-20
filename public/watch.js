@@ -456,7 +456,7 @@ export function characterPreview({ scene, sound, close, equip, hint, ringFirst }
     const before = lastAudioTick ?? tick - 0.0001
     const cross = (t) => before < t && tick >= t
     const style = previewGun()
-    const location = { space: acousticSpace(map, p), gain: pov ? 1 : 0.83, style }
+    const location = { wardrobe: draft.wardrobe, space: acousticSpace(map, p), gain: pov ? 1 : 0.83, style }
     previous ??=
       tick < 1
         ? { ...p, x: p.x - p.vx * dt, z: p.z - p.vz * dt, gait: 0 }

@@ -2127,7 +2127,7 @@ function drawSound(repeat = false) {
   // Scroll reversals can replace a choice partway through lowering. Seek
   // past the elapsed cloth rustle so both metal contacts stay on frame.
   const remaining = repeat ? 0 : Math.max(0, scene.view.raiseAt - performance.now())
-  sound.play('draw', { style, offset: Math.max(0, lowerMs - remaining) / 1000 })
+  sound.play('draw', { style, wardrobe: outfit.wardrobe, offset: Math.max(0, lowerMs - remaining) / 1000 })
 }
 function equipSlot(next, curved = scene.view.karambit) {
   quickStrike = null
@@ -2544,6 +2544,7 @@ function press(code, id = controls.action(code)) {
             : world.dataset.look === 'Tempest'
               ? 'inspectTempest'
               : 'inspectGun',
+        knife ? undefined : { style: world.dataset.look, wardrobe: outfit.wardrobe },
       )
   } else if (!knife && id === 'suppressor') {
     toggleSilencer()

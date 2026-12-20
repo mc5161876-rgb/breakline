@@ -35,6 +35,7 @@ test('a lobby reload reuses only the current build’s static game files', async
     'props.glb',
     'blade-passes.wav',
     'reload-foley.wav',
+    'skin-foley.wav',
     'wardrobe-portraits.jpg',
     'glove-portraits.jpg',
   ]) {

@@ -391,7 +391,7 @@ export function training({
     const style = pose.appearance?.style ?? 'Delta'
     lastShot = now
     const hit = run.fire(direction(pose))
-    sound.play('shot', { style, suppressed: pose.appearance?.suppressed, local: true })
+    sound.play('shot', { style, wardrobe: pose.appearance?.wardrobe, suppressed: pose.appearance?.suppressed, local: true })
     if (style === 'Spas' && mode !== 'switch') sound.play('cycle', { style }, sound.now() + 0.15)
     if (hit) {
       sound.play('hit')

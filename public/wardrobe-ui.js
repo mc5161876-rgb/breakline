@@ -6,6 +6,7 @@ import { localKits } from './locker-kits.js'
 import { rolePreview } from './role-preview.js'
 import { gloveStyles } from './glove-embroidery.js'
 import {
+  animatedFinishes,
   characterPoses,
   markings,
   outfitName,
@@ -50,6 +51,11 @@ const paintNames = {
   Pitlane: 'Racing stripes',
   Orchid: 'Orchid garden',
   Viper: 'Diamond scales',
+  'Void Bloom': 'Starfield and crystal shards',
+  Sunvault: 'Solar dial and ratchet',
+  'Sunvault II': 'Solar dial and air valve',
+  Riptide: 'Waves and sea spray',
+  'Death Knell': 'Ghost trails and iron chains',
 }
 const titleFor = (look) =>
   outfitName(look) ??
@@ -122,6 +128,22 @@ function facePaint() {
       ),
     ),
     'locker-marks',
+  )
+}
+function finishes(label, ids) {
+  return group(
+    label,
+    ids.map((id) =>
+      option(
+        'paint',
+        id,
+        id === 'Standard'
+          ? '<i aria-hidden="true" class="locker-stock"></i>'
+          : '<canvas width="256" height="144" aria-hidden="true"></canvas>',
+        paintNames[id],
+      ),
+    ),
+    'locker-cards',
   )
 }
 function group(label, choices, kind = '', hint = '') {
@@ -282,22 +304,13 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint, ringF
             <button id="locker-primary" aria-describedby="locker-primary-state"></button>
           </div>
         </div>
-        ${group(
-          'Gun finish',
-          wardrobeOptions.paint.map((id) =>
-            option(
-              'paint',
-              id,
-              id === 'Standard'
-                ? '<i aria-hidden="true" class="locker-stock"></i>'
-                : '<canvas width="256" height="144" aria-hidden="true"></canvas>',
-              paintNames[id],
-            ),
-          ),
-          'locker-cards',
+        ${finishes('Animated · Custom sounds', animatedFinishes)}
+        ${finishes(
+          'Classic finishes',
+          wardrobeOptions.paint.filter((id) => !animatedFinishes.includes(id)),
         )}
         <button id="locker-copy"></button>
-        <p>Finishes only change the look. Choose Set primary, then Save &amp; equip to switch guns.</p>
+        <p>Finishes preserve weapon stats. Choose Set primary, then Save &amp; equip to switch guns.</p>
       </div>
       <div class="locker-shelf" id="locker-Blades">
         ${bladesFor(false)}${bladesFor(true)}
@@ -617,7 +630,8 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint, ringF
     previewButton.textContent =
       tab === 'Blades' ? 'Inspect & swing' : prop() ? 'Inspect in hand' : 'Watch movement'
     const changed = kits.changed || primary !== originalPrimary
-    reset.disabled = firstCurved() === ringFirst() && !changed && JSON.stringify(saved) === JSON.stringify(draft)
+    reset.disabled =
+      firstCurved() === ringFirst() && !changed && JSON.stringify(saved) === JSON.stringify(draft)
     confirm.textContent = changed ? 'Save & equip' : 'Equip'
     confirm.toggleAttribute('data-pending', changed)
     if (tab === 'Kits') kits.update()

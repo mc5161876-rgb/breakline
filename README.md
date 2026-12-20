@@ -1,4 +1,6 @@
-# Breakline · 0.18.7
+# Breakline · 0.18.8
+
+**Animated gun finishes** · In **Locker → Guns**, choose Void Bloom, Sunvault, Sunvault II, Riptide or Death Knell. Pick a finish for one gun or apply it to all guns, then choose **Save & equip**. Each design has its own moving parts and sounds for drawing, firing, reloading and inspecting. Reduced motion keeps the finish still.
 
 **Performance update** · Practice prepares the weapon and target as the arena loads. Distant base characters retain their original movement and textures. Aiming through the scope restores the full model. Unchanged art and sound can stay in the browser cache across updates. Mac players can choose a smaller download for their chip or use the universal version.
 

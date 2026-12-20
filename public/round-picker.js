@@ -1,6 +1,6 @@
 import { assetUrl } from './asset-url.js'
 import { gearName, primaryChoices } from './gear-names.js'
-import { paintFor } from './wardrobe.js'
+import { finishSheet, paintFor } from './wardrobe.js'
 import { damageFor, quietRange, smgRange } from './balance.js'
 import {
   burstSize,
@@ -109,7 +109,7 @@ function finishCards(cards) {
               if (card.dataset.finish === finish) draw(card, i)
           }
           image.onerror = () => sheets.delete(finish)
-          image.src = assetUrl('./pick-finish-' + finish.toLowerCase() + '.webp')
+          image.src = assetUrl('./' + finishSheet(finish))
         }
       }
       draw(button, index)

@@ -69,6 +69,7 @@ async function mixReplay(frames, start, map, listenerSeat) {
       const appearance = frame.appearance[i]
       const location = {
         space,
+        ...(appearance?.wardrobe ? { wardrobe: appearance.wardrobe } : {}),
         style: p.sidearm ? 'Cove' : (appearance?.style ?? 'Delta'),
         ...(local ? {} : spatial(listener, p)),
       }

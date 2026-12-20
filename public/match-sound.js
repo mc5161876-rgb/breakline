@@ -295,6 +295,7 @@ export function matchSound(sound = createSound()) {
       const appearance = m.appearance?.[i]
       const location = {
         space,
+        ...(appearance?.wardrobe ? { wardrobe: appearance.wardrobe } : {}),
         style: p.sidearm ? 'Cove' : appearance?.style,
         ...(i === ear ? {} : spatial(listener, p)),
       }

@@ -1,3 +1,4 @@
+import { skinClip, skinReady } from './skin-sound.js'
 import { reloadClip, reloadReady, hasReloadFoley } from './reload-foley.js'
 import { drawTiming, lowerMs } from './draw-timing.js'
 import {
@@ -516,7 +517,7 @@ export function createSound(offlineContext) {
       }
       if (!offlineContext && context.state !== 'running') await context.resume()
       setAmbience(desiredMap)
-      await Promise.all([footstepsReady, passesReady, reloadReady])
+      await Promise.all([footstepsReady, passesReady, reloadReady, skinReady])
       return !!offlineContext || context.state === 'running'
     } catch {
       return false
@@ -533,6 +534,7 @@ export function createSound(offlineContext) {
       gain = 1,
       pan = 0,
       style,
+      wardrobe,
       suppressed = false,
       space,
       distance = 0,
@@ -616,7 +618,9 @@ export function createSound(offlineContext) {
       clips.set(key, clip)
     }
     const source = context.createBufferSource()
-    source.buffer = takeClip ?? clips.get(key)
+    source.buffer =
+      takeClip ??
+      skinClip(context, clips.get(key), wardrobe, name, style, suppressed, variation, empty)
     if (foot && !takeClip) source.playbackRate.value = 0.98 + Math.random() * 0.04
     if (
       !takeClip &&

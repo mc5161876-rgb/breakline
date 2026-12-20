@@ -7,6 +7,8 @@ import { blades } from '../public/blade-catalog.js'
 import { applyCosmetics, cosmetics, cosmeticsKey, readCosmetics } from '../public/cosmetics.js'
 import { activate, restoreGuest, snapshot, validateSettings } from '../public/profile-settings.js'
 import {
+  animatedFinishes,
+  finishSheet,
   markings,
   paintable,
   paintFor,
@@ -93,6 +95,33 @@ test('individual gun finishes round-trip independently and only whitelisted mode
   const restored = withFinish(look, 'Cove', 'Koi')
   assert.ok(!Object.hasOwn(restored, 'paintCove'))
   assert.equal(paintFor(restored, 'Cove'), 'Koi')
+})
+
+test('animated skins persist per gun and globally without changing the player', () => {
+  const game = new Game('canopy')
+  game.connect(0)
+  const original = structuredClone(game.players)
+  assert.deepEqual(animatedFinishes, [
+    'Void Bloom',
+    'Sunvault',
+    'Sunvault II',
+    'Riptide',
+    'Death Knell',
+  ])
+  assert.equal(new Set(animatedFinishes.map(finishSheet)).size, animatedFinishes.length)
+  for (const finish of animatedFinishes) {
+    assert.match(finishSheet(finish), /^pick-finish-[a-z]+\.webp$/)
+    const all = withFinish(marine.wardrobe, 'all', finish)
+    for (const id of [...paintable, 'Deagle', 'Tempest']) assert.equal(paintFor(all, id), finish)
+    for (const id of paintable) {
+      const kit = { ...marine, wardrobe: withFinish(marine.wardrobe, id, finish) }
+      assert.ok(validateSettings(saved(kit)))
+      game.input(0, put(kit))
+      assert.equal(paintFor(game.appearance[0].wardrobe, id), finish)
+      assert.deepEqual(withFinish(kit.wardrobe, 'all', finish), all)
+    }
+  }
+  assert.deepEqual(game.players, original)
 })
 
 test('every new character version and complexion survives the profile and room boundaries', () => {

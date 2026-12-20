@@ -3,7 +3,7 @@ import { armDirection } from './arm-direction.js'
 import { tether } from './blade-chain.js'
 import { griddy, griddyDistance, travelFraction } from './emotes.js'
 import { resetMechanism } from './blade-collection.js'
-import { paintGun } from './gun-finish.js'
+import { animateFinish, paintGun } from './gun-finish.js'
 import { resetMagazine } from './reload-grip.js'
 import { highHat, paintFor, rigIndex } from './wardrobe.js'
 
@@ -312,6 +312,7 @@ export function wardrobeStage(renderer, assets, actor) {
         paintGun(item.model, finish)
         lastPaint = finish
       }
+      if (gun) animateFinish(item.model, time, 0, 1, 0)
       lastModel = item.model
       center = 1.32
       props.position.y = center + 0.012 * Math.sin(phase)

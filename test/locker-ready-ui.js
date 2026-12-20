@@ -2,14 +2,14 @@ import assert from 'node:assert/strict'
 import { setup } from './browser.js'
 import { until } from './match-fixture.js'
 import { cosmetics, cosmeticsKey } from '../public/cosmetics.js'
-import { wardrobeOptions } from '../public/wardrobe.js'
+import { finishSheet, wardrobeOptions } from '../public/wardrobe.js'
 
 // Keep this offline even when run from a shell with deployment variables.
 delete process.env.SUPABASE_URL
 delete process.env.SUPABASE_PUBLISHABLE_KEY
 const { url, tab, done } = await setup({ friends: process.env.BREAKLINE_HOSTED_TEST === '1' })
 const paints = wardrobeOptions.paint.filter((name) => name !== 'Standard')
-const selected = (finish) => '#locker [data-field=paint][data-option=' + finish + ']'
+const selected = (finish) => '#locker [data-field=paint][data-option="' + finish + '"]'
 const delta = '[data-pick=Delta]'
 const card = delta + ' .pick-art[data-painted]'
 const saved = (p) => p.evaluate((key) => JSON.parse(localStorage.getItem(key)), cosmeticsKey)
@@ -96,7 +96,7 @@ try {
   assert.match(await host.innerText('#local[data-notice]'), /save kits/)
 
   // The other seat can commit a new look while the first is waiting.
-  await friend.paint('Eclipse')
+  await friend.paint('Death Knell')
   await friend.pick('#locker [data-tab=Kits]')
   await friend.pick('#locker [data-kit="1"] [data-save]')
   await host.click('#action')
@@ -107,7 +107,7 @@ try {
   await host.evaluate(() => document.getElementById('customize').click())
   assert(await host.isHidden('#locker'))
   await friend.pick('#locker-equip')
-  await until(() => host.state.appearance[1]?.wardrobe?.paintDelta === 'Eclipse')
+  await until(() => host.state.appearance[1]?.wardrobe?.paintDelta === 'Death Knell')
   const local = await saved(friend)
   assert.deepEqual(friend.kits.at(-1), { type: 'cosmetics', ...cosmetics(local) })
   assert.deepEqual(
@@ -121,7 +121,7 @@ try {
 
   await friend.pick('#open-loadout')
   await friend.waitForSelector(card)
-  assert.equal(await friend.textContent(delta + ' .pick-finish'), 'Eclipse')
+  assert.equal(await friend.textContent(delta + ' .pick-finish'), 'Death Knell')
   const loud = await image(friend)
   await friend.pick('#pick-silencer')
   assert((await image(friend)) !== loud)
@@ -137,16 +137,16 @@ try {
     await p.waitForSelector(card)
     assert(await p.isHidden('#customize'))
     assert(await p.isHidden('#local[data-notice]'))
-    assert.equal(await p.textContent(delta + ' .pick-finish'), p === host ? 'Koi' : 'Eclipse')
+    assert.equal(await p.textContent(delta + ' .pick-finish'), p === host ? 'Koi' : 'Death Knell')
     await p.pick('#pick-confirm')
   }
   await until(() => pair.every((p) => p.state.phase === 'live'))
   assert.equal(host.state.appearance[1].suppressed, true)
-  assert.equal(host.state.appearance[1].wardrobe.paintDelta, 'Eclipse')
+  assert.equal(host.state.appearance[1].wardrobe.paintDelta, 'Death Knell')
   assert.equal(friend.state.appearance[0].wardrobe.paintDelta, 'Koi')
 
   for (const paint of paints) {
-    const res = await fetch(new URL('./pick-finish-' + paint.toLowerCase() + '.webp', url))
+    const res = await fetch(new URL('./' + finishSheet(paint), url))
     assert.equal(res.status, 200)
     assert.equal(res.headers.get('content-type'), 'image/webp')
     const bytes = Buffer.from(await res.arrayBuffer())

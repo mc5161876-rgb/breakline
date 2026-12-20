@@ -13,6 +13,8 @@ let library, createSound
 try {
   globalThis.window = globalThis
   globalThis.fetch = (path) => {
+    if (path === './skin-foley.wav')
+      return Promise.resolve(new Response(readFileSync('public/skin-foley.wav')))
     if (path === './reload-foley.wav')
       return Promise.resolve(new Response(readFileSync('public/reload-foley.wav')))
     if (path === './blade-passes.wav')
@@ -34,6 +36,7 @@ function mixer(sampleRate = 48000) {
   const node = () => ({
     connect: (next) => next,
     gain: { setTargetAtTime() {} },
+    stop() {},
     start() {
       played.push(this.buffer)
     },
@@ -158,6 +161,41 @@ test('interleaving quiet cues preserves full voices and all contact random draws
         played.at(-1).getChannelData(),
         reference(context, action, 'wood', i).getChannelData(),
       )
+    }
+  }
+})
+
+test('five finish stems follow each gun without altering dry clips or timer lengths', async () => {
+  const paints = ['Void Bloom', 'Sunvault', 'Sunvault II', 'Riptide', 'Death Knell']
+  for (const style of [...styles, 'Spas', 'Deagle', 'Tempest']) {
+    const inspect =
+      style === 'Cove' ? 'inspectHandgun' : style === 'Tempest' ? 'inspectTempest' : 'inspectGun'
+    const actions = ['shot', 'draw', inspect, 'reload']
+    const groups = actions.map(() => [])
+    const { sound, played } = mixer(44100)
+    assert(await sound.unlock())
+    for (const finish of ['Standard', ...paints, 'Standard']) {
+      played.length = 0
+      for (const [i, name] of actions.entries()) {
+        sound.play(name, { style, wardrobe: { paint: 'Void Bloom', ['paint' + style]: finish } })
+        assert.equal(played.length, i + 1)
+        groups[i].push(played[i].getChannelData())
+      }
+      // Cycle back to the same dry take.
+      for (let j = 1; j < (style === 'Spas' ? 6 : 4); j++) sound.play('shot', { style })
+    }
+    for (const [i, group] of groups.entries()) {
+      const dry = group[0]
+      assert(group.pop() === dry)
+      for (const [j, clip] of group.entries()) {
+        assert.equal(clip.length, dry.length)
+        assert(clip.every(Number.isFinite))
+        for (let k = 0; k < j; k++)
+          assert(
+            !Buffer.from(clip.buffer).equals(Buffer.from(group[k].buffer)),
+            style + ' ' + actions[i] + ' ' + paints[j - 1],
+          )
+      }
     }
   }
 })

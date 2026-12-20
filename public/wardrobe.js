@@ -1,5 +1,11 @@
 import { primaryChoices } from './gear-names.js'
 
+export const animatedFinishes = ['Void Bloom', 'Sunvault', 'Sunvault II', 'Riptide', 'Death Knell']
+
+// Keep hosted sheet names inside the same letters-only allowlist as the original set.
+export const finishSheet = (name) =>
+  'pick-finish-' + name.replaceAll(' ', '').toLowerCase() + '.webp'
+
 // Shared by the room, local preferences, replay and the fitting room. Clients
 // send only catalog IDs. A stale field falls back independently of the others.
 export const wardrobeOptions = {
@@ -44,6 +50,7 @@ export const wardrobeOptions = {
     'Pitlane',
     'Orchid',
     'Viper',
+    ...animatedFinishes,
   ],
 }
 

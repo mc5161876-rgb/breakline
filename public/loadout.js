@@ -7,7 +7,7 @@ import { dress, dressHands } from './outfit.js'
 import { rolledHands, shortSleeves } from './wristband.js'
 import { rimLight } from './outfit-gear.js'
 import { paintFor, rigIndex, sanitizeWardrobe } from './wardrobe.js'
-import { paintGun } from './gun-finish.js'
+import { animateFinish, paintGun } from './gun-finish.js'
 import {
   checkGrip,
   cellGrip,
@@ -444,7 +444,12 @@ export function actor(scene, assets, teamSeat, configure) {
       shadowKey.y !== p.y ||
       shadowKey.z !== p.z ||
       shadowKey.w !== p.yaw
-    if (!changed) return false
+    if (!changed) {
+      // An idle actor can still have a moving finish. Leave the shadow cache intact.
+      if (!p.knife && !p.utility && look && paint !== 'Standard')
+        animateFinish(equipment.getObjectByName(look), now, p.kick, p.reloadProgress)
+      return false
+    }
     shadowKey.set(p.x, p.y, p.z, p.yaw)
     wasMoving = moving
     prevCrouch = p.crouch
@@ -482,18 +487,18 @@ export function actor(scene, assets, teamSeat, configure) {
     for (const item of equipment.children) {
       item.visible = item.name === look
       if (item.visible && !p.knife && !p.utility) {
+        if (repaint) paintGun(item, paint)
+        animateFinish(item, now, p.kick, p.reloadProgress)
         if (item.name === 'Tempest') continue
         if (item.name === 'Cove' || item.name === 'Deagle') {
           const ammo = item.name === 'Cove' ? (p.handgunAmmo ?? p.ammo) : p.ammo
           if (item.name === 'Cove') {
-            if (repaint) paintGun(item, paint)
             item.getObjectByName('Cove_End').visible = end
           }
           const t = p.reloadProgress ?? 1
           pistolAction(item, p.kick || 0, ammo, motion(t).dip, t)
           continue
         }
-        if (repaint) paintGun(item, paint)
         if (item.name === 'Spas') {
           cycle = spasAction(
             item,
@@ -846,6 +851,7 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
         stormFlash = glowSprite(true)
         stormFlash.visible = false
         props.add(storm.root)
+        paintGun(storm.root, paintFor(wardrobe, name))
         group.add(stormFlash)
       }
       current = -2
@@ -858,6 +864,7 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
         pistol = { root: assets.gold(), front: muzzle.z }
         pistol.root.visible = false
         props.add(pistol.root)
+        paintGun(pistol.root, paintFor(wardrobe, name))
       }
       current = -1
       suppressed = false
@@ -927,7 +934,9 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
       dressHands(hands, next)
       dressHands(guestHands, next)
     }
-    for (const { root } of models) {
+    for (const model of [...models, pistol, storm]) {
+      if (!model) continue
+      const { root } = model
       const finish = paintFor(next, root.name)
       if (finish !== paintFor(wardrobe, root.name)) paintGun(root, finish)
     }
@@ -1293,6 +1302,7 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
         group.rotation.y -= (sidearm || gold ? 0.21 : 0.115) * turn * offset
         group.position.x += 0.24 * turn * offset
       }
+      animateFinish(item, now, kick, t, inspection?.lift)
       if (model.handle) model.handle.position.z = 0
       if (chamber) {
         drawCarry.weight = 0

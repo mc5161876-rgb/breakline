@@ -1,3 +1,5 @@
+import { reactivePaint, reactiveSample } from './reactive-finish.js'
+export { animateFinish } from './reactive-finish.js'
 import * as T from './three.js'
 import { refinish } from './outfit.js'
 import { lacquer } from './lacquer.js'
@@ -309,7 +311,7 @@ export function finishSample(canvas, paint) {
   const c = canvas.getContext('2d')
   const scale = canvas.height / height
   c.setTransform(scale, 0, 0, scale, (canvas.width - scale * width) / 2, 0)
-  print(c, paint)
+  if (!reactiveSample(c, paint)) print(c, paint)
 }
 
 function finishTexture(paint) {
@@ -354,6 +356,7 @@ const film = `
 // Only the lacquerable substrate takes paint. The glass, exposed edges,
 // cartridges, screws and original wear pass stay readable through the coat.
 export function paintGun(root, paint = 'Standard') {
+  if (reactivePaint(root, paint)) return
   if (root.name === 'Deagle' || root.name === 'Tempest') return
   const handgun = root.name === 'Cove'
   root.traverse((o) => {

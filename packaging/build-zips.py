@@ -47,7 +47,7 @@ ENTRY_POINTS = ('server.js', 'online.js', 'desktop.js', 'tunnel-client.js')
 ROOT_JS = re.compile(r'[A-Za-z0-9_-]+\.js')
 LOCAL_IMPORT = re.compile(r"""(?:\bfrom\s+|\bimport\s*(?:\(\s*)?)['"](\./[^'"]+\.js)['"]""")
 PUBLIC = re.compile(r'(?:index\.html|[a-z0-9_-]+\.(?:js|css|png|glb)|pick-finish-[a-z]+\.webp|'
-                    r'ridge-(?:grass|trail|granite)\.jpg|(?:wardrobe|glove)-portraits\.jpg|(?:footsteps|blade-passes|reload-foley)\.wav|'
+                    r'ridge-(?:grass|trail|granite)\.jpg|(?:wardrobe|glove)-portraits\.jpg|(?:footsteps|blade-passes|reload-foley|skin-foley)\.wav|'
                     r'(?:kit-shading|actor-detail)\.bin|'
                     r'ambience-(?:highline|mercato|spillway)\.m4a)')
 EXCLUDE = re.compile(r'^(?:listen|review|test|fixture|debug|bench|sample|qa)(?:[._-]|$)', re.I)
@@ -93,7 +93,7 @@ def source_files(source):
             key = 'public/' + item.name
             files[key] = file_at(source, key)
     for key in ('public/index.html', 'public/client.js', 'public/build.js', 'public/footsteps.wav',
-                'public/blade-passes.wav', 'public/reload-foley.wav', 'public/wardrobe-portraits.jpg', 'public/glove-portraits.jpg',
+                'public/blade-passes.wav', 'public/reload-foley.wav', 'public/skin-foley.wav', 'public/wardrobe-portraits.jpg', 'public/glove-portraits.jpg',
                 'public/kit-shading.bin', 'public/actor-detail.bin'):
         if key not in files:
             raise ValueError(f'Missing {key}')
