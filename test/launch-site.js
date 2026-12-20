@@ -82,7 +82,7 @@ try {
     'https://breakline-west.onrender.com/',
   )
   const host = await p.getAttribute('#play', 'href')
-  assert.equal(await p.getAttribute('a.tour', 'href'), host + '?map=freighter&tour=6')
+  assert.equal(await p.getAttribute('a.tour', 'href'), host + '?map=flare&tour=8')
   assert.deepEqual(
     await p.locator('.tiles a').evaluateAll((items) => items.map((item) => item.href)),
     [
