@@ -151,7 +151,7 @@ function terrain(scene, mapId) {
     // At grazing angles a fixed 24 cm probe can start below a raised rail.
     // Allow up to 4 cm of relief (the highest clips are 34.5 mm), only on
     // ground contacts. Keep the local search bounded across the longest map.
-    const floor = p.y < 0.001
+    const floor = Math.abs(p.y) < 0.001
     const reach =
       floor && ray.direction.y < 0 ? Math.max(0.24, Math.min(1.2, -0.04 / ray.direction.y)) : 0.24
     const radius = Math.max(0.4, reach)
@@ -364,7 +364,7 @@ export function impactFX(scene, onImpact) {
     if (face === 'stone' && normal.y > 0.9) {
       const floor = footing(id, {
         x: origin.x,
-        y: hit.point[1] < 0.04 ? 0 : hit.point[1],
+        y: Math.abs(hit.point[1]) < 0.04 ? 0 : hit.point[1],
         z: origin.z,
       })
       if (floor === 'snow' || floor === 'gravel' || floor === 'tile') material = floor

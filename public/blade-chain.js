@@ -5,7 +5,7 @@ const vector = () => new T.Vector3()
 // Draw real interleaving links in one call. Solve for the sag that preserves
 // the chain length, then walk equal distances along the arc. Sampling from
 // current attachment points makes scrubbing a replay deterministic.
-export function tether(scale = 1) {
+export function tether(scale = 1, guides) {
   const count = 49,
     samples = 74
   const geometry = new T.TorusGeometry(0.064, 0.0165, 6, 16).scale(1.68, 1, 1)
@@ -41,7 +41,13 @@ export function tether(scale = 1) {
       .set(0.47 * direction.y, -direction.x, 0.18 * direction.z)
       .normalize()
       .multiplyScalar(1.88 * wave)
-    const length = Math.max(a.distanceTo(b) + 0.26 * scale * uncoil, (7.92 + 0.72 * uncoil) * scale)
+    // Narrow inspections move the grips apart in depth to fit the frame.
+    // Ease into a taut line there so one link never jumps a wrist's width.
+    const straight = a.distanceTo(b) + 0.26 * scale * uncoil
+    const rest = (7.92 + 0.72 * uncoil) * scale
+    const blend = guides?.blend
+    const spare = blend ? Math.max(0, blend - Math.abs(straight - rest)) ** 2 / (4 * blend) : 0
+    const length = Math.max(straight, rest) + spare
     function trace(sag) {
       let distance = 0
       for (let i = 0; i <= samples; i++) {
@@ -64,7 +70,21 @@ export function tether(scale = 1) {
       if (trace(mid) < length) low = mid
       else high = mid
     }
-    const spacing = trace((low + high) / 2) / count
+    let distance = trace((low + high) / 2)
+    // Bend the two ends after solving the sag, then space links along
+    // the corrected arc. Feeding the bend into the solver makes it snap.
+    if (guides) {
+      for (let i = 1; i < 29; i++) {
+        guides.right.clear(points[i], a, i)
+        guides.left.clear(points[samples - i], b, i)
+      }
+      distance = 0
+      for (let i = 1; i <= samples; i++) {
+        distance += points[i].distanceTo(points[i - 1])
+        distances[i] = distance
+      }
+    }
+    const spacing = distance / count
     size.set(spacing / 0.166, scale, scale)
     for (let i = 0, j = 1; i < count; i++) {
       const at = (i + 0.5) * spacing
@@ -169,4 +189,46 @@ export function worldPair(body, right, socket) {
     )
   }
   return { prepare, pose }
+}
+
+// A local clearance envelope for the closed fist and the triangular
+// prong above the handle. Rotate it with the knife and the support hand's
+// change of grip, keeping the slack on the outside of each set of fingers.
+export function gripGuide(mirror = false) {
+  const axis = vector(),
+    free = vector(),
+    v = vector()
+  const ease = T.MathUtils.smoothstep
+  let scale = 1
+  function place(item, holder, forward = 0) {
+    axis.set(0, 0, 1).applyQuaternion(item.quaternion).applyQuaternion(holder.quaternion)
+    const spin = forward * Math.PI
+    free
+      .set(Math.sin(spin), Math.cos(spin), 0)
+      .applyQuaternion(item.quaternion)
+      .applyQuaternion(holder.quaternion)
+    scale = Math.abs(item.scale.z)
+    if (mirror) {
+      axis.x *= -1
+      free.x *= -1
+    }
+  }
+  function clear(point, anchor, i) {
+    v.subVectors(point, anchor).multiplyScalar(1 / scale)
+    const along = v.dot(axis)
+    if (along <= 0) return
+    const r = v.length()
+    if (r > 4.61 || r < 0.001) return
+    const y = v.dot(free)
+    const x2 = r * r - along * along - y * y
+    const turn = ease(along / r, 0.025, 0.65)
+    const lift = ease(y / r, -0.78, -0.14)
+    const wrap = ease(r, 0, 0.36)
+    const fade = scale * turn * (1 - ease(i, 19, 29)) * (1 - ease(r, 3.09, 4.61))
+    const heel = ease(along, 0.69, 1.69) * (1 - ease(along, 1.9, 4.01)) * (1 - ease(x2, 0.03, 1.45))
+    const rise = lift * Math.max(0, 0.45 * wrap + 0.627 * heel - y)
+    const pull = 0.256 * wrap * (1 - ease(r, 0.31, 1.24))
+    point.addScaledVector(free, fade * rise).addScaledVector(axis, -fade * pull)
+  }
+  return { place, clear }
 }

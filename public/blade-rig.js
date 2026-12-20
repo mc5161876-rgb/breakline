@@ -1,7 +1,7 @@
 import * as T from './three.js'
 import { bindGeometry, sleeve } from './blade-arm.js'
 import { reflections } from './blade-glints.js'
-import { knot, tether } from './blade-chain.js'
+import { gripGuide, knot, tether } from './blade-chain.js'
 import { slashes, tideCuts } from './blade-slash.js'
 
 const v = () => new T.Vector3()
@@ -452,7 +452,8 @@ export function pairedGrip(group, item) {
   const streak = linked ? null : group.getObjectByName('Afterimage')
   const reflected = streak?.clone()
   if (reflected) virtual.add(reflected)
-  const { chain, hang } = linked ? tether() : {}
+  const guides = linked && { right: gripGuide(), left: gripGuide(true), blend: 0 }
+  const { chain, hang } = linked ? tether(1, guides) : {}
   mirror.scale.x = -1
   mirror.add(virtual)
   virtual.add(partner)
@@ -560,6 +561,8 @@ export function pairedGrip(group, item) {
       reflected.scale.copy(partner.scale)
       return
     }
+    guides.right.place(item, group)
+    guides.left.place(partner, virtual, forward)
     knot(item, group, a)
     knot(partner, virtual, b)
     b.x *= -1
@@ -572,6 +575,10 @@ export function pairedGrip(group, item) {
     const curl =
       0.33 * (T.MathUtils.smoothstep(t, 0.097, 0.346) - T.MathUtils.smoothstep(t, 0.382, 0.706))
     const ease = T.MathUtils.smoothstep
+    // Sweep the returning loop outside the left cuff during the toss.
+    const narrow = 1 - ease(offset, 0.4, 0.66)
+    guides.blend = 6 * narrow * ease(track[12], 0, 0.11)
+    const drift = 0.36 * narrow * (ease(flight, 0.38, 0.56) - ease(flight, 0.75, 0.96))
     const settle =
       (reverse ? 0.86 : 0.64) * (ease(t, 0.348, 0.627) - ease(t, 0.808, 1.252)) +
       (reverse ? 0.64 : 0.86) * carry * (1 - ease(prior + t, 0.808, 1.252))
@@ -579,7 +586,7 @@ export function pairedGrip(group, item) {
       a,
       b,
       focus + carry + 0.9 * pull,
-      sway + (reverse ? 0.97 : 0) * settle,
+      sway + drift + (reverse ? 0.97 : 0) * settle,
       world,
       curl * (reverse ? -1 : 1),
       settle,

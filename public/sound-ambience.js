@@ -106,7 +106,7 @@ function ambienceSource(space) {
   if (space === 'flare' || space === 'gallery') return 'highline'
   if (space === 'summit' || space === 'underpass') return 'highline'
   if (space === 'freighter' || space === 'oilrig' || space === 'solstice') return 'spillway'
-  if (space === 'breakwater') return 'spillway'
+  if (space === 'breakwater' || space === 'machinery') return 'spillway'
   return space === 'arcade' ? 'mercato' : space
 }
 
@@ -164,6 +164,13 @@ const resonances = {
     [91.66, 0.00093, 0.0833, 0.23],
     [137.05, 0.00042, 0.179, 0.35],
     [225.92, 0.00024, 0.069, 0.44],
+  ],
+  // Same shafts as the promenade with the wash lost through the hull.
+  machinery: [
+    [48.6, 0.0036, 0.093, 0.23],
+    [97.4, 0.003, 0.059, 0.34],
+    [144.9, 0.0018, 0.147, 0.41],
+    [194.7, 0.00082, 0.23, 0.56],
   ],
   ship: [
     [48.6, 0.00153, 0.093, 0.23],
@@ -390,11 +397,15 @@ export function ambience(context, mix) {
     const map = ambienceSource(space)
     const now = context.currentTime
     const covered = space === 'gallery' || space === 'arcade' || space === 'underpass'
-    const level = covered ? 0.4 : space === 'oilrig' ? 0.73 : 1
+    const level = space === 'machinery' ? 0.55 : covered ? 0.4 : space === 'oilrig' ? 0.73 : 1
     // Sharing a recording does not imply sharing an acoustic environment.
     // Leaving the rig must retire its birds and motors, even for another ship.
     const profile =
-      space === 'solstice' || space === 'freighter' ? 'ship' : space === 'oilrig' ? space : map
+      space === 'solstice' || space === 'freighter'
+        ? 'ship'
+        : space === 'oilrig' || space === 'machinery'
+          ? space
+          : map
     if (playing && playing.map === map && playing.profile === profile) {
       playing.space = space
       playing.fade.gain.setTargetAtTime(level, now, 0.16)

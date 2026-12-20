@@ -1,4 +1,4 @@
-// Paired downward latches identify the five kinds of protective cover.
+// Paired downward latches identify reinforced cover.
 // Mark both approaches with the same silhouette, even without color.
 const sides = [-1, 1]
 const ink = 0x19272c
@@ -78,27 +78,31 @@ export function coverRail(k, { x, y, z, w, d, h }, style) {
                 s * 0.38,
               )
         }
-        for (const s of sides) {
-          const a = s * (w / 2 - 0.24)
-          box(a, -0.142, lip + 0.008, 0.286, 0.279, 0.035, ink, 'steel')
-          box(a, -0.14, lip + 0.027, 0.247, 0.24, 0.012, latch, 'steel')
-          for (const dir of sides)
-            for (const y of [-0.181, -0.104])
-              box(
-                a + dir * 0.045,
-                y,
-                lip + 0.035,
-                0.118,
-                0.034,
-                0.007,
-                reflector,
-                'grain',
-                0,
-                0,
-                dir * 0.48,
-              )
-        }
+        latches(box, w, lip, latch, reflector)
       })
     }
   })
+}
+
+export function latches(box, w, lip, latch, reflector) {
+  for (const s of sides) {
+    const a = s * (w / 2 - 0.24)
+    box(a, -0.142, lip + 0.008, 0.286, 0.279, 0.035, ink, 'steel')
+    box(a, -0.14, lip + 0.027, 0.247, 0.24, 0.012, latch, 'steel')
+    for (const dir of sides)
+      for (const y of [-0.181, -0.104])
+        box(
+          a + dir * 0.045,
+          y,
+          lip + 0.035,
+          0.118,
+          0.034,
+          0.007,
+          reflector,
+          'grain',
+          0,
+          0,
+          dir * 0.48,
+        )
+  }
 }

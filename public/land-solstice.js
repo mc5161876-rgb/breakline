@@ -1,3 +1,4 @@
+import { engineScenery, plantDisplay } from './land-engine.js'
 import { printAtlas } from './land-prints.js'
 import * as T from './three.js'
 import { poolWater, schools } from './solstice-lights.js'
@@ -77,9 +78,21 @@ function hullPath() {
   p.bezierCurveTo(12.52, 32, 7.5, 37, 0, 38)
   return p
 }
+// Shape space runs towards the bow. Holes here and in the deck
+// triangles must stay aligned with the four playable openings.
+function cut({ x, z, w, d }) {
+  const path = new T.Path()
+  path.moveTo(x - w / 2, -z - d / 2)
+  path.lineTo(x - w / 2, -z + d / 2)
+  path.lineTo(x + w / 2, -z + d / 2)
+  path.lineTo(x + w / 2, -z - d / 2)
+  path.closePath()
+  return path
+}
 function hull(k, scene, map) {
   const { add, box, pipe } = k,
     shape = hullPath()
+  shape.holes.push(cut({ x: 0, z: 0, w: 22.8, d: 35 }))
   for (const [y, h, scale, c] of [
     [-3.88, 1.88, 0.966, navy],
     [-2, 0.34, 0.978, pearl],
@@ -89,6 +102,7 @@ function hull(k, scene, map) {
     [-0.06, 0.047, 1, gold],
   ])
     add(shell(shape, h, 0.008), 0, y, 0, scale, 1, scale, c)
+  shape.holes = map.openings.map(cut)
   const c = canvas(1024, 2048),
     random = seeded(911)
   c.fillStyle = '#604631'
@@ -123,7 +137,7 @@ function hull(k, scene, map) {
   }
   // Ambient occlusion under furniture stays put when sunlight moves.
   for (const b of map.boxes) {
-    if (b.y > 0 || b.material === 'railing') continue
+    if (b.y !== 0 || b.material === 'railing') continue
     c.save()
     c.translate(b.x, b.z)
     c.scale(b.w / 2 + 0.52, b.d / 2 + 0.52)
@@ -1004,10 +1018,12 @@ function entrances(k, aft, plaque, display) {
 
 export function solsticeScenery(k, map, scene, clock = { value: 0 }) {
   const glass = glazing(scene),
-    screens = printAtlas(k, { chart, solar, shoal, radar })
+    screens = printAtlas(k, { chart, solar, shoal, radar, plant: plantDisplay })
   hull(k, scene, map)
   rails(k)
+  engineScenery(k, map, screens.display)
   for (const b of map.boxes) {
+    if (b.lower) continue
     switch (b.material) {
       case 'railing':
         break

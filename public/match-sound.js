@@ -13,6 +13,7 @@ const bridges = new Map(
   Object.values(maps).map((m) => [m.id, m.boxes.find((b) => b.material === 'bridge')]),
 )
 export function acousticSpace(map, listener) {
+  if (map === 'solstice' && listener.y < -1.18) return 'machinery'
   const bridge = bridges.get(map)
   if (
     bridge &&
@@ -86,7 +87,7 @@ export function timberBreach(map, player, previous) {
 
 // Active fields remain stationary and ordered. Match each once, so a
 // second activation in the same spot is audible even with identical slots.
-function activations(current, previous) {
+export function activations(current, previous) {
   if (!current?.length) return []
   const old = previous?.filter((e) => e.active) ?? []
   return current.filter((e) => {

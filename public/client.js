@@ -92,7 +92,9 @@ const pilot = baseline
       console.warn('Cover unavailable, using blockout.', err)
       return null
     })
-let mapId = validMap(query.get('map')) ? query.get('map') : 'spillway'
+// An explicit map link or arena click wins over a remembered bot drill.
+let selectedArena = validMap(query.get('map')) ? query.get('map') : null
+let mapId = selectedArena ?? 'spillway'
 let views = viewsFor(mapId)
 const loadoutKey = 'breakline.loadout'
 let favorite
@@ -351,7 +353,7 @@ const trainer = training({
   },
 })
 $('training').onclick = () => {
-  if (!room && !state && !socket && !picking) trainer.open(mapId)
+  if (!room && !state && !socket && !picking) trainer.open(selectedArena)
 }
 // A flag duel, like a team game, needs independent fall animations while
 // the clock and any surviving players continue moving.
@@ -516,16 +518,28 @@ const watch = characterPreview({
 const replay = challengeReplay({ scene, world, close: closeReplay })
 function closeReplay() {
   replay.hide()
+  dirty = true
   display()
   $('open-replay').focus({ preventScroll: true })
 }
 $('open-replay').onclick = () => {
-  if (!connected || !finishedFrame || !replay.available || picking) return
+  if (
+    !connected ||
+    state?.phase !== 'match' ||
+    state.ready[me] ||
+    readyAt !== null ||
+    (state.challenge && !finishedFrame) ||
+    !replay.available ||
+    picking
+  )
+    return
   replay.open(me)
   display()
 }
-function closeWatch() {
+function closeWatch(primary) {
   watch.hide()
+  // Use the same readiness gate, silencer rules and persistence as Loadout.
+  if (primary) choosePrimary(primary)
   dirty = true
   display()
   $(previewButton).focus({ preventScroll: true })
@@ -635,7 +649,8 @@ for (const b of $('maps').children)
   b.onclick = () => {
     if (state) send({ type: 'map', map: b.dataset.map, epoch: state.epoch })
     else {
-      setMap(b.dataset.map)
+      selectedArena = b.dataset.map
+      setMap(selectedArena)
       const url = new URL(location.href)
       url.searchParams.set('map', mapId)
       history.replaceState(history.state, '', url)
@@ -813,8 +828,11 @@ function display() {
   $('training-tab').hidden = !(hostAlone && connected && !s.practice)
   if (!$('training-tab').hidden) $('training-tab').href = '?training&map=' + mapId
   $('challenge').hidden = !onStart
-  $('record').hidden = !s?.challenge || phase !== 'match'
-  $('open-replay').hidden = !connected || !finishedFrame || !replay.available
+  const hasReplay = connected && replay.available && phase === 'match' && !voted
+  $('record').hidden = phase !== 'match' || (!s?.challenge && !hasReplay)
+  $('open-replay').hidden = !hasReplay || (s?.challenge && !finishedFrame)
+  $('save-result').hidden = !s?.challenge
+  if (!s?.challenge && hasReplay) $('record').firstElementChild.textContent = 'Final play'
   $('utility-rule').hidden = $('kit-actions').hidden || phase === 'countdown' || !!s?.challenge
   $('open-tour').hidden = !onStart && !canPracticeTour()
   if (tour.active && $('open-tour').hidden) tour.close()
@@ -1509,6 +1527,12 @@ function update(m, firstSnapshot) {
   const p = m.players[me],
     old = state,
     arrived = performance.now()
+  // A departing opponent can change the epoch to clear rematch votes.
+  // Let an open export keep the original kit and timeline until it finishes.
+  if (replay.active && old?.phase === 'match' && m.phase === 'match' && !firstSnapshot) {
+    state = m
+    return
+  }
   const watching = squad.watching
   const newLife = respawns(m) && old?.epoch === m.epoch && old.players[me].life !== p.life
   if (m.epoch !== old?.epoch || newLife || (!p.hp && old?.players[me].hp)) {
@@ -3053,7 +3077,7 @@ if (room) connect()
 else if (quickStart) connect(true)
 else {
   display()
-  if (query.has('training')) trainer.open(mapId, query.get('training'))
+  if (query.has('training')) trainer.open(selectedArena, query.get('training'))
   else if (query.has('challenge')) $('challenge').focus()
   else if (query.has('emotes') && scene.view) openEmotes()
   else if (query.has('customize') && scene.view) $('customize').click()

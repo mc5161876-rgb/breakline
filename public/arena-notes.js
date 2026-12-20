@@ -100,12 +100,14 @@ export const arenaNotes = {
     'Pass left of the cocoa stall for the tree or head right to the train.',
   ],
   solstice: [
-    'Cut through the yacht or take the outside decks around the atrium.',
+    'Take the sky lounge, cross the promenade or slip below deck by the engines.',
     'Climb both ladders in a row to reach the Sun Bar, or use the stairs.',
     'Slip past the spa counter into the atrium or flank on the outside deck.',
     'Look up between the tanks. Players can drop straight onto the armor.',
     'Break the glass on the right to watch the outside deck from above.',
     'Check the stairs on the left and the ladder hatch beside the helm.',
+    'Cut between the diesels or break the glass to cover an escape ladder.',
+    'Climb to the atrium, or follow the lit steps to the open deck.',
   ],
   freighter: [
     'Cut through the containers or climb a crane to watch the cargo lanes.',

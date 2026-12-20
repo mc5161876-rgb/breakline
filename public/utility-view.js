@@ -8,17 +8,20 @@ const markings = {
   smoke: {
     paint: '#7fdffd',
     bands: 2,
-    glyph: 'M-39 19a15 15 0 0 1 0-30A22 22 0 0 1 2-25a17 17 0 0 1 29 12A16 16 0 0 1 32 19ZM-29 25H25L18 32H-36Z',
+    glyph:
+      'M-39 19a15 15 0 0 1 0-30A22 22 0 0 1 2-25a17 17 0 0 1 29 12A16 16 0 0 1 32 19ZM-29 25H25L18 32H-36Z',
   },
   flash: {
     paint: '#ffe293',
     bands: 3,
-    glyph: 'M0-44L7-16L31-30L17-7L43 0L17 7L30 30L7 16L0 44L-7 16L-30 30L-17 7L-43 0L-17-7L-31-30L-7-16Z',
+    glyph:
+      'M0-44L7-16L31-30L17-7L43 0L17 7L30 30L7 16L0 44L-7 16L-30 30L-17 7L-43 0L-17-7L-31-30L-7-16Z',
   },
   molotov: {
     paint: '#ff7941',
     bands: 1,
-    glyph: 'M-9 40Q-42 28-21-16Q-22-1-14 0Q4-13-2-44Q18-31 18-12L25-21Q47 26 9 40Q20 22 4 6Q5 16-6 20Q-16 24-9 40Z',
+    glyph:
+      'M-9 40Q-42 28-21-16Q-22-1-14 0Q4-13-2-44Q18-31 18-12L25-21Q47 26 9 40Q20 22 4 6Q5 16-6 20Q-16 24-9 40Z',
   },
 }
 export const utilityKinds = Object.keys(markings)
@@ -83,7 +86,8 @@ export function addUtilities(props) {
     body.visible = false
     body.position.set(0.012, -0.98, 0.665)
     const { paint, bands } = markings[kind]
-    const shell = [], lines = []
+    const shell = [],
+      lines = []
     const radius = kind === 'smoke' ? 0.428 : kind === 'flash' ? 0.384 : 0.457
     const top = 0.87
     function panel(g, tint) {
@@ -95,13 +99,40 @@ export function addUtilities(props) {
       shell.push(g)
     }
     function turn(tint, path, count = 36) {
-      panel(new T.LatheGeometry(path.map(([y, r]) => new T.Vector2(r, y)), count), tint)
+      panel(
+        new T.LatheGeometry(
+          path.map(([y, r]) => new T.Vector2(r, y)),
+          count,
+        ),
+        tint,
+      )
     }
     function ring(y, r, h, tint, count) {
       const b = Math.min(0.018, h * 0.25)
-      turn(tint, [[y, r - b * 2], [y, r - b], [y + b, r], [y + h - b, r], [y + h, r - b], [y + h, r - b * 2]], count)
+      turn(
+        tint,
+        [
+          [y, r - b * 2],
+          [y, r - b],
+          [y + b, r],
+          [y + h - b, r],
+          [y + h, r - b],
+          [y + h, r - b * 2],
+        ],
+        count,
+      )
     }
-    turn(dark, [[-0.68, 0], [-0.68, 0.26], [-0.61, 0.32], [-0.52, 0.27], [0.37, 0.27], [0.48, radius], [top, radius], [top + 0.18, 0.3], [top + 0.19, 0]])
+    turn(dark, [
+      [-0.68, 0],
+      [-0.68, 0.26],
+      [-0.61, 0.32],
+      [-0.52, 0.27],
+      [0.37, 0.27],
+      [0.48, radius],
+      [top, radius],
+      [top + 0.18, 0.3],
+      [top + 0.19, 0],
+    ])
     ring(-0.66, 0.365, 0.093, iron, 16)
     ring(-0.568, 0.336, 0.027, edge)
     ring(-0.541, 0.326, 0.045)
@@ -114,17 +145,45 @@ export function addUtilities(props) {
     ring(top - 0.012, radius + 0.018, 0.052, dark)
     const collar = kind === 'flash' ? radius + 0.04 : radius - 0.025
     const head = top + 0.051 + 0.071 * bands
-    turn(iron, [[top, radius * 0.95], [top + 0.055, collar - 0.021], [head, collar - 0.021], [head + 0.12, 0.238], [head + 0.13, 0]], 16)
+    turn(
+      iron,
+      [
+        [top, radius * 0.95],
+        [top + 0.055, collar - 0.021],
+        [head, collar - 0.021],
+        [head + 0.12, 0.238],
+        [head + 0.13, 0],
+      ],
+      16,
+    )
     for (let j = 0; j < bands; j++) {
       const y = top + 0.041 + 0.071 * j
       ring(y, collar - 0.002, 0.045)
       ring(y + 0.043, collar + 0.011, 0.026, iron, 24)
     }
     const crown = kind === 'molotov' ? 0.21 : 0.138
-    turn(dark, [[head, collar], [head + 0.031, collar], [head + crown - 0.022, 0.22], [head + crown, 0.19], [head + crown, 0]], 12)
+    turn(
+      dark,
+      [
+        [head, collar],
+        [head + 0.031, collar],
+        [head + crown - 0.022, 0.22],
+        [head + crown, 0.19],
+        [head + crown, 0],
+      ],
+      12,
+    )
     ring(head + crown - 0.03, 0.232, 0.051, edge, 12)
     ring(head + crown + 0.02, 0.186, 0.021)
-    turn(rubber, [[head + crown - 0.02, 0.17], [head + crown + 0.048, 0.132], [head + crown + 0.05, 0]], 12)
+    turn(
+      rubber,
+      [
+        [head + crown - 0.02, 0.17],
+        [head + crown + 0.048, 0.132],
+        [head + crown + 0.05, 0],
+      ],
+      12,
+    )
     for (let i = 0; i < 12; i++) {
       const angle = (tau * i) / 12
       const lug = new T.BoxGeometry(0.074, 0.054, 0.081)
@@ -137,32 +196,44 @@ export function addUtilities(props) {
     const front = -1.235
     const tab = (x, h, z, w, depth, angle, tint) => {
       const panelShape = new T.BoxGeometry(w, depth, 0.146)
-      panelShape.rotateZ(angle).translate(x, y + h, z).rotateY(front)
+      panelShape
+        .rotateZ(angle)
+        .translate(x, y + h, z)
+        .rotateY(front)
       panel(panelShape, tint)
     }
     tab(0.055, 0.065, -0.043, 0.69, 0.107, -0.083, iron)
     tab(0.03, 0.122, -0.04, 0.56, 0.012, -0.083, edge)
-    tab(0.023, 0.129, -0.04, 0.50, 0.016, -0.083, dark)
+    tab(0.023, 0.129, -0.04, 0.5, 0.016, -0.083, dark)
     for (let j = 0; j < bands; j++)
       tab(0.125 + j * 0.049, 0.129 - j * 0.004, -0.04, 0.023, 0.012, -0.083)
     tab(0.31, -0.052, -0.044, 0.17, 0.22, -0.28, dark)
     tab(0.422, -0.28, -0.043, 0.098, 0.51, 0.256, iron)
     tab(0.475, -0.29, -0.042, 0.018, 0.32, 0.256)
     const eye = new T.TorusGeometry(0.167, 0.026, 7, 36)
-    eye.rotateX(-0.42).translate(-0.403, y - 0.014, 0.051).rotateY(front)
+    eye
+      .rotateX(-0.42)
+      .translate(-0.403, y - 0.014, 0.051)
+      .rotateY(front)
     panel(eye, 0xc5ccca)
     const rivet = new T.CylinderGeometry(0.056, 0.056, 0.182, 12)
-    rivet.rotateX(Math.PI / 2).translate(-0.203, y + 0.075, -0.033).rotateY(front)
+    rivet
+      .rotateX(Math.PI / 2)
+      .translate(-0.203, y + 0.075, -0.033)
+      .rotateY(front)
     panel(rivet, edge)
     body.add(
       new T.Mesh(mergeGeometries(shell), metal),
-      new T.Mesh(mergeGeometries(lines), new T.MeshStandardMaterial({
-        name: 'Utility inlay',
-        color: paint,
-        emissive: paint,
-        emissiveIntensity: 0.72,
-        roughness: 0.32,
-      })),
+      new T.Mesh(
+        mergeGeometries(lines),
+        new T.MeshStandardMaterial({
+          name: 'Utility inlay',
+          color: paint,
+          emissive: paint,
+          emissiveIntensity: 0.72,
+          roughness: 0.32,
+        }),
+      ),
     )
     props.add(body)
   }
@@ -180,6 +251,11 @@ export function utilityRig(group, props) {
   return {
     get item() {
       return item
+    },
+    seek(kind, since, release) {
+      item = kind ? props.getObjectByName(kind) : null
+      raised = since
+      released = release
     },
     hold(kind, now) {
       if (item?.name === kind) return

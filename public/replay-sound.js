@@ -2,6 +2,7 @@ import { dt } from './arena.js'
 import { equipped } from './duel.js'
 import {
   acousticSpace,
+  activations,
   glassSounds,
   timberBreach,
   movementSounds,
@@ -46,6 +47,8 @@ async function mixReplay(frames, start, map, listenerSeat) {
     const listener = frame.players[listenerSeat]
     const space = acousticSpace(map, listener)
     glassSounds(mix.play, map, listener, frame.boards, last.boards, at)
+    for (const field of activations(frame.effects, last.effects))
+      mix.play(field.kind, { ...spatial(listener, field), space }, at)
     for (const [i, raw] of frame.players.entries()) {
       const local = i === listenerSeat
       const p = equipped(raw),
@@ -53,7 +56,7 @@ async function mixReplay(frames, start, map, listenerSeat) {
       const appearance = frame.appearance[i]
       const location = {
         space,
-        style: p.sidearm ? 'Cove' : appearance.style,
+        style: p.sidearm ? 'Cove' : (appearance?.style ?? 'Delta'),
         ...(local ? {} : spatial(listener, p)),
       }
       gait = { from: previous.gait, to: p.gait }
@@ -66,7 +69,7 @@ async function mixReplay(frames, start, map, listenerSeat) {
             {
               ...location,
               style: p.lastStyle ?? location.style,
-              suppressed: p.lastSuppressed ?? appearance.suppressed,
+              suppressed: p.lastSuppressed ?? appearance?.suppressed,
             },
             shotAt,
           )
@@ -123,18 +126,18 @@ async function mixReplay(frames, start, map, listenerSeat) {
 
 // One output per open replay. Keeping the baked buffer outside the output
 // lets a reopened clip sound identical without keeping a device active.
-export function replaySound(frames, start, map) {
+export function replaySound(frames, start, map, cameras = [0, 1]) {
   const slider = document.getElementById('volume')
   const volume = () => Math.min(1, Math.max(0, Number(slider?.value ?? 70) / 100))
   const mixes = []
   let buffers, context, master, source, envelope, capture, base, rate, offset, level
-  let seat = 1
+  let seat = cameras[1]
   function prepare(listener) {
     if (!volume() || !window.AudioContext || !window.OfflineAudioContext) return
     mixes[listener] ??= mixReplay(frames, start, map, listener).catch(() => null)
     return mixes[listener]
   }
-  prepare(1)
+  prepare(seat)
   function disconnect() {
     source?.disconnect()
     envelope?.disconnect()
@@ -162,9 +165,15 @@ export function replaySound(frames, start, map) {
   async function open() {
     // Finish both perspectives together. Changing seats never waits for
     // a new graph, or races a pending mix on a quick switch back.
-    const bot = prepare(1)
-    if (!bot) return
-    const mix = Promise.all([prepare(0), bot])
+    const first = prepare(cameras[1])
+    if (!first) return
+    // Only bake the two featured players, even in an eight-player room.
+    // Use the real seat IDs for panning and local-only hit markers.
+    const mix = Promise.all([prepare(cameras[0]), first]).then((tracks) => {
+      const bySeat = []
+      cameras.forEach((id, i) => (bySeat[id] = tracks[i]))
+      return bySeat
+    })
     let timer
     try {
       const ctx = (context = new AudioContext({ latencyHint: 'interactive' }))

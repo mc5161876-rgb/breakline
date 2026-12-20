@@ -80,7 +80,7 @@ function columns(map) {
   const key = (x, z) => Math.round(x / cell) + stride * Math.round(z / cell)
   const lookup = (x, z) => grid.get(key(x, z))
   function sample(x, z, near) {
-    const base = map.sea?.bed ?? ground(x, z, radius, map.id)
+    const base = map.sea?.bed ?? map.lowerDeck ?? ground(x, z, radius, map.id)
     const lip =
       base > 0 &&
       base < map.deck.top &&
@@ -141,7 +141,7 @@ function transitions(map, points, lookup) {
         p.edges.push(q)
         floor = true
       }
-      if (floor || p.y <= (map.sea?.bed ?? 0)) continue
+      if (floor || p.y <= (map.sea?.bed ?? map.lowerDeck ?? 0)) continue
       if (map.terrain && p.y <= ground(p.x, p.z, 0, map.id) + 0.25) continue
       // A one-way drop is only legal across a clear edge, with open
       // space all the way down. Never route through a deck or a guardrail.

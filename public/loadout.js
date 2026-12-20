@@ -899,6 +899,12 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
       studio ??= wardrobeStage(renderer, assets, actor)
       studio(options)
     },
+    // A replay can jump over the start of a throw or change POV mid-air.
+    seekUtility(kind, since, release) {
+      utility.seek(kind, since, release)
+      lower = null
+      raiseAt = -Infinity
+    },
     holdUtility(kind, now = performance.now()) {
       if (kind === (utility.item?.name ?? null)) return
       if (kind) {

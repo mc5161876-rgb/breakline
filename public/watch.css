@@ -107,6 +107,78 @@
   gap: 7px;
   height: 42px;
 }
+#watch-use {
+  align-self: end;
+  height: 42px;
+  white-space: nowrap;
+  padding: 0 14px;
+  background: var(--bright);
+  color: var(--base);
+  font-size: 14px;
+}
+#watch-use:hover {
+  background: #e3ff89;
+}
+#watch-view[data-trial] .watch-settings {
+  gap: 7px;
+}
+@media (max-width: 890px) {
+  #watch-use {
+    padding: 0 9px;
+    font-size: 12px;
+  }
+  #watch-view[data-trial] #watch-repeat {
+    flex: none;
+    padding: 0 10px;
+  }
+}
+@media (max-width: 370px),
+  (min-width: 701px) and (max-width: 850px),
+  (min-width: 460px) and (max-width: 760px) and (max-height: 520px) {
+  #watch-view[data-trial] #watch-repeat span {
+    display: none;
+  }
+}
+@media (min-width: 460px) and (max-height: 520px) {
+  #watch-use {
+    height: 36px;
+  }
+}
+@media (min-width: 460px) and (max-width: 550px) and (max-height: 520px) {
+  #watch-view[data-trial] header .eyebrow {
+    display: none;
+  }
+  #watch-view[data-trial] :is(.watch-cast button, .watch-guest) {
+    font-size: 21px;
+  }
+  #watch-view[data-trial] :is(#watch-use, #watch-close) {
+    padding-inline: 7px;
+  }
+  #watch-view[data-trial] #watch-camera {
+    width: 106px;
+  }
+}
+@media (max-width: 459px) and (max-height: 399px) {
+  #watch-view[data-pov]:not([data-firearm]) {
+    padding-block: 7px;
+  }
+  #watch-view[data-pov]:not([data-firearm]) header {
+    gap: 6px;
+  }
+  #watch-view[data-pov]:not([data-firearm]) header .eyebrow {
+    display: none;
+  }
+  #watch-view[data-pov]:not([data-firearm]) :is(.watch-cast, .watch-guest, #watch-close) {
+    margin-top: 0;
+  }
+  #watch-view[data-pov]:not([data-firearm]) :is(.watch-cast button, .watch-guest) {
+    font-size: 24px;
+  }
+  #watch-view[data-pov]:not([data-firearm])
+    :is(.watch-settings select, #watch-repeat, #watch-use, #watch-close) {
+    height: 34px;
+  }
+}
 .watch-settings select:hover,
 #watch-repeat:hover,
 #watch-close:hover,
@@ -1157,6 +1229,49 @@
   font-size: clamp(11px, 4.8cqw, 17px);
   letter-spacing: 0.01em;
 }
+#locker-Guns {
+  scroll-padding-top: 85px;
+}
+.locker-weapon {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #132731;
+  padding-block: 12px 6px;
+}
+.locker-weapon > div {
+  display: flex;
+  align-items: stretch;
+  gap: var(--gutter);
+}
+.locker-weapon .locker-label {
+  justify-content: space-between;
+  margin: 0 0 6px;
+}
+#locker-primary-state {
+  font: 650 12px system-ui;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--paper);
+}
+#locker-primary {
+  min-width: 112px;
+  padding: 0 10px;
+  font-size: 14px;
+  background: var(--paper);
+  color: var(--base);
+}
+#locker-primary:not(:disabled):hover {
+  background: var(--bright);
+}
+#locker-primary:disabled {
+  opacity: 1;
+  color: var(--muted);
+  background: #213742;
+}
+#locker-Guns .locker-group .locker-label {
+  margin-top: 5px;
+}
 #locker-gun {
   flex: 1;
   min-width: 0;
@@ -1168,6 +1283,33 @@
   background: #0d1e27;
   border: 1px solid #a0b8c499;
   cursor: pointer;
+}
+@media (max-width: 1050px), (max-height: 600px) {
+  .locker-weapon {
+    padding-block: 7px 4px;
+  }
+  #locker-primary {
+    min-width: 86px;
+    padding-inline: 7px;
+    font-size: 12px;
+  }
+  #locker-gun {
+    font-size: 13px;
+    padding-inline: 6px;
+    height: 38px;
+  }
+  #locker-Guns .locker-cards span {
+    padding-block: 4px;
+  }
+}
+@media (max-width: 700px) and (min-height: 481px) {
+  #locker-Guns :is(.locker-stock, canvas) {
+    aspect-ratio: 2.2;
+    object-fit: cover;
+  }
+  #locker-Guns #locker-copy {
+    margin-top: 10px;
+  }
 }
 #locker-copy {
   width: 100%;

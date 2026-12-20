@@ -234,9 +234,16 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
         ${swatches('suit')}${swatches('gloves')}
       </div>
       <div class="locker-shelf" id="locker-Guns">
-        <label class="locker-label" for="locker-gun">Weapon
-          <select id="locker-gun">${paintable.map((id) => `<option value="${id}">${gearName(id)}</option>`).join('')}</select>
-        </label>
+        <div class="locker-weapon">
+          <div class="locker-label">
+            <label for="locker-gun">Preview</label>
+            <span role="status" id="locker-primary-state"></span>
+          </div>
+          <div>
+            <select id="locker-gun" aria-describedby="locker-primary-state">${paintable.map((id) => `<option value="${id}">${gearName(id)}</option>`).join('')}</select>
+            <button id="locker-primary" aria-describedby="locker-primary-state"></button>
+          </div>
+        </div>
         ${group(
           'Gun finish',
           wardrobeOptions.paint.map((id) =>
@@ -252,7 +259,7 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
           'locker-cards',
         )}
         <button id="locker-copy"></button>
-        <p>Choose a finish for each gun. Pick your primary in Loadout.</p>
+        <p>Finishes only change the look. Choose Set primary, then Save &amp; equip to switch guns.</p>
       </div>
       <div class="locker-shelf" id="locker-Blades">
         ${bladesFor(false)}${bladesFor(true)}
@@ -271,6 +278,8 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
   const options = all('[data-field]')
   const categories = all('[data-tab]')
   const gun = get('#locker-gun')
+  const setPrimary = get('#locker-primary')
+  const primaryState = get('#locker-primary-state')
   const copy = get('#locker-copy')
   const stage = get('#locker-model')
   const zoomButton = get('#locker-zoom')
@@ -317,6 +326,8 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const idle = 1000 / 28
   let saved, draft, seat, tab, slot, pose, area, drag, previous
+  // The primary is a separate loadout choice. Kit slots only save cosmetics.
+  let originalPrimary, primary
   let dirty = true,
     samples = false,
     drawnAt = 0
@@ -448,6 +459,18 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
     if (tab === 'Guns') {
       title = paintFor(look, gun.value)
       description = gearName(gun.value) + ' · ' + paintNames[title]
+      const staged = primary !== originalPrimary
+      const sidearm = gun.value === 'Cove'
+      const label = (staged ? 'Next primary · ' : 'Primary · ') + gearName(primary)
+      if (primaryState.textContent !== label) primaryState.textContent = label
+      setPrimary.disabled = sidearm || (!staged && gun.value === primary)
+      setPrimary.textContent = sidearm
+        ? 'Sidearm'
+        : gun.value !== primary
+          ? 'Set primary'
+          : staged
+            ? 'Undo switch'
+            : '✓ Primary'
       for (const option of gun.options)
         option.textContent = gearName(option.value) + ' · ' + paintFor(look, option.value)
       copy.disabled = paintable.every((id) => paintFor(look, id) === title)
@@ -467,7 +490,7 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
     get('.locker-title span').textContent = description
     previewButton.textContent =
       tab === 'Blades' ? 'Inspect & swing' : prop() ? 'Inspect in hand' : 'Watch movement'
-    const changed = kits.changed
+    const changed = kits.changed || primary !== originalPrimary
     reset.disabled = !changed && JSON.stringify(saved) === JSON.stringify(draft)
     confirm.textContent = changed ? 'Save & equip' : 'Equip'
     confirm.toggleAttribute('data-pending', changed)
@@ -532,23 +555,28 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
       sync()
     }
   gun.onchange = sync
+  setPrimary.onclick = () => {
+    primary = gun.value === primary ? originalPrimary : gun.value
+    sync()
+  }
   copy.onclick = () => {
     draft.wardrobe = withFinish(draft.wardrobe, 'all', paintFor(draft.wardrobe, gun.value))
     sync()
   }
   reset.onclick = () => {
     Object.assign(draft, cosmetics(saved))
+    primary = originalPrimary
     collection.value = ''
     collection.onchange()
     kits.revert()
     sync()
     categories[tabs.indexOf(tab)].focus()
   }
-  get('#locker-back').onclick = close
+  get('#locker-back').onclick = () => close()
   confirm.onclick = () => {
     const kitsSaved = kits.save() !== false
     equip(cosmetics(draft), kitsSaved)
-    close()
+    close(primary === originalPrimary ? undefined : primary)
   }
   previewButton.onclick = () => {
     const camera =
@@ -561,7 +589,7 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
             ? 'blade'
             : 'pov'
           : null
-    preview(camera, gun.value)
+    preview(camera, tab === 'Guns' ? gun.value : primary)
   }
   function resume() {
     editor.hidden = false
@@ -573,12 +601,20 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
     get active() {
       return !editor.hidden
     },
+    stageBlade(choice) {
+      slot = choice.curved ? 'ring' : 'blade'
+      draft[slot] = choice.id
+      setTab('Blades')
+      fit()
+      get('#locker-Blades [data-showing]').focus({ preventScroll: true })
+    },
     open(value, current) {
       draft = value
       saved = cosmetics(value)
       seat = current.seat
       kits.open(draft, seat)
-      gun.value = primaryChoices.includes(current.style) ? current.style : 'Delta'
+      originalPrimary = primaryChoices.includes(current.style) ? current.style : 'Delta'
+      gun.value = primary = originalPrimary
       slot = current.karambit ? 'ring' : 'blade'
       relaxed = 0
       rest(false)
@@ -617,7 +653,7 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
         area,
         seat,
         wardrobe: draft.wardrobe,
-        style: gun.value === 'Cove' ? 'Delta' : gun.value,
+        style: tab === 'Guns' && gun.value !== 'Cove' ? gun.value : primary,
         itemId: held(),
         relaxed,
         gun: tab === 'Guns',

@@ -1,4 +1,5 @@
 import { Game } from './game.js'
+import { sideRoute } from './team-routes.js'
 import { walkBit } from './public/gait.js'
 import { patrol, clear } from './god-bot.js'
 import { angle, clamp, graph, heading, navigator } from './bot-navigation.js'
@@ -50,7 +51,9 @@ function routes(game, p, role, flank) {
   const grid = graph(id)
   const team = p.seat % 2
   const goals = patrol(id, team, grid, game.random)
-  if (game.teamSize === 1) return goals
+  if (game.teamSize === 1) return { goals }
+  const flankRoute = sideRoute(game, team, role, grid, flank)
+  if (flankRoute) return { goals: [...flankRoute, ...goals], vantage: flankRoute.at(-1) }
   const { width, spawnZ, sea } = maps[id]
   const side = team ? 1 : -1
   const lane = side * flank * (sea ? 10 : Math.min(12, width * 0.28))
@@ -66,7 +69,7 @@ function routes(game, p, role, flank) {
 
   const start = grid.nearest(target, game.boards)
   if (grid.reachable.has(start) && (!sea || start.y > sea.level)) goals.unshift(start)
-  return goals
+  return { goals }
 }
 
 // Avoid running straight through a teammate in a doorway. A stationary
@@ -117,7 +120,7 @@ function teammate(game, p, flank) {
   const level = levels[game.difficulty]
   const slot = Math.floor(p.seat / 2)
   const role = (slot + game.round - 1) % game.teamSize
-  const goals = routes(game, p, role, flank)
+  const { goals, vantage } = routes(game, p, role, flank)
   const drive = navigator(game.map)
   const prior = [],
     shots = []
@@ -144,14 +147,18 @@ function teammate(game, p, flank) {
   const side = p.seat % 2 ? -1 : 1
   const start = maps[game.map].spawnZ
   const pace = game.difficulty === 'hard' ? 0.65 : game.difficulty === 'easy' ? 1.15 : 1
-  const front = { x: 0, z: -side * start * 0.5 }
+  const front = { x: 0, z: -side * (vantage ? 2 : start * 0.5) }
   const openingRange = pair ? 23 : role < 2 ? 18 : 15
+  const shortRoute = vantage && distance(p, vantage) < 19 && vantage.y < 6
+  const trail = Math.round((shortRoute ? 112 : 52) * pace)
   const shortBursts = formation && game.difficulty !== 'hard'
-  let opening = formation,
+  let settingUp = !!vantage,
+    opening = formation,
     scanning = false
   let watchTicks = Math.round((pair ? 18 : [12, 41, 84, 54][role]) * pace)
   function checkAngle() {
-    if (!opening) return
+    if (!opening || (settingUp && !memory && tick <= 600)) return
+    settingUp = false
     if (
       memory ||
       tick > 600 ||
@@ -202,15 +209,30 @@ function teammate(game, p, flank) {
           const corner = memory && distance(p, memory) < 7
           const advance =
             opening && progress > -0.31 && ((role >= 1 && !pair) || progress < 0.8 * pace)
-          if (corner || advance) input.k |= walkBit
+          // A long detour only pays off if it beats the fight. Trail at
+          // first, run the covered section and walk into the final angle.
+          if (corner || (advance && (!settingUp || tick < trail || distance(p, vantage) < 3)))
+            input.k |= walkBit
         }
         return input
       }
       if (memory) memory = null
       else goal = (goal + 1) % goals.length
-      pause = 30
+      // Walk through the entry point. Only stop to scan at the overlook.
+      if (settingUp && goals[goal - 1] !== vantage) return hold()
+      pause = settingUp ? 70 : 30
+      if (settingUp) settingUp = opening = false
     }
     pause--
+    if (vantage && goals[goal - 1] === vantage && distance(p, vantage) < 1) {
+      const bearing = heading(p, front) + 0.7 * Math.sin(pause * 0.09)
+      return {
+        k: 0,
+        yaw: p.yaw + clamp(angle(bearing - p.yaw), level.turn),
+        pitch: p.pitch * 0.8,
+        fire: false,
+      }
+    }
     return { k: 0, yaw: p.yaw + (p.seat % 2 ? 0.17 : -0.17), pitch: p.pitch * 0.8, fire: false }
   }
 
@@ -235,14 +257,18 @@ function teammate(game, p, flank) {
       const hearing = opening ? openingRange : 42
       const bang = q.shot !== (shots[i] ?? 0) && d < (q.lastSuppressed ? 12 : hearing)
       shots[i] = q.shot
-      if ((heard || bang) && d < noise) {
+      // A distant exchange need not pull the flanker back to mid.
+      // Nearby sounds, incoming damage and a sighting in engagement
+      // range still interrupt the run.
+      if ((heard || bang) && d < noise && (!settingUp || d < 8)) {
         audible = q
         noise = d
       }
 
-      // Interleave scans across seats. A locked target still has to pass
-      // line of sight on every tick, including the actual trigger pull.
-      if (listenOnly || p.climbing) continue
+      // While moving to an angle, pass up distant fights across the map.
+      // A locked target must pass line of sight on every tick, including
+      // the trigger pull. New searches are interleaved across seats.
+      if (listenOnly || p.climbing || (settingUp && d > 25)) continue
       if (i !== lock && d > 2.2 && (tick + slot + Math.floor(i / 2)) % 4) continue
       const turn = Math.abs(angle(heading(p, q) - p.yaw))
       if (d > 2.2 && turn > 1.32) continue
@@ -277,6 +303,7 @@ function teammate(game, p, flank) {
   return () => {
     tick++
     const hurt = p.hp < health
+    if (hurt && settingUp) settingUp = opening = false
     health = p.hp
     const waiting = tick <= role * 4 || (hideUntil && tick < hideUntil + crouchTicks)
     const target = contacts(waiting || tick < pushUntil)
@@ -285,7 +312,7 @@ function teammate(game, p, flank) {
       lock = -1
       return search()
     }
-    opening = false
+    settingUp = opening = false
     const { enemy, aim, range } = target
     if (lock !== enemy.seat) {
       lock = enemy.seat

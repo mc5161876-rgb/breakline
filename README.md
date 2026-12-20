@@ -1,10 +1,10 @@
-# Breakline · 0.11.0
+# Breakline · 0.12.0
 
 ## [Play in your browser](https://breakline-west.onrender.com/) · [Desktop downloads](https://mc5161876-rgb.github.io/breakline/)
 
 Play 1v1 through 4v4 with friends, team up with bots or challenge God Bot. You can start a browser match as a guest. Use a browser with WebGL 2. Desktop Chrome works best with a keyboard and mouse.
 
-**Try it now** · [Team match](https://breakline-west.onrender.com/?map=highline&training=team) · [Undertow swings](https://breakline-west.onrender.com/?map=solstice&watch&swing=Undertow) · [Undertow inspect](https://breakline-west.onrender.com/?map=solstice&watch&inspect=Undertow) · [Oil Rig tour](https://breakline-west.onrender.com/?map=oilrig&tour) · [Locker](https://breakline-west.onrender.com/?customize)
+**Try it now** · [Engine room](https://breakline-west.onrender.com/?map=solstice&tour=6) · [Team match](https://breakline-west.onrender.com/?map=highline&training=team) · [Undertow swings](https://breakline-west.onrender.com/?map=solstice&watch&swing=Undertow) · [Undertow inspect](https://breakline-west.onrender.com/?map=solstice&watch&inspect=Undertow) · [Oil Rig tour](https://breakline-west.onrender.com/?map=oilrig&tour) · [Locker](https://breakline-west.onrender.com/?customize)
 
 1. Open the game. The shared server can take a minute to wake up.
 2. Choose a team size and arena. Click **Create room**, then **Copy link**. Send that link privately to your friends. If a friend is hosting, open their room link.
@@ -23,7 +23,7 @@ Filter the arena cards by **Best for 1v1** through **Best for 4v4**. A filter le
 
 Choose a map and open **Tour** to explore before starting a room. Use the arrows to visit each stop, or choose **Aerial** on outdoor maps to orbit, zoom and jump to a numbered viewpoint. In play, look up and move forward at a ladder. Back up at the landing to descend. **Space** lets go.
 
-**Practice from any of 80 stops.** Pick a number in **Tour**, then **Practice here**. Start with [the close target in the spa](https://breakline-west.onrender.com/?map=solstice&tour=2), [glass at the tide gauge](https://breakline-west.onrender.com/?map=spillway&tour=6) or [the view from the crane arm](https://breakline-west.onrender.com/?map=oilrig&tour=6&look=Ridge). Bring your equipped blades. Each stop has a different target path. **T** or the dummy button starts and stops it. To change stops, press **Esc** or **Menu**, open **Tour** and choose **Restart here**. This resets your hits, ammo and breakable cover. Joining a match returns both players to their regular starts.
+**Practice from any of 82 stops.** Pick a number in **Tour**, then **Practice here**. Start with [the close target in the spa](https://breakline-west.onrender.com/?map=solstice&tour=2), [glass at the tide gauge](https://breakline-west.onrender.com/?map=spillway&tour=6) or [the view from the crane arm](https://breakline-west.onrender.com/?map=oilrig&tour=6&look=Ridge). Bring your equipped blades. Each stop has a different target path. **T** or the dummy button starts and stops it. To change stops, press **Esc** or **Menu**, open **Tour** and choose **Restart here**. This resets your hits, ammo and breakable cover. Joining a match returns both players to their regular starts.
 
 The center display shows distance to the target. Each hit briefly shows damage before the dummy’s remaining health caps it. The SPAS-12 reports how many pellets connected. Open the menu for the last hit and the distance to its first contact point.
 
@@ -60,15 +60,27 @@ Press **R** to load one shell every half second. If you have a shell loaded, fir
 Open **Locker** before you ready up. Both sides can equip their own look.
 
 - **Crew** has 30 character choices plus the original outfits. Try Tribe Member and switch between Ember, River, Dusk or no face paint. **Gear** changes the body, headgear, carrier, suit and gloves on the original outfits.
-- **Guns** lets you choose a different finish for each primary and the Glock. **Kits** stores three complete looks on this device. Choose **Save & equip** to use a look.
-- **Blades** has 11 choices. Try **Sabre** on **3** and **Undertow** on **6**. Choose **Inspect & swing** for an in-hand preview. Press **I** during play to inspect. With Undertow, the flourish belongs to the inspect. Each left click swings one blade and keeps both grips in your hands. The next swing uses the opposite hand. **Shear** is the unchained pair. Pause in first person and open **Camera → Compare blades** to see that same frame with another blade. This preview keeps your saved choices intact.
+- **Guns** lets you choose a different finish for each primary and the Glock. To change your starting weapon, choose **Set primary**, then **Save & equip**. **Kits** stores three complete looks on this device. Choose **Save & equip** to use a look.
+- **Blades** has 11 choices. Try **Sabre** on **3** and **Undertow** on **6**. Choose **Inspect & swing** for an in-hand preview. Compare another blade and select **Use in Locker** to try it before saving. Press **I** during play to inspect. With Undertow, the flourish belongs to the inspect. Each left click swings one blade and keeps both grips in your hands. The next swing uses the opposite hand. **Shear** is the unchained pair. Pause in first person and open **Camera → Compare blades** to see that same frame with another blade. This preview keeps your saved choices intact.
 - Open **Emotes** with **N** to preview and equip one of 134 moves. Press **G** to perform it. Move, attack or press **G** again to stop. At match end the winner celebrates, then the losing player gets the clown nose and two honks. Press **Enter** or **Esc** to skip.
+
+### Below deck on Solstice
+
+Follow the brass rails down either outside staircase to the [engine room](https://breakline-west.onrender.com/?map=solstice&tour=6). Use the tool cabinets for cover or cut between the two diesels. A single melee hit opens the glass beside each ladder. Look up and move forward to climb through the [bow hatch](https://breakline-west.onrender.com/?map=solstice&tour=7) or its pool-side counterpart. Each exit comes up near the atrium. Listen for the change from metal footsteps to teak.
+
+### Watch the final play
+
+After a duel, a team elimination game or a **Team match** against bots, choose **Watch replay** before voting for a rematch. The last four seconds play back from either side of the deciding fight. Choose a seat to swap views, scrub the timeline or play at half speed. The marks show damage to either player. Use **←** and **→** to step or hold **Shift** with either arrow to jump between hits.
+
+This is a reconstruction from match updates. It leaves out the desktop, chat and microphone. **Save clip** downloads the current view and game sound when supported. It uses seat labels in place of player names. Save before leaving, reloading or starting another match. Only the latest finish stays in memory.
+
 
 ### Bot teams and cover
 
 - **Training → Bot drills → [Team match](https://breakline-west.onrender.com/?map=oilrig&training=team)** fills every other seat with bots. Choose 1v1 through 4v4, any arena, a difficulty and a best-of-one, three or five series. You have four seconds to choose gear and 75 seconds per round. Your side wins by eliminating the other team or having more total health when time expires.
+- Training remembers the last drill in each tab on this device. A link with a specific map still opens that arena.
 - Tap **E** or **Crouch** to lower your stance. Tap again to stand. You can assign **Hold to crouch** under **Keybinds**. Crouching shortens your stride and quiets your steps. You can still fire, reload and swing a blade. Jumping and climbing temporarily raise you.
-- Look for double downward chevrons on the counters in Vault, Blackout, Breakwater, Flare and Oil Rig. Crouch behind one to break a level sightline, then stand to fire. A high angle can still see over it.
+- Look for double downward chevrons on the counters in Vault, Blackout, Breakwater, Flare, Solstice and Oil Rig. Crouch behind one to break a level sightline, then stand to fire. A high angle can still see over it.
 - In elimination matches, hold **Tab** in play or choose **Scores** from the pause or final menu. The board lists kills, assists, deaths, headshot kills and damage. Deal at least 20 health damage to an opponent a teammate finishes that round for an assist. Damage totals update between rounds and exclude armor, overkill and self-damage.
 - From 2v2 to 4v4, a short feed shows who went down and how. Use seat labels to tell apart players with matching names, such as A2 for Alpha 2. Your own trades stay at the top.
 - If a teammate survives you, the camera and audio follow them. Opening the menu keeps the clock running. Choose **Watch team** to return, or **Change drill** to leave a bot match.
@@ -145,7 +157,7 @@ A capture wins the round. Eliminations drop the flag, and players respawn after 
 | Oil Rig | Solstice | Freighter |
 | --- | --- | --- |
 | ![Offshore processing platform with a crane and helipad](public/arena-oilrig.png) | ![Yacht with stepped decks](public/arena-solstice.png) | ![Container ship with deck cranes](public/arena-freighter.png) |
-| Swim to the launch, climb through the tank gallery or try the exposed walk out to the flare. Above the helipad, the crane offers a view back over the stack house. | Cross the spa to the atrium. Watch for a drop from the lounge or use the hatch at the helm. | Cross through the containers, scramble up the stacks or climb a crane from the deck. |
+| Swim to the launch, climb through the tank gallery or try the exposed walk out to the flare. Above the helipad, the crane offers a view back over the stack house. | Cut through the spa, climb the bridge or take the engine room beneath the atrium. | Cross through the containers, scramble up the stacks or climb a crane from the deck. |
 
 ## Controls
 
@@ -182,6 +194,6 @@ The desktop launcher’s first online session fetches the platform-specific [clo
 
 ## Run from source
 
-With Node.js 26 and npm installed, run `npm ci`, then `npm start`. Open [the local game](http://127.0.0.1:4194/). Use `node online.js --open --host-room` to host a room, `npm run online` for a temporary internet lobby, `npm run stop:online` to stop it, or `npm run lan` for a trusted local network.
+With Node.js 26 and npm installed, run `npm ci`, then `npm start`. Open [the local game](http://127.0.0.1:4195/). Use `node online.js --open --host-room` to host a room, `npm run online` for a temporary internet lobby, `npm run stop:online` to stop it, or `npm run lan` for a trusted local network.
 
 Run `npm test` for the simulation and server tests. Install the browser for local integration tests with `npx playwright install chromium`. Then use `npm run playtest` for a match or `npm run review:online` to test two isolated rooms on loopback. Use `npm run review:host` for the automatic room and invitation flow. Run `node test/tour-practice-ui.js` to check entering practice and returning to match play. Use `node test/snapshot-ui.js` to check a mixed-browser room and recovery on a connection without WebSocket compression. Check bot matches with `node test/team-drill-ui.js`, ducking with `node test/stance-controls-ui.js` and live scoring with `node test/scoreboard-ui.js`. The browser tests mute audio. See the [build instructions](packaging/README.md) for desktop ZIPs.

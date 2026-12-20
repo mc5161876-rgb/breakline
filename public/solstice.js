@@ -1,3 +1,4 @@
+import { engineRoom } from './engine-room.js'
 import { shipLayout } from './ship-layout.js'
 
 // The bridge and pool terraces feed opposite corners of a hollow sky
@@ -132,6 +133,7 @@ export function solstice() {
   solid(7.53, 2.73, 9.48, 3.56, 0, 1.08, 'teaBar')
   return {
     id: 'solstice',
+    ...engineRoom(boxes, frame),
     name: 'Solstice',
     width,
     depth,

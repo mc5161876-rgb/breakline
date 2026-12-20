@@ -99,6 +99,19 @@ export function passage(group, map) {
   const geo = new T.PlaneGeometry(rig ? 420 : 320, rig ? 420 : 320, 208, 208)
   geo.rotateX(-Math.PI / 2)
   geo.translate(0, rig ? (map.sea?.level ?? -6.75) : -2.5, 0)
+  // Water travels in the shader. Remove the grid cells inside the
+  // Solstice hull for the actual waves and the CPU's surface probes.
+  if (!cargo) {
+    const cells = geo.index.array
+    let n = 0
+    for (let i = 0; i < cells.length; i += 6) {
+      const x = (i / 6) % 208,
+        z = Math.floor(i / (6 * 208))
+      if (x >= 97 && x < 111 && z >= 93 && z < 115) continue
+      for (let j = 0; j < 6; j++) cells[n++] = cells[i + j]
+    }
+    geo.setIndex(new T.BufferAttribute(cells.slice(0, n), 1))
+  }
   const ocean = new T.Mesh(geo, surface)
   ocean.name = rig ? 'Platform tide' : 'Bow waves and stern wash'
   group.add(ocean)

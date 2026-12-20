@@ -27,7 +27,7 @@ export { graph, clear, heading, angle, stepTowards, clamp }
 // command decks and the outside lanes. The search depends on static map
 // geometry and the bot's route choice, never a hidden opponent's position.
 export function patrol(id, seat, grid, random) {
-  const { width, spawnZ, deck, sea } = maps[id]
+  const { width, spawnZ, deck, sea, lowerDeck } = maps[id]
   const side = seat === 1 ? 1 : -1
   const flank = random() < 0.5 ? -1 : 1
   const origin = spawn(1 - seat, id)
@@ -98,9 +98,18 @@ export function patrol(id, seat, grid, random) {
   // under a staircase and the recesses behind the machinery unseen.
   const visit = (x, z, y = 0) => add({ x: x * side, z: z * side, y })
   if (id === 'solstice') {
-    visit(-1, 12, skyLevel)
-    visit(1, -15.5, skyLevel)
+    // Loop back from the far spawn down the stair. Check both sides of
+    // the engines before taking the opposite stair up to the cabins.
+    visit(-8, 10, lowerDeck)
+    visit(-2, 6, lowerDeck)
+    visit(3, -6, lowerDeck)
+    visit(8, -10, lowerDeck)
+    // A promenade or sky lounge opening can miss the blind side of
+    // the bar by our start. Check it from the stair on the way back.
+    if (opening >= 0.25 && opening < 0.75) visit(5, -23.5)
     visit(2, -15)
+    visit(1, -15.5, skyLevel)
+    visit(-1, 12, skyLevel)
     visit(-2, 15)
     add({ x: -flank * lane, z: 0, y: 0 })
   } else if (id === 'freighter') {

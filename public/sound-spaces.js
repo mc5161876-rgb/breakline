@@ -2,6 +2,7 @@
 // The covered passage in Mercato rings differently from the open square.
 const spaces = {
   oilrig: { taps: [14, 26, 67, 88], gain: 0.18, decay: 0.46, color: 3310, wash: 0.21 },
+  machinery: { taps: [8, 14, 26, 43], gain: 0.21, decay: 0.47, color: 3650, wash: 0.26 },
   solstice: { taps: [21, 36, 76, 116], gain: 0.13, decay: 0.35, color: 2540, wash: 0.14 },
   freighter: { taps: [25, 44, 78, 106], gain: 0.18, decay: 0.61, color: 3060, wash: 0.22 },
   noel: { taps: [42, 72, 105, 162], gain: 0.12, decay: 0.44, color: 1870, wash: 0.15 },

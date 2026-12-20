@@ -19,13 +19,17 @@ export function finalists(s, before) {
     infected && s.winner === 1 && before?.players?.[i]?.infected === false && s.players[i].infected
   const losers = ids.filter((i) => !winners.includes(i) || wasTurned(i))
   if (!winners.length || !losers.length) return
-  const last = losers.find(
-    (i) =>
-      wasTurned(i) ||
-      (before?.players?.[i]?.hp > 0 &&
-        !s.players[i].hp &&
-        winners.includes(s.players[i].fatal?.owner)),
-  )
+  const decisive = (i) =>
+    wasTurned(i) ||
+    (before?.players?.[i]?.hp > 0 &&
+      !s.players[i].hp &&
+      winners.includes(s.players[i].fatal?.owner))
+  // Two eliminations can share a packet. Honour the server's final tick
+  // just as the replay does, with the original fallback for older reports.
+  const last =
+    losers.includes(s.finalVictim) && decisive(s.finalVictim)
+      ? s.finalVictim
+      : losers.find(decisive)
   const best = (list) =>
     list.reduce((a, b) => {
       const score = (i) => (s.players[i].points || 0) * 1000 + s.players[i].hp

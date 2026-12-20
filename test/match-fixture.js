@@ -16,6 +16,7 @@ export async function until(condition, timeout = 16000) {
 export async function matchFixture({
   map = 'vault',
   names,
+  kits,
   place,
   reduced = false,
   goal = 2,
@@ -40,6 +41,10 @@ export async function matchFixture({
       await page.addInitScript((name) => {
         localStorage.setItem('breakline.matchName.v1', name)
       }, names[i])
+    if (kits?.[i])
+      await page.addInitScript((kit) => {
+        localStorage.setItem('breakline.wardrobe', JSON.stringify(kit))
+      }, kits[i])
     page.on('websocket', (socket) =>
       socket.on('framereceived', ({ payload }) => {
         const s = JSON.parse(payload)

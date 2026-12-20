@@ -45,6 +45,8 @@ export function viewsFor(id) {
       { name: 'Atrium', x: 0, y: 1.62, z: 3.23, yaw: 0.095, pitch: 0.159 },
       { name: 'Sky lounge', x: 3.31, y: 5.14, z: 8.1, yaw: 0.234, pitch: -0.037 },
       { name: 'Helm', x: 3.59, y: 5.14, z: -10.98, yaw: 0.718, pitch: -0.044 },
+      { name: 'Engine room', x: -0.24, y: -1.5, z: 7.04, yaw: -0.019, pitch: -0.064 },
+      { name: 'Bow escape', x: -4.15, y: -1.5, z: -10.92, yaw: -2.96, pitch: 0.12 },
     ]
   if (id === 'freighter')
     return [

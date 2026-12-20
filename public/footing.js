@@ -100,7 +100,7 @@ function onGrate(x, z) {
 export function footing(mapId, p, foot) {
   const map = maps[mapId]
   if (map?.terrain) return boxTop(map, p) ?? 'gravel'
-  if (mapId === 'solstice') return 'wood'
+  if (mapId === 'solstice') return p.y < -0.02 ? 'metal' : 'wood'
   if (mapId === 'freighter' || mapId === 'oilrig') return boxTop(map, p) ?? 'metal'
   if (mapId === 'flare') return boxTop(map, p) ?? (p.y > 0 ? 'metal' : 'gravel')
   if (mapId === 'noel') return boxTop(map, p) ?? 'snow'
@@ -149,7 +149,8 @@ export function footing(mapId, p, foot) {
 export function footSurface(mapId, p, foot) {
   const material = footing(mapId, p, foot)
   if (material === 'metal') {
-    const support = p.y > 0 ? 'plate' : mapId === 'highline' ? 'rail' : 'grate'
+    const support =
+      p.y > 0 || mapId === 'solstice' ? 'plate' : mapId === 'highline' ? 'rail' : 'grate'
     return { material, support }
   }
   if (material === 'wood') {

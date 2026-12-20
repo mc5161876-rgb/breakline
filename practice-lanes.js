@@ -95,6 +95,8 @@ export const practiceLanes = {
     [-1.2, 0, -5.6, 1.45, 0], // Atrium
     [1.7, 3.52, -11.7, 1.45, 0], // Sky lounge
     [-1.2, 3.52, -16.6, 1.45, 0], // Helm
+    [0, -3.12, -5.71, 1.1, 0], // Engine room
+    [-3.54, -3.12, -7.65, 0.78, 0], // Bow escape
   ],
   freighter: [
     [9, 5.24, 23, 0, 1.45], // Wheelhouse

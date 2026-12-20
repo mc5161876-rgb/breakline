@@ -294,6 +294,8 @@ export class Game {
   }
   resetPlayers(phase = 'warmup') {
     this.stats?.begin()
+    this.roundTick = 0
+    this.finalVictim = -1
     this.infection = this.mode === 'infected' ? prepareInfection(this, phase) : null
     this.boards = maps[this.map].boards?.map(() => boardHP)
     this.sweepTicks = 0
@@ -988,13 +990,19 @@ export class Game {
       }
       return
     }
+    // The remaining clock becomes a recap timer on the decisive tick.
+    // Keep a monotonic simulation clock through that last snapshot.
+    if (this.phase === 'live') this.roundTick++
     if ((this.flag || this.infection) && this.phase === 'live') this.stepRespawns()
     const previousHP = this.players.map((p) => p.hp)
     this.stepPractice()
     const commands = this.queues.map((q) => q.shift())
     this.players.forEach((p, i) => {
       const m = commands[i]
-      if (!p.hp) return
+      if (!p.hp) {
+        if (p.scoped) delete p.scoped
+        return
+      }
       const shotgun = this.appearance[i]?.style === 'Spas'
       if (this.cool[i] > 0) this.cool[i]--
       if (p.throwRecovery > 0) p.throwRecovery--
@@ -1055,6 +1063,21 @@ export class Game {
           p.utilities[m.throwSlot] = null
           p.utility = null
           p.throwRecovery = Math.round(utilityRecoveryMs / (1000 * dt))
+        }
+        // Replay metadata only. Retain focus across input gaps, clear it
+        // on a slot change and leave every ordinary snapshot unchanged.
+        if (p.scoped || m?.scoped) {
+          if (
+            this.phase === 'live' &&
+            this.mode === 'elimination' &&
+            !stowed &&
+            !p.reload &&
+            !p.emote &&
+            isSniper(this.appearance[i]?.style) &&
+            (!m || m.scoped)
+          ) {
+            p.scoped = true
+          } else delete p.scoped
         }
       }
     })
@@ -1196,7 +1219,23 @@ export class Game {
         return
       }
       const [a, b] = totals
-      if (--this.ticks === 0 || !a || !b) this.finish(a === b ? -1 : a > b ? 0 : 1)
+      if (--this.ticks === 0 || !a || !b) {
+        this.finish(a === b ? -1 : a > b ? 0 : 1)
+        // Several knockouts can share a network report. Prefer this exact
+        // tick, then the lowest victim seat if two shots landed together.
+        if (this.phase === 'match' && this.teamSize > 1) {
+          this.finalVictim = this.players.findIndex(({ hp, fatal }, seat) => {
+            const owner = fatal?.owner
+            return (
+              previousHP[seat] &&
+              !hp &&
+              seat % 2 !== this.winner &&
+              previousHP[owner] &&
+              owner % 2 === this.winner
+            )
+          })
+        }
+      }
     }
   }
   state() {
@@ -1217,8 +1256,9 @@ export class Game {
       players,
       ready,
       scores,
+      ...(phase === 'match' && this.finalVictim >= 0 ? { finalVictim: this.finalVictim } : {}),
       ...(this.stats && this.mode === 'elimination' && phase !== 'warmup'
-        ? { scoreboard: this.stats.rows }
+        ? { scoreboard: this.stats.rows, roundTick: this.roundTick }
         : {}),
       history: this.history,
       config,

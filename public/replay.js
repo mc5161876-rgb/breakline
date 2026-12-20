@@ -1,3 +1,4 @@
+import { replayLens, replayZoom } from './replay-focus.js'
 import { applyCosmetics, cosmetics } from './cosmetics.js'
 import { eyeHeight } from './stance.js'
 import { dt } from './arena.js'
@@ -7,6 +8,15 @@ import { cycleTicks, spasCycleTicks, equipped, finishFraction, swingTicks } from
 import { maps } from './maps.js'
 import { replaySound } from './replay-sound.js'
 import { recordStroke, activeStroke } from './replay-melee.js'
+import {
+  finalCameras,
+  pointOfView,
+  recordFalls,
+  recordThrows,
+  replayReadout,
+  damageTicks,
+  damageStep,
+} from './final-play.js'
 
 const tickMs = dt * 1000
 const historyTicks = Math.round(4 / dt)
@@ -38,7 +48,9 @@ function pose(a, b, tick, seat, config) {
   }
   const ageMs = (tick - (between ? b : a).shots[seat]) * tickMs
   p.kick = shotPulse(p.lastStyle, ageMs)
-  p.hitMarker = p.impact?.hit && ageMs < 170
+  const cut = p.stroke
+  const contact = a.cuts[seat]
+  p.hitMarker = (p.impact?.hit && ageMs < 170) || (cut && (tick - contact) * tickMs < 170)
   return p
 }
 
@@ -96,9 +108,9 @@ function clipType(withSound = false, odd = false, compatibility = false) {
   return types.find(supported)
 }
 
-// Only the arena canvas, replay sight, public title and local game mix are recorded.
+// Only the arena, lens, replay sight, public title and local game mix are recorded.
 // It never requests access to a display, microphone, or camera.
-function recordClip(world, sight, map, seat, speed, audioTrack, complete, compatibility) {
+function recordClip(world, sight, lens, map, identity, speed, audioTrack, complete, compatibility) {
   const canvas = document.createElement('canvas')
   // Use the drawing buffer's actual pixels, including device density.
   // Fit either orientation without enlarging a smaller source.
@@ -115,7 +127,7 @@ function recordClip(world, sight, map, seat, speed, audioTrack, complete, compat
   if (!mimeType) throw Error('No compatible clip encoder')
   const g = canvas.getContext('2d', { alpha: false })
   const label =
-    (seat === 1 ? 'GOD BOT POV' : 'YOUR POV') +
+    identity.title.toUpperCase() +
     '   /   ' +
     maps[map].name.toUpperCase() +
     '   /   ' +
@@ -124,6 +136,7 @@ function recordClip(world, sight, map, seat, speed, audioTrack, complete, compat
   const size = Math.max(10, Math.min(w / 26, h / 38, 24))
   function draw() {
     g.drawImage(world, 0, 0, w, h)
+    if (!lens.hidden) g.drawImage(lens, 0, 0, w, h)
     const d = (48 * w) / innerWidth
     g.drawImage(sight, (w - d) / 2, (h - d) / 2, d, d)
     g.font = '700 ' + size + 'px Barlow, sans-serif'
@@ -167,7 +180,9 @@ function recordClip(world, sight, map, seat, speed, audioTrack, complete, compat
       const file = new Blob(chunks, { type: recorder.mimeType })
       const a = document.createElement('a')
       a.download =
-        (seat === 1 ? 'Breakline-God-Bot-' : 'Breakline-Your-POV-') +
+        'Breakline-' +
+        identity.file +
+        '-' +
         map +
         '-replay.' +
         (file.type.startsWith('video/mp4') ? 'mp4' : 'webm')
@@ -220,9 +235,11 @@ export function challengeReplay({ scene, world, close }) {
           <button id="replay-bot" aria-pressed="true">God Bot POV</button>
           <button id="replay-you" aria-pressed="false">Your POV</button>
         </div>
+        <div id="replay-who" hidden></div>
       </div>
       <button id="replay-close" aria-keyshortcuts="Escape">Back <kbd>Esc</kbd></button>
     </header>
+    <canvas id="replay-lens" aria-hidden="true" width="0" height="0" hidden></canvas>
     <canvas id="replay-sight" aria-hidden="true" width="48" height="48"></canvas>
     <footer>
       <div id="replay-status" role="status"></div>
@@ -239,7 +256,8 @@ export function challengeReplay({ scene, world, close }) {
             <span id="replay-state"></span>
             <span id="replay-clock"></span>
           </div>
-          <input type="range" min="0" step="any" aria-label="Replay position" id="replay-seek"/>
+          <input type="range" min="0" step="any" aria-label="Replay position" id="replay-seek" aria-keyshortcuts="ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight"/>
+          <div id="replay-marks" aria-hidden="true"></div>
         </div>
         <button id="replay-speed" title="Toggle half speed" aria-label="Half speed"></button>
         <button id="replay-save" hidden>
@@ -256,11 +274,16 @@ export function challengeReplay({ scene, world, close }) {
     seek = get('seek'),
     speed = get('speed'),
     save = get('save')
+  const lens = get('lens'),
+    focus = replayLens(lens, world)
   const sight = get('sight'),
     status = get('status'),
     clock = get('clock'),
     caption = get('state')
   const buttons = [get('you'), get('bot')]
+  const identity = (seat) => pointOfView(round, seat, saved.seat)
+  const who = get('who'),
+    marks = get('marks')
   const frames = []
   const view = scene.view
   let round, saved, start, length, position, rate, playing, recording, recordStart
@@ -287,7 +310,9 @@ export function challengeReplay({ scene, world, close }) {
     play.disabled = seek.disabled = speed.disabled = !!recording
     buttons.forEach((button, id) => {
       button.disabled = !!recording
-      button.setAttribute('aria-pressed', id === pov)
+      const camera = round.cameras[id]
+      button.setAttribute('aria-pressed', camera === pov)
+      button.textContent = identity(camera).short
     })
     save.disabled = preparing
     save.querySelector('span').textContent = recording
@@ -327,22 +352,40 @@ export function challengeReplay({ scene, world, close }) {
     while (index > 0 && frames[index].tick > tick) index--
     const a = frames[index],
       b = frames[index + 1] ?? a
-    const players = [pose(a, b, tick, 0, round.config), pose(a, b, tick, 1, round.config)]
-    const player = players[pov],
-      other = players[1 - pov]
     const previous = frames[index - 1] ?? a
-    // The simulation traces the hit before updating recoil and health. Show
-    // that instant, with the target still visible instead of an empty arena.
-    if (!other.hp) other.hp = previous.players[other.seat].hp
+    const players = a.players.map((_, i) => {
+      const p = pose(a, b, tick, i, round.config)
+      // Keep the target upright at the final contact. Earlier casualties
+      // keep falling on the simulation clock, including on backward seeks.
+      const death = a.falls[i]
+      if (death && i !== pov) {
+        if (index === frames.length - 1 && previous.players[i].hp) p.hp = previous.players[i].hp
+        else p.death = { ...death, time: Math.max(0, tick - death.at) * dt }
+      }
+      return p
+    })
+    const player = players[pov]
+    const other = round.teamSize > 1 ? players.filter((p) => p.seat !== pov) : players[1 - pov]
     const t = (tick - a.tick) / (b.tick - a.tick || 1)
     const lag = (key) => (previous.players[pov][key] ?? 0) * (1 - t) + (player[key] ?? 0) * t
     const camera = {
       ...player,
       y: player.y + eyeHeight(player),
+      zoom: replayZoom(frames, index, tick, pov),
       yaw: player.yaw + lag('recoilYaw'),
       pitch: Math.min(1.5, player.pitch + lag('recoil')),
     }
     foreground(player)
+    const item = a.throws?.[pov]
+    if (!round.challenge) {
+      const readout = replayReadout(round.labels[pov].caption, player, item)
+      if (who.textContent !== readout) who.textContent = readout
+    }
+    view.seekUtility?.(
+      item?.kind,
+      item && item.since * tickMs,
+      item?.release == null ? Infinity : item.release * tickMs,
+    )
     scene.render(
       camera,
       other,
@@ -352,7 +395,9 @@ export function challengeReplay({ scene, world, close }) {
       false,
       {
         epoch,
-        challenge: true,
+        challenge: round.challenge,
+        mode: 'elimination',
+        effects: a.effects,
         map: round.map,
         armorSpot: a.armorSpot,
         boards: a.boards,
@@ -360,6 +405,7 @@ export function challengeReplay({ scene, world, close }) {
       },
       delta,
     )
+    focus(camera.zoom)
     reticle(sight, player.hitMarker)
     seek.value = position
     const elapsed = time(position)
@@ -453,7 +499,17 @@ export function challengeReplay({ scene, world, close }) {
       )
     }
     try {
-      recording = recordClip(world, sight, round.map, pov, rate, track, complete, compatibility)
+      recording = recordClip(
+        world,
+        sight,
+        lens,
+        round.map,
+        identity(pov),
+        rate,
+        track,
+        complete,
+        compatibility,
+      )
       recordStart = performance.now()
       sound.play(0, rate)
       playing = true
@@ -474,7 +530,7 @@ export function challengeReplay({ scene, world, close }) {
     view.setSeat(pov)
     move(at, playing && at < length)
   }
-  buttons.forEach((button, id) => (button.onclick = () => changeView(id)))
+  buttons.forEach((button, id) => (button.onclick = () => changeView(round.cameras[id])))
   play.onclick = toggle
   speed.onclick = () => {
     rate = rate === 1 ? 0.5 : 1
@@ -506,18 +562,33 @@ export function challengeReplay({ scene, world, close }) {
       if (!e.repeat) toggle()
     } else if (!recording && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
       e.preventDefault()
-      move(position + (e.key === 'ArrowLeft' ? -1 : 1))
+      const step = e.key === 'ArrowLeft' ? -1 : 1
+      move(e.shiftKey ? damageStep(round.marks, position, step, length) : position + step)
     }
   }
 
   function open(seat) {
     if (saved || !length) return
     saved = { ...view.status(), seat }
-    pov = 1
+    pov = round.cameras[1]
+    root.setAttribute('aria-label', round.challenge ? 'God Bot replay' : 'Final play')
+    sound ??= replaySound(frames.slice(), start, round.map, round.cameras)
     sound.listen(pov)
     view.cancelGesture()
     view.setSeat(pov)
     get('map').textContent = maps[round.map].name
+    who.hidden = round.challenge
+    round.labels = Object.fromEntries(round.cameras.map((id) => [id, identity(id)]))
+    round.marks = damageTicks(frames, start, round.cameras)
+    marks.replaceChildren()
+    for (const at of round.marks) {
+      const dot = document.createElement('i')
+      dot.style.left = (100 * at) / length + '%'
+      marks.append(dot)
+    }
+    const hint = '← / → step a frame'
+    seek.title = round.marks.length ? hint + ' · Shift + ← / → jump between hits' : hint
+    seek.setAttribute('aria-description', seek.title)
     audioCodec = clipType(true)
     save.hidden = !clipType()
     status.textContent = ''
@@ -541,6 +612,9 @@ export function challengeReplay({ scene, world, close }) {
     sound.close()
     playing = false
     root.hidden = true
+    lens.hidden = true
+    lens.width = lens.height = 0
+    view.seekUtility?.()
     view.setSeat(saved.seat)
     applyCosmetics(view, saved)
     view.select(saved.style, saved.suppressed)
@@ -558,15 +632,37 @@ export function challengeReplay({ scene, world, close }) {
     length = 0
   }
   function observe(state) {
-    if (!view || !state.challenge || (state.phase !== 'live' && state.phase !== 'match')) {
+    const tick = state.challenge?.ticks ?? state.roundTick
+    const supported =
+      !!state.challenge ||
+      (state.mode === 'elimination' &&
+        !state.hunt &&
+        !state.practice &&
+        Array.isArray(state.scoreboard))
+    if (
+      !view ||
+      !supported ||
+      !Number.isInteger(tick) ||
+      (state.phase !== 'live' && state.phase !== 'match')
+    ) {
       if (round) reset()
       return
     }
-    const { epoch, map, config, players, appearance, boards, armorSpot } = state
-    if (round && (round.epoch !== epoch || round.map !== map)) reset()
+    const { epoch, map, config, players, appearance, boards, armorSpot, teamSize, effects } = state
+    // A disconnect can clear rematch votes and increment the epoch during an
+    // export. The final positions and previous appearances stay frozen.
+    if (length && state.phase === 'match' && round.map === map && round.round === state.round)
+      return
+    if (
+      round &&
+      (round.epoch !== epoch ||
+        round.map !== map ||
+        round.round !== state.round ||
+        round.teamSize !== teamSize)
+    )
+      reset()
     if (length || (!round && state.phase === 'match')) return
-    round ??= { epoch, map, config }
-    const tick = state.challenge.ticks
+    round ??= { epoch, map, config, teamSize, round: state.round, challenge: !!state.challenge }
     const prev = frames.at(-1)
     if (!prev || tick > prev.tick) {
       const events = players.map((p, i) =>
@@ -577,14 +673,39 @@ export function challengeReplay({ scene, world, close }) {
       // hear the same point, with their own pan, cover and distance.
       const surfaces = players.map((p, i) => (events[i] === null ? null : scene.surface(p)))
       const strokes = players.map((p, i) => recordStroke(p, tick, prev?.strokes[i], appearance[i]))
-      frames.push({ tick, players, appearance, boards, armorSpot, shots, surfaces, strokes })
+      const cuts = players.map((p, i) =>
+        prev && p.bladeHits > (prev.players[i].bladeHits ?? 0)
+          ? tick
+          : (prev?.cuts[i] ?? -Infinity),
+      )
+      const falls = recordFalls(state, prev, tick)
+      const throws = recordThrows(state, prev, tick)
+      const fields = state.phase === 'match' && !effects?.length ? prev?.effects : effects
+      frames.push({
+        tick,
+        players,
+        appearance,
+        boards,
+        armorSpot,
+        shots,
+        surfaces,
+        strokes,
+        cuts,
+        falls,
+        throws,
+        effects: fields,
+      })
       // Keep the snapshot just before the cut for a fractional opening frame.
       while (frames.length > 1 && frames[1].tick < tick - historyTicks) frames.shift()
     }
     if (state.phase === 'match') {
       start = Math.max(frames[0].tick, tick - historyTicks)
       length = tick - start
-      if (length) sound = replaySound(frames.slice(), start, round.map)
+      if (!length) return
+      round.cameras = finalCameras(state, frames.at(-2).players)
+      if (!round.cameras) return reset()
+      round.names = state.names?.slice()
+      if (state.challenge) sound = replaySound(frames.slice(), start, round.map, round.cameras)
     }
   }
   return {

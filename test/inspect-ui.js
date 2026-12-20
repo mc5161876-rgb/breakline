@@ -131,6 +131,41 @@ try {
     // Check the rendered geometry, including the pommel, the moving rotor,
     // both sides of the long sword and the independent field-knife toss.
     window.testCollection = (seat) => {
+      // Follow the actual link centres in world space. Projected crossings are
+      // fine, a chain that enters a fist or runs inside a handle is not.
+      function clearLinks(rig, j, k) {
+        const chain = rig.getObjectByName('Undertow tether')
+        const solids = []
+        rig.traverseVisible((mesh) => {
+          if (!mesh.isMesh) return
+          if (
+            ['Right', 'Left fist'].includes(mesh.parent.name) ||
+            mesh.name === 'Undertow hilt' ||
+            mesh.name === 'Undertow edge'
+          ) {
+            mesh.updateWorldMatrix(true, false)
+            solids.push(mesh)
+          }
+        })
+        chain.updateWorldMatrix(true, false)
+        const ray = new T.Raycaster()
+        const point = new T.Vector3()
+        for (let i = 0; i < chain.count; ++i) {
+          chain.getMatrixAt(i, mat)
+          point.setFromMatrixPosition(mat).applyMatrix4(chain.matrixWorld)
+          if (i) {
+            ray.far = point.distanceTo(ray.ray.origin)
+            ray.ray.direction.subVectors(point, ray.ray.origin).normalize()
+            const hit = ray.intersectObjects(solids, false)[0]
+            if (hit)
+              throw Error(
+                'Link ' + i + ' entered ' + hit.object.parent.name + ' at ' + k + ' on stroke ' + j,
+              )
+          }
+          ray.ray.origin.copy(point)
+        }
+      }
+
       const results = []
       const project = new T.Vector3()
       // A gap in world space can still project both edges onto the
@@ -328,6 +363,7 @@ try {
           if (!view.swing(start)) throw Error('Failed to advance on a ready tick for ' + id)
           for (let k = 0; k < (j === 2 ? 120 : Math.round((length * 120) / 1000)); k++) {
             view.draw(start + (k * 1000) / 120, 0, 0, 1, 0)
+            if (id === 'Undertow' && k % 4 === 0) clearLinks(assets.props.parent, j, k)
             const phase = k / (2 * swingTicks)
             if (partner && innerWidth < innerHeight && phase >= 0.55 && phase <= 0.75) {
               const a = silhouette(model),

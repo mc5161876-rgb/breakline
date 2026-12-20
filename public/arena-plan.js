@@ -34,6 +34,7 @@ export function buildPlan(canvas, map, stop) {
     ctx.fillRect(x - width / 2, z - depth / 2, width, depth)
   }
   // Routes above open water have no hidden ground plane.
+  const below = map.lowerDeck != null && foot < -0.5
   square(0, 0, map.width, map.depth, map.sea ? '#102131' : '#263945')
   if (map.terrain) {
     const step = 0.5
@@ -65,6 +66,7 @@ export function buildPlan(canvas, map, stop) {
   // Omit ceilings when looking at the whole site. In a room only include
   // structure below the viewer's sight line, including full-length sills.
   for (const b of map.boxes) {
+    if (b.lower && !below && b.y < 0) continue
     if (b.y >= height || b.material === 'ceiling') continue
     if (b.walkable || b.material === 'bridge') {
       const same = !stop || Math.abs(b.y + b.h - foot) < 0.45
@@ -72,6 +74,7 @@ export function buildPlan(canvas, map, stop) {
     }
   }
   for (const b of map.boxes) {
+    if (b.lower && !below && b.y < 0) continue
     if (b.y >= height || b.walkable || ['ceiling', 'bridge', 'canopy'].includes(b.material))
       continue
     if (stop && b.y + b.h < foot + 0.12) continue
@@ -82,6 +85,7 @@ export function buildPlan(canvas, map, stop) {
   ctx.strokeRect(-w, -d, map.width, map.depth)
   // Ladders use a miniature H, shutters a broken line.
   for (const b of map.id === 'vault' ? vaultPanels : (map.panels ?? [])) {
+    if (!stop && b.y + b.h < 0) continue
     if (stop && (b.y > foot + 1.7 || b.y + b.h <= foot)) continue
     ctx.strokeStyle = b.glass ? '#a5e8ff' : '#ffd990'
     ctx.setLineDash(b.glass ? [2 / scale, 2 / scale] : [5 / scale, 3 / scale])
@@ -105,7 +109,7 @@ export function buildPlan(canvas, map, stop) {
   }
   ctx.resetTransform()
   const armor = armorSpots[map.id]
-  if (armor) {
+  if (armor && !below) {
     const x = x0 + armor.x * scale,
       y = z0 + armor.z * scale
     const shape = new Path2D(shield)

@@ -198,6 +198,7 @@ export function characterPreview({ scene, sound, close, equip, hint }) {
             </optgroup>
           </select>
         </label>
+        <button id="watch-use" type="button" hidden>Use in Locker</button>
       </div>
       <button id="watch-close" aria-keyshortcuts="Escape"><span>Back</span><kbd>Esc</kbd></button>
     </header>
@@ -233,6 +234,7 @@ export function characterPreview({ scene, sound, close, equip, hint }) {
   const primary = find('#watch-primary')
   const view = find('#watch-camera')
   const repeat = find('#watch-repeat')
+  const use = find('#watch-use')
   const track = find('.watch-actions')
   const clock = find('.watch-caption span')
   const cast = [...root.querySelectorAll('[data-character]')]
@@ -246,6 +248,16 @@ export function characterPreview({ scene, sound, close, equip, hint }) {
   // A comparison belongs to this preview only. Keep both the equipped
   // kit and any unsaved Locker draft intact, even when opening a link.
   const trial = () => blades.find((blade) => blade.id === view.value)
+  function showTrial() {
+    const choice = trial()
+    use.hidden = !choice || choice.id === draft[choice.curved ? 'ring' : 'blade']
+    root.toggleAttribute('data-trial', !use.hidden)
+    if (!use.hidden) {
+      const slot = choice.curved ? 'Karambit' : 'Knife'
+      use.setAttribute('aria-label', 'Use in Locker · ' + choice.name + ' · ' + slot + ' slot')
+    }
+    find('#watch-close span').textContent = customizing && use.hidden ? 'Locker' : 'Back'
+  }
   const previewBlade = () => trial()?.id ?? (view.value === 'pov' ? draft.ring : draft.blade)
   const wardrobe = () => {
     const look = { ...draft.wardrobe, rig: characters[seat] }
@@ -426,6 +438,7 @@ export function characterPreview({ scene, sound, close, equip, hint }) {
   }
   function cameraMode(firstPerson, opening = inspect) {
     silence()
+    showTrial()
     focusAction = null
     request.show(wardrobe())
     if (!firstPerson) restoreHands()
@@ -528,12 +541,30 @@ export function characterPreview({ scene, sound, close, equip, hint }) {
     cameraMode(!!camera)
     play.focus({ preventScroll: true })
   }
-  function back() {
-    if (!customizing || editor.active) return close()
+  function openEditor() {
+    customizing = true
+    editor ??= wardrobeEditor(root, { scene, preview, close, equip, hint })
+    editor.open(draft, scene.view.status())
+  }
+  function leavePreview() {
     request.show(null)
     silence()
     restoreHands()
+  }
+  function back() {
+    if (!customizing || editor.active) return close()
+    leavePreview()
     editor.resume()
+  }
+  use.onclick = () => {
+    const choice = trial()
+    if (use.hidden || !choice) return
+    leavePreview()
+    // Comparing is read-only. Only this button stages a change and only
+    // the normal Locker confirmation can save it.
+    if (customizing) editor.resume()
+    else openEditor()
+    editor.stageBlade(choice)
   }
   cast.forEach((button, i) => (button.onclick = () => select(i)))
   find('#watch-close').onclick = back
@@ -553,8 +584,10 @@ export function characterPreview({ scene, sound, close, equip, hint }) {
     const firstPerson = Number.isNaN(Number(view.value))
     // Both melee slots use the same timeline. Hold the exact frame and
     // speed for side-by-side pose checks, including a paused backhand.
-    if (firstPerson && pov && !firearm() && timeline.includes(swing)) silence()
-    else if (firstPerson || firstPerson !== pov) cameraMode(firstPerson)
+    if (firstPerson && pov && !firearm() && timeline.includes(swing)) {
+      silence()
+      showTrial()
+    } else if (firstPerson || firstPerson !== pov) cameraMode(firstPerson)
     dirty = true
   }
   seek.oninput = () => {
@@ -583,7 +616,6 @@ export function characterPreview({ scene, sound, close, equip, hint }) {
       find('.watch-caption small').textContent = maps[map].name
       primary.value = looks.includes(style) ? style : 'Delta'
       cameraLabels()
-      find('#watch-close span').textContent = customize ? 'Locker' : 'Back'
       view.selectedIndex = 0
       if (direct && !customize) {
         const name = (query.get('swing') ?? query.get('inspect') ?? '').toLowerCase()
@@ -594,11 +626,7 @@ export function characterPreview({ scene, sound, close, equip, hint }) {
       pause(matchMedia('(prefers-reduced-motion: reduce)').matches)
       tick = bodyTick = paused ? actions[0].pose : 0
       root.hidden = false
-      if (customize) {
-        editor ??= wardrobeEditor(root, { scene, preview, close, equip, hint })
-        editor.open(draft, saved)
-        return
-      }
+      if (customize) return openEditor()
       const opening = direct && query.has('swing') ? swing : inspect
       cameraMode(direct, opening)
       // A named blade link is a study of one action. Loop only that
@@ -608,9 +636,7 @@ export function characterPreview({ scene, sound, close, equip, hint }) {
       play.focus({ preventScroll: true })
     },
     hide() {
-      silence()
-      request.show(null)
-      restoreHands()
+      leavePreview()
       editor?.hide()
       root.hidden = true
     },

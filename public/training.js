@@ -85,6 +85,17 @@ export function training({
     level = read('level')
   if (!Object.hasOwn(modes, mode)) mode = 'flick'
   if (!levels.includes(level)) level = 'normal'
+  // Retain each tab independently on this device. The older synced mode
+  // still seeds a fresh install, but cannot erase the last local team drill.
+  const tabFor = (id) => (bots(id) ? 'botDrill' : 'aimDrill')
+  const recent = { aimDrill: 'flick', botDrill: 'hunt' }
+  recent[tabFor(mode)] = mode
+  for (const key of Object.keys(recent)) {
+    const saved = read(key)
+    if (Object.hasOwn(modes, saved) && tabFor(saved) === key) recent[key] = saved
+  }
+  const last = read('lastTab')
+  if (Object.hasOwn(recent, last)) mode = recent[last]
   for (const [id, map] of Object.entries(maps)) arena.add(new Option(map.name, id))
   const recordKey = () => mode + '.' + level
   let teamSize = Number(read('teamSize'))
@@ -97,6 +108,7 @@ export function training({
   }
   function choose(next) {
     mode = next
+    recent[tabFor(next)] = next
     const bot = bots(mode)
     el('train-aim').setAttribute('aria-pressed', !bot)
     el('train-bots').setAttribute('aria-pressed', bot)
@@ -166,11 +178,12 @@ export function training({
       teamSize = Number(btn.dataset.team)
       choose('team')
     }
-  el('train-aim').onclick = () => choose('flick')
-  el('train-bots').onclick = () => choose('hunt')
+  el('train-aim').onclick = () => choose(recent.aimDrill)
+  el('train-bots').onclick = () => choose(recent.botDrill)
   el('train-close').onclick = () => panel.close()
   function open(map, preset) {
-    arena.value = map
+    const location = map ?? read('arena')
+    arena.value = Object.hasOwn(maps, location) ? location : 'spillway'
     choose(Object.hasOwn(modes, preset) ? preset : mode)
     panel.showModal()
     el('training-options').querySelector('[aria-pressed=true]').focus({ preventScroll: true })
@@ -178,6 +191,9 @@ export function training({
   el('train-go').onclick = () => {
     panel.close()
     save('mode', mode)
+    save('lastTab', tabFor(mode))
+    save(tabFor(mode), mode)
+    if (bots(mode)) save('arena', arena.value)
     save('level', level)
     save(seriesKey(), lengths[seriesKey()])
     if (mode === 'team') save('teamSize', teamSize)

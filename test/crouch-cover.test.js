@@ -22,6 +22,12 @@ const positions = {
     [-11.5, 10, -10.5, 15],
     [11.5, -10, 10.5, -15],
   ],
+  solstice: [
+    [-8.46, 1.35, -8.46, 5.88],
+    [8.46, -1.35, 8.46, -5.88],
+    [-1.78, 5.05, -1.78, 9.65],
+    [1.78, -5.05, 1.78, -9.65],
+  ],
   oilrig: [
     [4.5, 3.5, 3, 9.5],
     [-4.5, -3.5, -3, -9.5],
@@ -66,7 +72,7 @@ for (const [map, lanes] of Object.entries(positions)) {
     while (game.phase === 'countdown') game.tick()
     assert.equal(game.phase, 'live')
     const [a, b] = game.players
-    const y = map === 'oilrig' ? 3.91 : 0
+    const y = map === 'oilrig' ? 3.91 : (maps[map].lowerDeck ?? 0)
     for (const [x, z, u, v] of lanes) {
       Object.assign(a, { x, y, z, yaw: Math.atan2(x - u, z - v) })
       Object.assign(b, { x: u, y, z: v, yaw: a.yaw + Math.PI })

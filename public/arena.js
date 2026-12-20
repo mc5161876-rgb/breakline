@@ -63,9 +63,9 @@ function nearby(arena, x, z) {
 function floor(x, z, map, feet, health) {
   const arena = maps[map ?? 'spillway']
   const obstacles = arena.obstacles ?? arena.boxes
-  // Offshore covers the same horizontal coordinates at several heights.
-  // Only real plates support a player above the swim level.
-  let y = maps[map]?.sea?.bed ?? ground(x, z, radius, map)
+  // The ships and rig have several floors at the same coordinates.
+  // Only real plates support a player above the lowest level.
+  let y = arena.sea?.bed ?? arena.lowerDeck ?? ground(x, z, radius, map)
   for (const i of nearby(arena, x, z)) {
     if (i >= arena.boxes.length && health?.[i - arena.boxes.length] === 0) continue
     const b = obstacles[i]
@@ -367,7 +367,15 @@ export function trace(p, target, d = direction(p), boards, sniper = false) {
 // In a team match every candidate shares it, including any sniper entry.
 export function castWorld(p, d, boards, sniper = false) {
   const o = [p.x, p.y + eyeHeight(p), p.z]
-  const { boxes, sightBoxes, deck, terrain, sea, boards: planks } = maps[p.map ?? 'spillway']
+  const {
+    boxes,
+    sightBoxes,
+    deck,
+    terrain,
+    sea,
+    lowerDeck,
+    boards: planks,
+  } = maps[p.map ?? 'spillway']
   const slope = deck.top / (deck.end - deck.flat)
   let wall = firstWall(o, d, sightTree(sightBoxes ?? boxes))
   let wood = Infinity,
@@ -412,7 +420,7 @@ export function castWorld(p, d, boards, sniper = false) {
       }
       if (lo <= hi) wall = Math.min(wall, lo)
     }
-  if (d[1] < 0) wall = Math.min(wall, ((sea?.level ?? 0) - o[1]) / d[1])
+  if (d[1] < 0) wall = Math.min(wall, ((sea?.level ?? lowerDeck ?? 0) - o[1]) / d[1])
   return { o, d, wall, wood, board, through }
 }
 
