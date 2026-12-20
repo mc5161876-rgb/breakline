@@ -12,7 +12,7 @@ Play 1v1 through 4v4 with friends, team up with bots or challenge God Bot. You c
 
 Players join Alpha and Bravo in turn, starting with the host on Alpha. Look for numbered markers above teammates. After an elimination you can follow a surviving teammate until the next round. First to five wins by default. Everyone can vote for a rematch.
 
-**Emotes** · Stand still and hold **G** to open the wheel. The dance loops until interrupted. Move, jump, attack or tap **G** to stop. A jump or shot used to cancel does not immediately jump or fire. Allow 0.35 seconds to recover before acting again.
+**Emotes** · Stand still and hold **G** to open the wheel. The dance loops until interrupted. Move, jump, attack or tap **G** to stop. A single tap to jump or shoot cancels the move. Wait for the **Recovering** indicator to clear (0.35 seconds) before pressing again.
 
 Filter the arena cards by **Best for 1v1** through **Best for 4v4**. A filter leaves your room size and selected map alone. Choose **All arenas** to see every option. All 15 maps support every team size.
 
