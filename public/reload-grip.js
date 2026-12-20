@@ -27,8 +27,23 @@ export function resetMagazine(model) {
 
 // Close before extraction. Keep the grip fixed in the magazine's own
 // frame until it seats, then slide the open hand clear of the lower edge.
-function grip(hand, mag, [x, y, z, pitch, yaw, roll, curl], t, clearance = 1, startCurl = 0) {
+function grip(hand, mag, heel, t, clearance = 1, startCurl = 0) {
   const held = smooth(t, 0.055, 0.282) - smooth(t, 0.69, 0.925)
+  return contact(hand, mag, heel, held, clearance, startCurl)
+}
+
+export function checkGrip(hand, root, held, pistol) {
+  return contact(
+    hand,
+    root.getObjectByName(root.name + '_Mag'),
+    heels[root.name],
+    held,
+    pistol ? 0.35 : 0.85,
+    pistol ? 0.15 : 0,
+  )
+}
+
+function contact(hand, mag, [x, y, z, pitch, yaw, roll, curl], held, clearance, startCurl) {
   const arc = 4 * held * (1 - held) * clearance
   socket.set(x, y, z).applyQuaternion(mag.quaternion).add(mag.position)
   hand.position.lerp(socket, held)

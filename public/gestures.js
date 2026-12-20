@@ -13,7 +13,7 @@ const ease = (lo, hi, v) => {
 }
 const pulse = (t, start, crest, end) => ease(start, crest, t) - ease(crest, end, t)
 const swingMs = swingTicks * dt * 1000
-export const inspectMs = 1550
+export const inspectMs = 2320
 const restartMs = 150
 const turn = Math.PI * 2
 export function gestures(group, knife, curved) {
@@ -27,7 +27,7 @@ export function gestures(group, knife, curved) {
     drawnAt = -Infinity
   let selected = false,
     alternate = false
-  const neutral = { lift: 0, roll: 0 }
+  const neutral = { lift: 0, roll: 0, reach: 0, tap: 0, turn: 0, dip: 0 }
   const pose = { ...neutral }
   let restart = null
   let lowering = false
@@ -47,13 +47,23 @@ export function gestures(group, knife, curved) {
   function inspecting(now) {
     if (inspectAt === -Infinity) return neutral
     const elapsed = now - inspectAt
-    const time = elapsed / inspectMs
-    pose.lift = ease(0, 0.26, time) - ease(0.71, 1, time)
-    pose.roll = (0.31 + 0.24 * Math.sin(elapsed * 0.005)) * pose.lift
+    // Let the stock lead, catch the magazine, then turn the sight line
+    // through the light. The wrist trails the return to the shoulder.
+    pose.dip = pulse(elapsed, 0, 82, 225) + 0.4 * pulse(elapsed, 2080, 2180, inspectMs)
+    pose.lift = ease(64, 397, elapsed) - ease(1810, 2180, elapsed)
+    pose.reach = ease(355, 681, elapsed) - ease(925, 1260, elapsed)
+    pose.tap = pulse(elapsed, 628, 689, 786) + 0.54 * pulse(elapsed, 810, 856, 939)
+    pose.turn = ease(1060, 1460, elapsed) - ease(1670, 2070, elapsed)
+    pose.roll =
+      pose.lift *
+      (0.32 +
+        0.21 * pulse(elapsed, 90, 425, 980) -
+        0.245 * pose.turn +
+        0.15 * pulse(elapsed, 1590, 1860, 2170))
     if (restart) {
       const weight = 1 - ease(0, restartMs, elapsed)
-      pose.lift += (restart.lift - pose.lift) * weight
-      pose.roll += (restart.roll - pose.roll) * weight
+      for (const key in pose) pose[key] += (restart[key] - pose[key]) * weight
+      if (!weight) restart = null
     }
     return pose
   }
@@ -119,7 +129,9 @@ export function gestures(group, knife, curved) {
       if (busy) cancel()
       const inspection = inspecting(now)
       const { lift: amount, roll } = inspection
-      if (!amount) return
+      if (!amount && !inspection.dip) return
+      group.position.y -= 0.16 * inspection.dip
+      group.rotation.z -= 0.12 * inspection.dip
       group.position.x -= 0.62 * amount * offset
       group.position.y += 0.69 * amount
       group.position.z -= 0.98 * amount

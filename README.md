@@ -1,4 +1,4 @@
-# Breakline · 0.18.2
+# Breakline · 0.18.3
 
 **Performance update** · Practice prepares the weapon and target as the arena loads. Distant base characters retain their original movement and textures. Aiming through the scope restores the full model. Unchanged art and sound can stay in the browser cache across updates. Mac players can choose a smaller download for their chip or use the universal version.
 
@@ -90,7 +90,7 @@ In team games, a teammate pressed right against the camera fades out of view. A 
 
 In [Canopy](https://breakline-west.onrender.com/?map=canopy&tour=6), climb the old Orchids route, then take the stairs to **Lotus house**. Cover the window from the potting bench or open the shutter to reach the ladder. Check the [high crossing](https://breakline-west.onrender.com/?map=canopy&tour=7) before stepping out. Across the garden, try the [Pitcher house](https://breakline-west.onrender.com/?map=canopy&tour=8) close-range drill. Choose **Practice here** at any stop, then press **T** for a moving target.
 
-Open **Locker → Gear** to try on Relay, Breaker and Apex gloves. Match the checkerboard cuff to a Pitlane finish, put Orchid on one gun or use Viper on the whole kit. **Inspect in hand** shows the finish from your own view. The patterns are cosmetic.
+Open **Locker → Gear** to try on Relay, Breaker and Apex gloves. Match the checkerboard cuff to a Pitlane finish, put Orchid on one gun or use Viper on the whole kit. **Inspect in hand** shows the finish from your own view. In play, scroll to switch weapons or tap **1** or **2** again to repeat the draw. Bind **Inspect** or a gun slot to a wheel direction to repeat that move with every notch. The patterns are cosmetic.
 
 ### Ride down from the Crown
 
@@ -217,7 +217,7 @@ A capture wins the round. Eliminations drop the flag, and players respawn after 
 | 1 · 2 · 3 · 6 | Primary, sidearm, first and second blades during a round. |
 | 4 · 5 | With Grenades enabled, equip a grenade. Aim and left-click to throw. Switch weapons to cancel. |
 | B · Enter | Open the loadout when available and confirm your selection. |
-| X · I | Toggle the silencer or inspect. |
+| X · I | Toggle the silencer or inspect. Tap **I** again to restart the inspection. |
 | V · Q | Quick melee or switch between your blade and primary. |
 | Hold G | Point and release to play. Scroll or use Page Up and Page Down to browse all 134 moves. While the wheel is open, F stars a move and 1–8 plays a slot. |
 | N | Search the library, preview, favorite or bind a key. Favorites appear first on the wheel. Favorites and shortcuts save in this browser. |

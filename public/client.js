@@ -2506,7 +2506,16 @@ function press(code, id = controls.action(code)) {
   if (id === 'knife' || id === 'karambit') {
     equipSlot(2, id === 'knife' ? ringFirst : !ringFirst)
   } else if (id === 'primary' || id === 'handgun') {
-    equipSlot(id === 'primary' ? 0 : 1)
+    const next = id === 'primary' ? 0 : 1
+    if (!grenade && slot() === next) {
+      if (
+        !quickStrike &&
+        !scope.active &&
+        (!active || !equipped(state.players[me], scene.view.sidearm).reload) &&
+        scene.view.redraw(performance.now())
+      )
+        sound.play('equip')
+    } else equipSlot(next)
   } else if (id === 'prevSlot' || id === 'nextSlot') {
     equipSlot((slot() + (id === 'nextSlot' ? 1 : 2)) % 3)
   } else if (id === 'swap') {

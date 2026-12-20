@@ -34,7 +34,7 @@ function render(context, name, style, suppressed, variation) {
     return clip
   }
   const blade = blades.find((b) => b.cue === name)
-  const samples = new Float32Array(rate * (blade ? 5 : 1))
+  const samples = new Float32Array(rate * (blade ? 5 : name.startsWith('inspect') ? 3 : 1))
   let length = 0
 
   function layer(at, duration, gain, attack, value) {
@@ -230,7 +230,11 @@ function render(context, name, style, suppressed, variation) {
     } else {
       softTap(0.12, compact ? 735 : 510, compact ? 0.85 : 1)
       noise(0.42, 0.24, 0.047, 200, 1240, 0.04)
-      softTap(0.475, compact ? 810 : 680, 0.58)
+      softTap(0.689, compact ? 810 : 680, 0.9)
+      softTap(0.856, compact ? 730 : 520, 0.52)
+      noise(1.03, 0.29, 0.048, 240, 1480, 0.06)
+      noise(1.87, 0.24, 0.057, 190, 1700, 0.046)
+      softTap(2.16, compact ? 675 : 480, 0.64)
     }
   } else if (name === 'spin') {
     click(0, 590, 0.38)

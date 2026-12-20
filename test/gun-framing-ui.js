@@ -137,16 +137,26 @@ try {
           for (let t = 0; t < inspectMs; t += 50) {
             frame(t)
             checkArms(label + ' ' + t)
-            if (t >= 400 && t <= 1100 && t % 100 === 0) checkWeapon(gun, label + ' ' + t)
+            if (t >= 400 && t <= 1800 && t % 100 === 0) checkWeapon(gun, label + ' ' + t)
             count++
           }
           frame(inspectMs)
           if (!rest.equals(rig.matrix)) throw Error(label + ' changed rest pose')
-          frame(1600, 1)
+          for (const start of [2500, 3200]) {
+            if (start === 2500) view.redraw(now + start)
+            else view.setKnife(false, now + start)
+            for (let t = 0; t < 600; t += 20) {
+              frame(start + t)
+              checkArms(label + ' draw ' + t)
+              if (t === 180 && rest.equals(rig.matrix)) throw Error(label + ' missing draw')
+            }
+            if (!rest.equals(rig.matrix)) throw Error(label + ' draw did not settle')
+          }
+          frame(3900, 1)
           const fire = rig.matrix.clone()
-          view.inspect(now + 1800)
-          frame(2340)
-          frame(2350, 1)
+          view.inspect(now + 4100)
+          frame(4640)
+          frame(4650, 1)
           if (!fire.equals(rig.matrix)) throw Error(label + ' delayed firing pose')
         }
       }

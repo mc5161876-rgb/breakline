@@ -5,7 +5,14 @@ import { rolledHands, shortSleeves } from './wristband.js'
 import { rimLight } from './outfit-gear.js'
 import { paintFor, rigIndex, sanitizeWardrobe } from './wardrobe.js'
 import { paintGun } from './gun-finish.js'
-import { cellGrip, longGunGrip, pistolGrip, shellGrip, resetMagazine } from './reload-grip.js'
+import {
+  checkGrip,
+  cellGrip,
+  longGunGrip,
+  pistolGrip,
+  shellGrip,
+  resetMagazine,
+} from './reload-grip.js'
 import { wardrobeStage } from './wardrobe-stage.js'
 import { spasAction } from './spas-model.js'
 import { clone as cloneRig } from './utils/SkeletonUtils.js'
@@ -820,7 +827,12 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
     lower = { at: now, y: group.position.y }
     gesture.lowering(true)
   }
+  let redrawAt = -Infinity
+  // Repeated slot taps start at the last visible pose, even mid-inspection.
+  const previousGun = new T.Object3D()
+  const previousPalm = new T.Object3D()
   function equip(now, karambit) {
+    redrawAt = -Infinity
     lowerShown(now)
     raiseAt = lower ? lower.at + lowerMs : now
     gesture.select(raiseAt, karambit)
@@ -935,7 +947,21 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
       if (on) sidearm = false
       equip(now, karambit)
     },
-    inspect: (now) => gesture.inspect(now, blade),
+    redraw(now) {
+      if (blade || utility.item || lower || reduced?.matches) return false
+      previousGun.position.copy(group.position)
+      previousGun.quaternion.copy(group.quaternion)
+      previousPalm.position.copy(glove.position)
+      previousPalm.quaternion.copy(glove.quaternion)
+      gesture.cancel()
+      redrawAt = now
+      raiseAt = -Infinity
+      return true
+    },
+    inspect(now) {
+      redrawAt = -Infinity
+      return gesture.inspect(now, blade)
+    },
     swing: gesture.swing,
     seekSwing: gesture.seekSwing,
     get swingReverse() {
@@ -1156,8 +1182,6 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
           }
         }
       }
-      // The contact patch follows the glove as it leaves and rejoins the prop.
-      if (daylight) daylight.grip.value.copy(glove.position)
       const compact = style === 'Swift'
       if (style === 'Surge' || compact || shotgun) {
         if (compact) group.position.x -= 0.13 * offset
@@ -1195,9 +1219,56 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
           if (shotgun) group.rotation.y += 0.06 * (1 - narrow) * reveal
           group.rotation.z -= (shotgun ? 0.216 : 0.175) * (1 - phone) * reveal
         }
+        const { reach, tap, turn } = inspection
+        if (shotgun) {
+          // Keep the pump locked. Slide the palm back along its ribs.
+          glove.position.z += 0.32 * reach
+          glove.rotation.z -= 0.14 * reach
+          fingers[seat](0.24 * reach)
+        } else if (reach) {
+          fingers[seat](checkGrip(glove, item, reach, sidearm || gold))
+        }
+        group.position.y += 0.075 * tap
+        group.rotation.x += 0.027 * tap - 0.045 * turn
+        group.rotation.y -= (sidearm || gold ? 0.21 : 0.115) * turn * offset
+        group.position.x += 0.24 * turn * offset
       }
+      if (busy) raiseAt = redrawAt = -Infinity
+      if (!inspection && !reduced?.matches) {
+        const short = sidearm || gold
+        const heavy = shotgun || scoped
+        const repeat = redrawAt > raiseAt
+        const age = now - (repeat ? redrawAt : raiseAt)
+        const duration = short ? 290 : heavy ? 450 : compact ? 320 : 380
+        const phase = age / duration
+        if (phase >= 0 && phase < 1) {
+          // Sling up across the body, meet the support palm, rebound into aim.
+          const smooth = T.MathUtils.smoothstep
+          const sweep = (repeat ? smooth(phase, 0, 0.2) : 1) - smooth(phase, 0.22, 0.72)
+          const catchPulse = smooth(phase, 0.32, 0.61) - smooth(phase, 0.61, 1)
+          const loose = 4 * sweep * (1 - sweep)
+          group.position.x += offset * ((short ? -0.48 : 0.54) * sweep - 0.14 * catchPulse)
+          group.position.y += 0.14 * catchPulse - (repeat ? 0.87 : 0.24) * sweep
+          group.position.z -= 0.48 * sweep
+          group.rotation.z += (short ? 0.62 : heavy ? -0.33 : -0.51) * sweep + 0.08 * catchPulse
+          group.rotation.x += (short ? 0.26 : 0.16) * sweep - 0.043 * catchPulse
+          group.rotation.y += (short ? 0.12 : 0.26) * sweep
+          glove.position.x -= 0.32 * sweep
+          glove.position.y -= 0.47 * sweep + 0.18 * loose
+          glove.position.z += (short ? 0.24 : 0.83) * sweep
+          glove.rotation.z -= 0.24 * sweep
+          if (repeat && age < 90) {
+            const weight = 1 - smooth(age, 0, 90)
+            group.position.lerp(previousGun.position, weight)
+            group.quaternion.slerp(previousGun.quaternion, weight)
+            glove.position.lerp(previousPalm.position, weight)
+            glove.quaternion.slerp(previousPalm.quaternion, weight)
+          }
+          fingers[seat](short ? 0.15 * (1 - sweep) : 0, 0, 0.23 * sweep)
+        }
+      }
+      if (daylight) daylight.grip.value.copy(glove.position)
       followStride(player, now, offset)
-      if (kick) raiseAt = -Infinity
       group.rotation.x -= 0.13 * landing
       group.position.y -= landing + 4 * (1 - T.MathUtils.smoothstep(now - raiseAt, 0, 180))
       if (kick > 0.57 && !(player?.lastSuppressed ?? suppressed)) {
