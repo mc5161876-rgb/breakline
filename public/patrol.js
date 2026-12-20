@@ -22,6 +22,13 @@ function goggles(g, female) {
     tab(g, 2, buckle, 0, 0, 33, 43, -1)
     tab(g, 0, buckle, 0, 0, 18, 30, 1)
     tab(g, 8, buckle, 0, 0, 4, 32, 3)
+    // A stitched keeper secures the free end against the back of the shell.
+    for (const h of [-10, 10]) {
+      for (let i = 0; i < 8; i++)
+        g.grid(1, 1, 1, (u, v) => strap(0.4 + 0.05 * i + u * 0.029, h + v * 1.8, 1.5))
+    }
+    g.grid(2, 2, 1, (u, v) => strap(0.81 + 0.09 * u, 34 * v - 17, 2))
+    g.grid(3, 1, 1, (u, v) => strap(0.84 + 0.03 * u, 16 * v - 8, 3))
   }
 
   // One cylindrical lens with a cutout for the bridge of the nose. Keep
@@ -97,7 +104,7 @@ function radio(g, female) {
   tab(g, 5, mic, 0, -20, 40, 19, 5)
   tab(g, 3, mic, 0, -20, 23, 6, 7)
   for (const s of sides) g.stud(8, mic(s * 23, -34, 5), [-0.15, 0.25, -1], 2.8, 1, 6)
-  const cable = [-42, 1248, -241]
+  const cable = [-42, female ? 1236 : 1248, -241]
   piping(g, 0, 4.6, [
     mic(0, 37, -10),
     [-55, 1456, -170],
@@ -109,7 +116,7 @@ function radio(g, female) {
     mic(-5, -39, -6),
     [-75, 1313, -218],
     [-89, 1279, -223],
-    [-75, 1264, -232],
+    [-75, female ? 1253 : 1264, -232],
     cable,
     [-28, 1208, -184],
   ])
@@ -205,7 +212,7 @@ export function patrolGear(body, kit) {
       null,
       0xc2c2b3,
       0xdda958,
-      0x448397,
+      0xb17a33,
     ]
   })
 }

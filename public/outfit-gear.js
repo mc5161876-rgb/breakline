@@ -168,9 +168,9 @@ function headset({ disk, box, cord }, width, z, mic = false) {
 function helmet(g, type, flint) {
   const { box, oval, disk, ellipse, cord, plate, wrap } = g
   if (type === 'Comms') {
-    const width = flint ? 103 : 117
+    const width = flint ? 95 : 108
     headset(g, width, -92, true)
-    const h = flint ? 24 : 17
+    const h = flint ? 25 : 17
     for (const d of [-6, 6])
       cord(web, 9, [
         [-width - 11, 1675, -86 + d],
@@ -182,18 +182,18 @@ function helmet(g, type, flint) {
         [width + 11, 1675, -86 + d],
       ])
     wrap(seal, [
-      [1601 + h, 82, -225, 68, 9],
-      [1627 + h, 105, -231, 92, 13],
-      [1653 + h, 104, -226, 92, -4],
+      [1605 + h, 75, -224, 64, 8],
+      [1627 + h, 96, -230, 89, 10],
+      [1651 + h, 96, -224, 89, -4],
     ])
     wrap(glass, [
-      [1606 + h, 78, -228, 62, 9],
-      [1626 + h, 100, -236, 84, 12],
-      [1645 + h, 101, -231, 87, -3],
+      [1610 + h, 71, -227, 59, 8],
+      [1626 + h, 92, -234, 83, 9],
+      [1645 + h, 93, -229, 83, -3],
     ])
     for (const s of sides) {
-      box(trim, 95 * s, 1643 + h, -151, 7, 11, 23, 0, s * 0.64)
-      box(seal, 102 * s, 1641 + h, -127, 10, 9, 41)
+      box(trim, 94 * s, 1638 + h, -142, 8, 10, 22, 0, s * 0.46)
+      box(seal, 98 * s, 1638 + h, -118, 11, 11, 39)
     }
     return
   }
@@ -459,14 +459,16 @@ function carrier(g, type, flint) {
   for (const s of sides) {
     const x = s * 132
     const path = [
-      [1190, front + 34],
+      [1178, front + 44],
+      [1230, front + 21],
       [1324, -188 + s * 24],
       [1400, -176 + s * 28],
       [1475, -111 + s * 42],
-      [1496, -51 + s * 48],
+      [1488, -51 + s * 48],
       [1487, 22 + s * 42],
       [1400, back - 77],
       [1240, back - 50],
+      [1205, back - 98],
     ]
     g.strap(web, 72, 17, x, path)
     g.strap(type === 'Rescue' ? trim : deep, 51, 20, x, path)
@@ -481,15 +483,17 @@ function carrier(g, type, flint) {
       oval(trim, 103 * s, 1242, front + 26, 80, 198, 78, 0.08, -s * 0.25, -s * 0.08)
       plate(deep, s * 108, 1191, front - 37, 101, 116, 32, 16, 0.11, -s * 0.32)
       plate(shell, s * 108, 1202, front - 52, 90, 77, 19, 12, 0.11, -s * 0.32)
+      // Reflective tape follows the rounded air cell instead of extruding
+      // as a pair of floating bars above the fabric.
       for (let i = 0; i < 2; i++)
         box(
           ivory,
           s * 98,
           1311 + i * 28,
-          front - 45 + i * 11,
-          87,
-          16,
-          11,
+          front - 40 + i * 6,
+          71,
+          13,
+          10,
           -0.34,
           -s * 0.21,
           s * 0.04,
@@ -520,6 +524,9 @@ function carrier(g, type, flint) {
     plate(steel, 0, 1151, front - 26, 46, 45, 11, 7)
     plate(seal, 0, 1151, front - 32, 23, 21, 8, 5)
   } else if (type === 'Signal') {
+    // Broad chest and lumbar panels anchor the radio to both straps.
+    plate(web, 0, 1242, front + 16, 306, 121, 32, 16)
+    plate(deep, center, 1273, back - 55, 285, 178, 58, 15)
     // A screen, two dials and a cable from the shoulder mic to the pack.
     plate(shell, 12, 1250, front + 12, 228, 207, 67, 18)
     plate(deep, 12, 1263, front - 28, 209, 132, 19, 16)
@@ -591,6 +598,10 @@ function carrier(g, type, flint) {
     plate(steel, center, 1276, back + 48, 46, 284, 24, 13)
     for (let i = -2; i <= 2; i++) box(deep, center, 1276 + i * 53, back + 60, 54, 26, 10)
   } else {
+    // A flat cross strap joins both shoulder loops behind the sling.
+    box(web, 0, 1214, front + 19, 295, 55, 24)
+    box(seal, 0, 1214, front + 3, 259, 33, 12)
+    box(web, center, 1260, back - 41, 305, 109, 48)
     // A climbing sling, capped rescue flares and a coiled rope.
     plate(web, -12, 1260, front + 1, 112, 422, 52, 19, -0.11, 0, 0.76)
     plate(deep, -10, 1260, front - 16, 91, 410, 24, 14, -0.11, 0, 0.76)
@@ -604,12 +615,12 @@ function carrier(g, type, flint) {
       box(seal, x + 4, y - 12, z - 29, 40, 7, 6, -0.05, 0.13, 0.31)
     }
     plate(deep, center, 1260, back, 191, 293, 53, 28)
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 4; i++) {
       const loop = Array.from({ length: 19 }, (_, j) => {
         const u = (j * Math.PI) / 9
         return [
-          center + (65 + i * 8) * Math.sin(u),
-          1260 + (86 + i * 10) * Math.cos(u),
+          center + (65 + i * 10) * Math.sin(u),
+          1260 + (86 + i * 13) * Math.cos(u),
           back + 31 + i * 2 + Math.sin(2 * u) * 5,
         ]
       })
@@ -734,16 +745,16 @@ function material(suit) {
         w/=max(.001,dot(w,vec3(1.)));
         vec4 grain=texture2D(gearSurface,q.zy)*w.x+texture2D(gearSurface,q.xz)*w.y+
           texture2D(gearSurface,q.xy)*w.z;
-        float wear=grain.b*(1.-cloth);
+        float wear=grain.b*(1.-cloth)*.31;
         float grit=grain.r-.5;
         float twill=grain.g-.5;
         float fade=grain.a-.5;
-        diffuseColor.rgb=plateDye*(.6+.41*grit+.56*fade+(.16+cloth*.81)*twill);
+        diffuseColor.rgb=plateDye*(.61+.24*grit+.30*fade+(.09+cloth*.61)*twill);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.43,.46,.5),wear*.82);
         roughnessFactor=.48+cloth*.25-metal*.14+grit*.16+twill*.14-wear*.22;
         metalnessFactor=.21+.51*metal-cloth*.2;
         normal=normalize(normal+vec3(grit,twill+fade*.43,0.)*(.094+cloth*.13));
-        if(abs(layer-2.)<.5 && abs(platePosition.x)>.064) {
+        if(abs(layer-2.)<.5 && abs(platePosition.x)>.064 && platePosition.y>1.70) {
           // Stencilled unit bars on the sides of the shell.
           vec2 badge=platePosition.zy-vec2(-.091,1.739);
           badge.x-=.38*badge.y;
@@ -755,9 +766,10 @@ function material(suit) {
         if(abs(layer-6.) < .45) {
           vec3 mirror=reflect(-normalize(vViewPosition),normal);
           float band=mirror.y+.28*mirror.x+.09*mirror.z;
-          float line=1.-smoothstep(.008,.044+fwidth(band),abs(band-.23));
+          float line=1.-smoothstep(.003,.037+fwidth(band),abs(band-.23));
           vec3 reflection=mix(vec3(.007,.012,.019),plateDye,smoothstep(-.48,.34,band));
-          reflection+=line*vec3(.82,.92,.93)+plateDye*.05;
+          reflection+=line*vec3(.54,.63,.74)+plateDye*.035;
+          reflection+=vec3(.058,.078,.11)*(1.-smoothstep(.008,.032,abs(band+.26)));
           diffuseColor.rgb=reflection*.15;
           totalEmissiveRadiance+=reflection*.42;
           roughnessFactor=.17; metalnessFactor=.35;

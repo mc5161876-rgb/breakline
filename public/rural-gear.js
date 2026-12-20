@@ -14,10 +14,10 @@ const umber = 0,
 const steel = 8,
   brass = 9,
   enamel = 11,
-  ribbon = 12,
-  trim = 13,
-  seed = 14,
-  ivory = 15
+  ribbon = 17,
+  trim = 18,
+  seed = 19,
+  ivory = trim
 
 export function farmTones({ shirt, trim }, kit) {
   const original = kit.suit === 'Standard'
@@ -34,10 +34,10 @@ export function farmTones({ shirt, trim }, kit) {
     0xf5b34c,
     0,
     0xd73626,
-    original ? 0x963836 : shirt,
-    original ? 0xffe29a : trim,
+    ...Array(5).fill(0), // Reserve the strand and indicator slots.
+    original ? 0x85362c : shirt,
+    original ? 0xffe7ab : trim,
     0x522819,
-    0xffefc6,
   ]
 }
 
@@ -92,7 +92,7 @@ function sunflower(g) {
 // Two straw braids and a fan of golden ears held by the side of the hat.
 function hat(g) {
   const brim = (a, v, d = 0) => {
-    const z = -48 - (141 - v * 9 + d) * Math.cos(a)
+    const z = -48 - (143 - v * 9 + d) * Math.cos(a)
     return [35 + (127 - 6 * v + d) * Math.sin(a), 1697 + 48 * v - 0.35 * (z + 60), z]
   }
   g.grid(ribbon, 42, 3, (u, v) => brim(u * turn, v), true)
@@ -109,9 +109,9 @@ function hat(g) {
   }
   const anchor = brim(1.23, 0.26)
   for (const [i, end] of [
-    [163, 1854, -85],
-    [219, 1842, -89],
-    [249, 1801, -61],
+    [160, 1815, -85],
+    [200, 1806, -89],
+    [226, 1784, -61],
   ].entries()) {
     const blade = frame(anchor, end)
     g.cord(honey, 2.8, [anchor, end])
@@ -198,7 +198,7 @@ function patch(g, female) {
 
 // Tapered steel blade with a rolled lip, pressed ribs and ash handle.
 function spade(g) {
-  const shaft = frame([68, 1192, 155], [-232, 1482, 162])
+  const shaft = frame([68, 1192, 157], [-205, 1462, 99])
   band(g, shaft, tan, 0.015, 1.04, 14, 14, 14)
   for (const a of [0, 0.97]) {
     band(g, shaft, steel, a, a + 0.11, 17, 19)
@@ -217,8 +217,8 @@ function spade(g) {
   for (const s of sides) g.cord(steel, 17, [handle(-0.17, s * 40), handle(-0.17, s * 55)], 10)
   const blade = (u, v, d = 0) => {
     const x = u * 2 - 1
-    const t = 1.018 + v * (0.479 - 0.21 * Math.abs(x) ** 2)
-    const r = 76 + 17 * Math.sin(v * Math.PI)
+    const t = 1.018 + v * (0.423 - 0.18 * Math.abs(x) ** 2)
+    const r = 65 + 14 * Math.sin(v * Math.PI)
     return shaft(t, x * r, 7 - 22 * x * x + 8 * Math.sin(v * Math.PI) + d)
   }
   g.grid(steel, 24, 12, (u, v) => blade(u, v))
@@ -245,13 +245,14 @@ function spade(g) {
   const pack = (u, v, d = 0) =>
     shaft(
       0.105 + v * 0.568,
-      (u * 2 - 1) * (57 - 14 * Math.abs(2 * v - 1) ** 4),
+      (u * 2 - 1) * (49 - 10 * Math.abs(2 * v - 1) ** 4),
       -9 - 10 * (2 * u - 1) ** 2 + d,
     )
   g.grid(bark, 8, 10, (u, v) => pack(u, v))
+  g.grid(umber, 8, 10, (u, v) => pack(u, v, -32))
   for (const edge of [0, 1]) {
-    g.grid(umber, 1, 10, (u, v) => pack(edge, v, -66 * u))
-    g.grid(umber, 8, 1, (u, v) => pack(u, edge, -66 * v))
+    g.grid(umber, 1, 10, (u, v) => pack(edge, v, -32 * u))
+    g.grid(umber, 8, 1, (u, v) => pack(u, edge, -32 * v))
     g.cord(
       tan,
       3,
@@ -281,9 +282,9 @@ function basket(g) {
   const map = (u, v, d = 0) => {
     const a = u * turn
     return [
-      11 + (122 + 63 * v + d) * Math.sin(a),
+      11 + (115 + 49 * v + d) * Math.sin(a),
       1153 + 246 * v,
-      191 + (80 + 17 * v + d) * Math.cos(a),
+      170 + (76 + 14 * v + d) * Math.cos(a),
     ]
   }
   g.grid(tan, 32, 3, (u, v) => map(u, v), true)
@@ -304,16 +305,18 @@ function basket(g) {
       arc(18, (v) => map(i / 16, v, 4 + 5 * Math.cos(v * 18 * Math.PI))),
       4,
     )
-  for (const v of [0, 0.11, 0.88, 0.97, 1]) {
+  // Wrapped canvas binding and a fine contrast edge below the rim.
+  g.grid(ribbon, 32, 1, (u, v) => map(u, 0.846 + 0.11 * v, 14), true)
+  for (const v of [0, 0.11, 0.85, 0.96, 1]) {
     g.cord(
-      v === 0.97 ? ribbon : tan,
-      7,
-      arc(32, (u) => map(u, v, 7)),
+      v === 0.85 || v === 0.96 ? trim : tan,
+      v === 0.85 || v === 0.96 ? 4 : 7,
+      arc(32, (u) => map(u, v, 13)),
       6,
     )
   }
-  g.grid(umber, 32, 1, (u, v) => point(map(u, 0.976), [11, 1392, 191], v), true)
-  g.grid(tan, 32, 1, (u, v) => point(map(u, 0), [11, 1153, 191], v), true)
+  g.grid(umber, 32, 1, (u, v) => point(map(u, 0.976), [11, 1392, 170], v), true)
+  g.grid(tan, 32, 1, (u, v) => point(map(u, 0), [11, 1153, 170], v), true)
   for (const s of sides) {
     g.cord(
       bark,
@@ -327,22 +330,22 @@ function basket(g) {
       8,
     )
     // Ripened produce at the lip of the basket.
-    g.ball(enamel, [10 + s * 45, 1408, 240], 43, 41, 40, 11, 6)
-    plant(g, pine, [10 + s * 45, 1442, 240], [10 + s * 78, 1460, 256], 12)
+    g.ball(enamel, [10 + s * 41, 1405, 209], 43, 41, 40, 11, 6)
+    plant(g, pine, [10 + s * 41, 1439, 209], [10 + s * 72, 1457, 224], 12)
     g.cord(bark, 3, [
-      [10 + s * 45, 1432, 240],
-      [10 + s * 40, 1455, 240],
+      [10 + s * 41, 1429, 209],
+      [10 + s * 38, 1452, 209],
     ])
-    for (const i of [0, 1, 2]) {
-      const start = [10 + s * (97 + 13 * i), 1330, 210 - i * 26]
-      const top = [10 + s * (126 + 28 * i), 1463 + 34 * Math.sin(i * 4 + s), 232 - i * 42]
+    for (const i of s > 0 ? [0, 1] : [0]) {
+      const start = [10 + s * (86 + 9 * i), 1330, 193 - i * 38]
+      const top = [10 + s * (110 + 29 * i), 1451 + 29 * Math.sin(i * 4 + s), 203 - i * 51]
       const root = frame(start, top)
       band(g, root, carrot, 0.14, 0.94, 11, 26, 11)
       g.ball(carrot, top, 26, 28, 26, 10, 6)
       for (const side of [-1, 0, 1]) {
         const end = [
-          top[0] + s * (32 + 48 * Math.cos(i) + side * 19),
-          top[1] + 71 + 30 * Math.cos(i * side),
+          top[0] + s * (25 + 28 * Math.cos(i) + side * 16),
+          top[1] + 56 + 23 * Math.cos(i * side),
           top[2] + 30 * side,
         ]
         plant(g, side ? pine : leaf, top, end, 15, 10)

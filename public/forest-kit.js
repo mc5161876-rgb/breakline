@@ -1,8 +1,8 @@
 import { turn, sides, arc, cut, frame, band, mix } from './street-tailor.js'
 import { pieces, piping } from './costume.js'
 
-// Two plaited shoulder cords carry the basket. The collar, chip inlay,
-// ear ornaments and belt repeat the same split-diamond motif.
+// A single cross-body strap carries the quiver. The woven panels echo
+// the small diamond inlays on the belt.
 const bark = 0,
   rust = 1,
   reed = 2,
@@ -89,57 +89,7 @@ function basket(g, a, b) {
   }
 }
 
-function collar(g, female) {
-  const height = female ? 1458 : 1468
-  const front = female ? -175 : -189
-  for (const tier of [0, 1]) {
-    const base = height - 31 * tier
-    const path = []
-    for (let k = -12; k <= 12; k++) {
-      const t = k / 12,
-        curved = Math.abs(t)
-      const point = [
-        13 + t * (119 + tier * 12),
-        base - 95 + 94 * curved ** 1.78,
-        front - 23 * tier + 84 * curved ** 2 + 0.2 * t * 97,
-      ]
-      path.push(point)
-      if (Math.abs(k) < 12) {
-        const dye = tier ? (k % 3 === 0 ? pine : shell) : [clay, rust, reed, pine][(k + 12) % 4]
-        g.ball(dye, point, 7.2, 8, 7.2, 7, 4)
-      }
-    }
-    g.cord(bark, 4, path)
-    for (const s of sides) {
-      const p = path[s > 0 ? 24 : 0]
-      piping(g, bark, 5, [
-        p,
-        [12 + s * 109, 1495, -42 + s * 31],
-        [s * 96, 1503, 12 + s * 35],
-        [s * 80, 1460, 69],
-      ])
-    }
-  }
-  const cz = front - 40
-  const sign = [
-    [0, -49],
-    [-35, 0],
-    [0, 43],
-    [35, 0],
-  ]
-  for (const [color, scale, depth] of [
-    [bark, 1.01, 0],
-    [reed, 0.92, -3],
-    [pine, 0.71, -5],
-    [clay, 0.4, -7],
-    [shell, 0.208, -9],
-  ]) {
-    g.polygon(color, sign, (x, h) => [
-      12 + x * scale,
-      height - 144 + h * scale,
-      cz + x * 0.22 + depth,
-    ])
-  }
+function earrings(g, female) {
   // Pierced side ornaments. Hang the braided drop behind the cheek.
   const extent = female ? 88 : 95
   for (const s of sides) {
@@ -252,7 +202,7 @@ function wrap(part, bones, female) {
   }
   stripe(bark, 899, 1014)
   stripe(pine, 940, 983, 2)
-  for (const h of [902, 915, 934, 984, 998, 1007]) stripe(h % 2 ? clay : reed, h, h + 5, 4)
+  for (const h of [905, 934, 984, 1007]) stripe(h % 2 ? clay : reed, h, h + 5, 4)
   for (let i = 0; i < 28; i++) {
     const t = (turn * i) / 28
     const xy = (u, h) => sash.around(t + u * 0.0048, h + 9 * Math.sin(t + 0.22), 6)
@@ -272,20 +222,32 @@ function wrap(part, bones, female) {
     const panel = (u, v, d = 0) => {
       const l = (u - 0.5) * 2,
         a = anchor + l * (0.39 - 0.11 * v)
-      const off = 14 * Math.sin(turn * 2 * u)
+      const off = 4 * Math.sin(turn * 2 * u)
       return [
         Math.sin(a) * (238 + 42 * v),
         919 - 268 * v + 47 * Math.abs(l) * v,
-        -s * (191 + d + off + 23 * v - 27 * l * l),
+        -s * (165 + size + d + off + 31 * v - 27 * l * l),
       ]
     }
     g.grid(pine, 16, 6, (u, v) => panel(u, v))
+    // Stitch the motif into the drape so it follows the folds.
+    for (const [scale, tone, lift] of [
+      [1, reed, 2],
+      [0.76, bark, 3],
+      [0.44, clay, 4],
+      [0.21, shell, 5],
+    ]) {
+      g.grid(tone, 12, 2, (u, v) =>
+        panel(
+          0.5 + (u - 0.5) * 0.62 * scale,
+          0.41 + (v - 0.5) * 0.51 * scale * (1 - Math.abs(2 * u - 1)),
+          lift,
+        ),
+      )
+    }
     for (const [t, dye] of [
-      [0.101, reed],
-      [0.167, rust],
       [0.71, clay],
       [0.775, shell],
-      [0.832, bark],
       [0.946, reed],
     ]) {
       g.grid(dye, 16, 1, (u, v) => panel(u, t + 0.023 * v, 3))
@@ -302,32 +264,37 @@ function wrap(part, bones, female) {
     const bend = frame(bones[joint], bones[side + 'ForeArm'])
     const r = female ? 60 : 71
     band(arm, bend, bark, 0.42, 0.65, r, r - 2)
-    for (let i = 0; i < 5; i++)
-      band(arm, bend, [reed, pine, clay, pine, reed][i], 0.43 + i * 0.042, 0.45 + i * 0.042, r + 2)
+    band(arm, bend, pine, 0.47, 0.59, r + 1)
+    for (const t of [0.44, 0.6]) band(arm, bend, reed, t, t + 0.019, r + 2)
     if (female) sandal(part(side + 'Foot'), s)
     const leg = part(side + 'Leg')
     const shin = frame(bones[side + 'Leg'], bones[side + 'Foot'])
     const ankle = female ? 52 : 65
     band(leg, shin, bark, 0.535, 1.026, 79, ankle)
-    for (const [j, shade] of [reed, clay, bark, reed, pine, pine, clay, twig, reed].entries()) {
-      const u = j / 9
-      band(leg, shin, shade, 0.54 + u * 0.48, 0.57 + u * 0.48, mix(79, ankle, u) + 2)
+    for (const [t, end, shade] of [
+      [0.56, 0.58, reed],
+      [0.59, 0.72, pine],
+      [0.73, 0.75, clay],
+      [0.95, 0.97, reed],
+    ]) {
+      const radius = (u) => mix(79, ankle, (u - 0.535) / 0.491) + 1.5
+      band(leg, shin, shade, t, end, radius(t), radius(end))
     }
   }
 }
 
 function equip(part, bones, female) {
   const g = part()
-  basket(g, [-100, 1013, 185], [165, 1480, 197])
-  collar(g, female)
+  basket(g, [-100, 1013, 185], [165, 1480, 169])
+  earrings(g, female)
   wrap(part, bones, female)
   const flat = female ? 0 : 8
   for (const edge of [-1, 0, 1]) {
-    const r = 9 * edge
+    const r = 12 * edge
     piping(
       g,
       edge === 0 ? bark : reed,
-      edge === 0 ? 13 : 4,
+      edge === 0 ? 13 : 2.3,
       [
         [-83 + r, 1050, 165],
         [-152 + r, 1015, 95],
@@ -335,12 +302,12 @@ function equip(part, bones, female) {
         [-160 + r, 1020, -84],
         [-102 + r, 1110, -113 - flat],
         [-62 + r, 1195, -158 - flat],
-        [4 + r, 1270, -211],
-        [92 + r, 1365, -179],
-        [132 + r, 1449, -101],
-        [125 + r, 1503, -29],
-        [121 + r, 1460, 88],
-        [85 + r, 1373, 192],
+        [4 + r, 1270, female ? -202 : -183],
+        [92 + r, 1365, female ? -141 : -159],
+        [132 + r, 1449, female ? -86 : -111],
+        [125 + r, female ? 1485 : 1504, -29],
+        [121 + r, 1460, female ? 77 : 99],
+        [85 + r, 1373, 171],
       ],
       32,
     )

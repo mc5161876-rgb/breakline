@@ -1,3 +1,4 @@
+import { Color } from './three.js'
 import { kicks } from './street-kicks.js'
 import { pieces, lock, noise, piping, tab } from './costume.js'
 import { arc, cut, mix, turn, sides } from './street-tailor.js'
@@ -9,8 +10,8 @@ function liveColors({ shirt, pants, trim }) {
     0x111116,
     0x261e22,
     shirt,
-    0x6b0a13,
-    0xf02434,
+    new Color(shirt).multiplyScalar(0.43),
+    new Color(shirt).lerp(new Color(0xe3e3db), 0.07),
     trim,
     pants,
     0x45444a,
@@ -257,58 +258,59 @@ function broadcast(g) {
       arc(32, (u) => shell.around(u * turn, h, 2)),
     )
   }
-  for (let i = 0; i < 6; i++) {
-    const y = 1071 + i * 33,
-      n = i < 4 ? 7 : 5
-    for (let k = 0; k < n; k++) {
-      const offset = (k - (n - 1) / 2) * 37
-      const flap = (x, h, d) => face(x, h, d + 2 + (i > 3 ? 3 : 0))
-      tab(g, i < 4 ? 2 : 3, flap, offset, y, 36, 23, 4, 2)
-      tab(g, i < 4 ? 4 : 2, flap, offset - 15, y, 2.1, 19, 9, 0.8)
-    }
-  }
+  // These straps and the buckles share the same curved surface, even
+  // where the vest narrows above the chest. The back uses the reverse axis.
   const panel = shell.face(true)
-  for (let j = 0; j < 5; j++) {
-    const h = 1090 + 39 * j
-    for (let i = -3; i <= 3; i++) {
-      tab(g, 2, panel, i * 39, h, 38, 27, 1.6, 3)
-      tab(g, 3, panel, i * 39 - 16, h, 2, 24, 5, 0.7)
+  for (const side of [face, panel]) {
+    for (let row = 0; row < 4; row++) {
+      const h = 1082 + row * 39
+      for (let k = -3; k <= 3; k++) {
+        tab(g, 3, side, k * 39, h, 37, 24, 3)
+        tab(g, 2, side, k * 39, h + 3, 33, 17, 6)
+      }
+    }
+    tab(g, 0, side, 0, 1303, 125, 55, 7, 6)
+    tab(g, 7, side, 0, 1303, 115, 45, 11)
+    tab(g, 0, side, 0, 1303, 110, 40, 15)
+    for (let i = -1; i <= 1; i++) {
+      const slash = (a, h, d) => side(a + (h - 1303) * 0.46, h, d)
+      tab(g, i === 0 ? 4 : 8, slash, i * 20, 1303, 12, 28, 19, 1)
     }
   }
-  tab(g, 3, panel, 0, 1321, 157, 39, 3)
-  tab(g, 1, panel, 0, 1321, 147, 31, 7)
   for (const s of sides) {
-    g.cord(4, 3.2, [panel(44 * s, 1315, 12), panel(8 * s, 1315, 12), panel(0, 1328, 12)])
-    const front = face(104 * s, 1297, 11)
-    const strapPoints = [
-      front,
-      face(99 * s, 1374, 12),
-      [11 - 112 * s, 1456, -141 - s * 43],
-      [5 - 123 * s, 1518, -63 - s * 35],
-      [6 - 129 * s, 1501, 44 - s * 38],
-      [6 - 126 * s, 1413, 99 - s * 33],
-      [3 - 111 * s, 1321, 98 - s * 33],
-    ]
-    for (let k = -3; k < 4; k++) {
-      piping(
-        g,
-        Math.abs(k) === 3 ? 3 : 2,
-        7,
-        strapPoints.map(([x, y, z]) => [x + k * 8, y, z + k * 1.7]),
+    for (const height of [1082, 1121, 1160]) {
+      g.grid(1, 14, 1, (u, v) =>
+        shell.around((0.29 + 0.42 * u) * Math.PI * s, height + (v - 0.5) * 25, 3),
+      )
+      g.grid(3, 14, 1, (u, v) =>
+        shell.around((0.29 + 0.42 * u) * Math.PI * s, height + (v - 0.5) * 17, 5),
       )
     }
-    const strap = (a, h, d) => [
-      11 - s * 111 + a,
-      h,
-      -142 - 43 * s + (h - 1456) * 0.66 + a * 0.22 - d - 15,
+    const path = [
+      face(104 * s, 1256, 1),
+      face(101 * s, 1320, 7),
+      face(95 * s, 1372, 7),
+      [11 - 99 * s, 1420, -143 - s * 29],
+      [10 - 108 * s, 1477, -105 - s * 32],
+      [8 - 113 * s, 1492, -50 - s * 34],
+      [6 - 110 * s, 1477, 18 - s * 34],
+      [5 - 106 * s, 1424, 65 - s * 34],
+      panel(-97 * s, 1360, 5),
+      panel(-103 * s, 1260, 2),
     ]
-    tab(g, 1, strap, 0, 1443, 61, 31, 1)
-    tab(g, 2, strap, 0, 1443, 45, 18, 5)
-    g.cord(7, 2.8, [strap(-26, 1445, 7), strap(26, 1445, 7)])
-    tab(g, 1, face, s * 97, 1352, 56, 37, 21)
-    tab(g, 3, face, s * 97, 1352, 42, 24, 25)
-    tab(g, 2, face, s * 97, 1353, 40, 16, 29)
-    for (const j of [-1, 1]) g.stud(7, face(s * 97 + 22 * j, 1352, 27), [0.2, 0, -1], 2.5, 4)
+    for (let k = -3; k <= 3; k++)
+      piping(
+        g,
+        Math.abs(k) === 3 ? 0 : 3,
+        6,
+        path.map(([x, y, z]) => [x + k * 7, y, z + k * 1.65]),
+        24,
+      )
+    const buckle = (x, h, d) => face(x + s * (101 - 0.11 * (h - 1320)), h, d)
+    tab(g, 0, buckle, 0, 1333, 66, 49, 14, 5)
+    tab(g, 7, buckle, 0, 1333, 52, 34, 18)
+    tab(g, 1, buckle, 0, 1333, 45, 26, 21)
+    tab(g, 2, buckle, 0, 1333, 43, 10, 25)
   }
 }
 
@@ -336,11 +338,13 @@ function trackColors({ shirt, pants, trim }) {
     0xbfc4ce,
     0xf0f0ed,
     0x325a91,
-    0x36285a,
+    new Color(shirt).lerp(new Color(pants), 0.64),
     0x593c29,
     0xeed398,
     0xc59867,
     0xdfbd8a,
+    0,
+    new Color(shirt).lerp(new Color(pants), 0.56),
   ]
 }
 
@@ -466,9 +470,9 @@ function track(part) {
     [1513, 11, -39, 99, 109, 0.2],
     [1514, 11, -39, 93, 104, 0.2],
   ])
-  g.loft(1, collar, 32)
+  g.loft(17, collar, 32)
   g.loft(
-    1,
+    2,
     cut([
       [1473, 11, -39, 74, 79, 0.2],
       [1492, 11, -39, 86, 97, 0.2],
@@ -482,7 +486,7 @@ function track(part) {
     arc(32, (t) => collar.around(t * turn, 1513, 1)),
   )
   g.cord(
-    11,
+    3,
     1.5,
     arc(32, (t) => collar.around(t * turn, 1504, 1)),
   )
@@ -500,12 +504,19 @@ function track(part) {
   for (const s of sides) {
     piping(
       g,
-      3,
-      3.9,
+      2,
+      4.4,
       zip.map(([a, b, c]) => [a + s * 3, b, c]),
       18,
     )
   }
+  piping(
+    g,
+    8,
+    2.6,
+    zip.map(([a, b, c]) => [a, b, c - 3]),
+    20,
+  )
   g.stud(8, [9, 1508, -148], [0, 0, -1], 8, 6)
   g.cord(9, 2.4, [
     [13, 1506, -155],

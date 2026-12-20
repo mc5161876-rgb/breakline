@@ -132,6 +132,29 @@ for (const [file, rig] of [
       assert.equal(gloves.material, leather)
     },
   )
+  test(rig + ' keeps carrier-specific details separate and restores undressed gear', async () => {
+    const body = await load(file)
+    const mesh = body.getObjectByName(rig)
+    const base = mesh.material
+    const variants = new Set()
+    for (const [index, vest] of wardrobeOptions.vest.entries()) {
+      dress(body, sanitizeWardrobe({ rig, vest, suit: 'Marine' }))
+      variants.add(mesh.material)
+      const shader = { ...T.ShaderLib.standard, uniforms: {} }
+      mesh.material.onBeforeCompile(shader)
+      assert.equal(shader.uniforms.carrierStyle.value, index)
+      assert.equal(shader.uniforms.mountaineer.value, Number(rig === 'Flint'))
+      assert.equal(mesh.material.map, base.map)
+    }
+    assert.equal(variants.size, wardrobeOptions.vest.length)
+    dress(body, sanitizeWardrobe({ rig }))
+    const insignia = mesh.material
+    assert.notEqual(insignia, base)
+    dress(body)
+    assert.equal(mesh.material, base)
+    dress(body, sanitizeWardrobe({ rig }))
+    assert.equal(mesh.material, insignia)
+  })
   test(
     rig + ' in-hand cloth and glove dyes can be changed independently and restored',
     async () => {

@@ -37,6 +37,7 @@ try {
       return Math.round(sum / (w * h))
     }
     const poses = {
+      front: { angle: 0, zoom: 1, relaxed: 1 },
       portrait: { portrait: true, angle: 0.24, zoom: 1, relaxed: 1 },
       arms: { angle: -0.91, zoom: 1.6, relaxed: 0 },
       side: { angle: 1.59, zoom: 1.01, relaxed: 1 },
@@ -75,6 +76,21 @@ try {
       webbing: [172, 435, 38, 32],
       cheek: [286, 256],
     })
+    await check('Samurai', 'Male', 'portrait', {
+      cheek: [219, 401],
+      crest: [242, 293, 42, 18],
+      plate: [208, 592, 30, 20],
+    })
+    await check('Samurai', 'Female', 'portrait', { forehead: [319, 302, 28, 14] })
+    await check('Ninja', 'Male', 'portrait', { brow: [291, 243, 16, 19], sleeve: [400, 473] })
+    await check('Ninja', 'Female', 'portrait', { cheek: [282, 340], sleeve: [435, 532] })
+    await check('Commando', 'Female', 'portrait', { forehead: [317, 205, 32, 13] })
+    // Check the holiday and ranger outfits away from trim and embroidery.
+    await check('ChristmasElf', 'Male', 'front', { sleeve: [215, 246, 16, 18], boot: [224, 637] })
+    await check('ChristmasElf', 'Female', 'front', { hem: [268, 324, 17, 26] })
+    await check('Toymaker', 'Male', 'front', { forearm: [212, 311, 14, 17], boot: [227, 639] })
+    await check('Toymaker', 'Female', 'front', { trousers: [263, 419] })
+    await check('Elf', 'Female', 'front', { hem: [252, 349], boot: [232, 635, 10, 24] })
     await check('Claus', 'Female', 'arms', { sleeve: [146, 469, 52, 34] })
     await check('Executive', 'Male', 'portrait', { cheek: [231, 273], beard: [265, 371] })
     await check('Executive', 'Female', 'portrait', { cheek: [281, 261], lapel: [354, 515] })
@@ -88,7 +104,7 @@ try {
   for (const { label, region, values } of checks) {
     const [light, dark, dyed] = values
     const sample = label + ' ' + region + ' (' + values.join(', ') + ')'
-    if (['webbing', 'sleeve', 'hem', 'lapel'].includes(region)) {
+    if (['webbing', 'sleeve', 'hem', 'lapel', 'plate'].includes(region)) {
       assert.ok(Math.abs(light - dark) < 8, 'skin changed ' + sample)
       assert.ok(dyed - dark > (region === 'webbing' ? 42 : 110), 'fabric ignored dye on ' + sample)
     } else if (region === 'trousers') {
@@ -96,7 +112,7 @@ try {
         Math.abs(light - dark) < 8 && dyed > 12 && dyed < 120,
         'lost dark trousers on ' + sample,
       )
-    } else if (['straw', 'boot', 'beard'].includes(region)) {
+    } else if (['straw', 'boot', 'beard', 'crest'].includes(region)) {
       assert.ok(Math.max(...values) - Math.min(...values) < 8, 'recoloured ' + sample)
     } else {
       assert.ok(light - dark > 65, 'skin ignored tone on ' + sample)

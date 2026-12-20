@@ -78,6 +78,11 @@ try {
     const skin = assets.flint.getObjectByName('Flint')
     const { geometry, material } = skin
     const duel = room()
+    // Selecting Flint adds a stitched insignia to his original fabric.
+    // Switching back must restore that exact material, including the badge.
+    duel(standard)
+    const flint = skin.material
+    check(flint.map === material.map && flint !== material, 'missing Flint insignia')
     custom(duel(female), female, 'before challenge')
     for (const look of [female, next]) {
       champion(assets.flint, true)
@@ -91,7 +96,7 @@ try {
       champion(assets.flint, false)
       custom(duel(look), look, 'after challenge')
       duel(standard)
-      check(skin.geometry === geometry && skin.material === material, 'ordinary Flint not restored')
+      check(skin.geometry === geometry && skin.material === flint, 'ordinary Flint not restored')
     }
     const team = room(3)
     for (const sex of ['Male', 'Female']) {

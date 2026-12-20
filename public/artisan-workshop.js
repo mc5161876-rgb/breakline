@@ -163,13 +163,14 @@ function cuffs(g, pose, side) {
   const map = frame(pose[side + 'Arm'], pose[side + 'ForeArm'])
   const profile = [
     [-0.28, 2],
-    [-0.22, 68],
-    [-0.08, 94],
-    [0.02, 98],
-    [0.23, 94],
-    [0.54, 81],
-    [0.69, 77],
-    [0.74, 75],
+    [-0.25, 42],
+    [-0.19, 68],
+    [-0.1, 83],
+    [0.02, 88],
+    [0.23, 85],
+    [0.54, 75],
+    [0.69, 70],
+    [0.74, 68],
     [0.78, 64],
   ]
   g.grid(
@@ -184,10 +185,10 @@ function cuffs(g, pose, side) {
     true,
   )
   const hemmed = (t, u, v) => map(t, u, v - 9)
-  band(g, hemmed, pants, 0.59, 0.79, 86, 82)
-  band(g, hemmed, pants, 0.79, 0.79, 82, 43)
-  band(g, hemmed, shirt, 0.63, 0.734, 87, 85)
-  band(g, hemmed, trim, 0.733, 0.763, 85, 84)
+  band(g, hemmed, pants, 0.59, 0.79, 78, 74)
+  band(g, hemmed, pants, 0.79, 0.79, 74, 43)
+  band(g, hemmed, shirt, 0.63, 0.734, 79, 77)
+  band(g, hemmed, trim, 0.733, 0.763, 77, 76)
 }
 
 function apron(g) {
@@ -203,8 +204,8 @@ function apron(g) {
     [1406, 13, -52, 218, 150, 0.18],
     [1456, 13, -43, 224, 131, 0.21],
     [1483, 13, -48, 168, 108, 0.18],
-    [1502, 13, -63, 106, 94, 0.11],
-    [1514, 13, -71, 76, 72, 0.09],
+    [1502, 13, -63, 90, 82, 0.11],
+    [1514, 13, -71, 66, 63, 0.09],
   ])
   // A high-neck smock and the outer apron follow the same cut. Stop the
   // blouse at the belt so the fitted trousers and real tools show beneath.
@@ -258,7 +259,7 @@ function apron(g) {
       const cross = t < 0.34 ? 0.49 : mix(0.49, -0.84, (t - 0.34) / 0.66)
       const theta =
         t < 0.24
-          ? mix(0.47, 0.89, t / 0.24)
+          ? mix(0.47, 0.89, (t / 0.24) ** 2)
           : t < 0.34
             ? mix(0.89, Math.PI - 0.49, (t - 0.24) / 0.1)
             : Math.PI - cross
@@ -271,12 +272,12 @@ function apron(g) {
       const raised = t > 0.34 && s === 1 ? 3 : 0
       return body.around(s * (theta + u * 0.11), h, 9 + raised + d)
     }
-    g.grid(accent, 2, 30, (u, t) => tab(u * 2 - 1, t))
+    g.grid(accent, 2, 50, (u, t) => tab(u * 2 - 1, t))
     for (const u of [-0.76, 0.76])
       g.cord(
         trim,
         1.8,
-        arc(30, (t) => tab(u, t, 1)),
+        arc(50, (t) => tab(u, t, 1)),
         4,
       )
     g.stud(gold, bib(s * 0.79, 0.927, 1), [0, 0, -1], 9, 8, 10)
@@ -299,9 +300,10 @@ function apron(g) {
     const point = pocket(u, 0.86, 3)
     g.stud(gold, point, [0, 0, -1], 6, 6, 8)
   }
-  // A workshop star surrounded by tiny four-point stitches.
-  star(g, (x, y) => body.face()(x, 1316 + y, 6), 43)
-  for (const s of sides) star(g, (x, y) => body.face()(s * 64 + x, 1288 + y, 6), 11, cream)
+  // Sew the maker's mark to the bib so it follows the apron over the smock.
+  const badge = (x, y) => bib(x / 102, (1316 + y - 951) / 449, 6)
+  star(g, badge, 43)
+  for (const s of sides) star(g, (x, y) => badge(s * 64 + x, y - 28), 11, cream)
   // Two carpenter pencils and a brass rule peek over the stitched pocket.
   for (const [i, tone] of [pants, gold, cream].entries()) {
     const a = pocket(-0.74 + 0.185 * i, 0.95, -7),
