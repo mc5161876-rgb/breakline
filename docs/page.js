@@ -23,19 +23,19 @@ const detected =
           : null
 const systems = {
   Windows: {
-    one: 'Right-click Breakline-Windows.zip and choose Extract All.',
+    one: 'Right-click {file} and choose Extract All.',
     two: 'Double-click Play Breakline in the new folder. Keep its window open.',
     files:
-      'In Downloads, right-click Breakline-Windows.zip and choose Extract All. Open the new folder. Double-click Play Breakline.cmd. Windows may hide the .cmd ending.',
+      'In Downloads, right-click {file} and choose Extract All. Open the new folder. Double-click Play Breakline.cmd. Windows may hide the .cmd ending.',
   },
   Mac: {
-    one: 'Double-click Breakline-Mac.zip or open the folder if it’s already unzipped.',
+    one: 'Double-click {file} or open the folder if it’s already unzipped.',
     two: 'Double-click Play Breakline in the folder. Leave Terminal open.',
     files:
-      'Open Downloads in Finder. If you see Breakline-Mac.zip, double-click it. Open the extracted folder and double-click Play Breakline.command. Both Intel and Apple silicon use the same download.',
+      'Open Downloads in Finder. If you see {file}, double-click it. Open the extracted folder and double-click Play Breakline.command.',
   },
   Linux: {
-    one: 'Extract Breakline-Linux.zip and open the extracted folder in a terminal.',
+    one: 'Extract {file} and open the extracted folder in a terminal.',
     two: 'Run sh "Play Breakline.sh" in that folder. Keep the terminal open.',
     files:
       'Extract the entire ZIP with file permissions preserved. Open a terminal in the folder containing Play Breakline.sh. Run sh "Play Breakline.sh".',
@@ -45,12 +45,16 @@ let chosen
 function select(platform) {
   chosen = choices.find((a) => a.dataset.os === platform)
   if (!chosen) return
-  const data = systems[platform]
+  const os = platform.split('-')[0]
+  const data = systems[os]
+  const filename = chosen.href.split('/').pop()
+  const instruction = (text) => text.replace('{file}', filename)
+  primary.title = filename
   primary.href = chosen.href
-  byId('downloadLabel').textContent = 'Download for ' + platform
-  byId('step1').textContent = data.one
+  byId('downloadLabel').textContent = 'Download for ' + os
+  byId('step1').textContent = instruction(data.one)
   byId('step2').textContent = data.two
-  byId('files').textContent = data.files + ' Keep Play Breakline next to the Game folder.'
+  byId('files').textContent = instruction(data.files) + ' Keep Play Breakline next to the Game folder.'
   byId('status').textContent = ''
   byId('other').hidden = false
   byId('getIcon').removeAttribute('hidden')
@@ -64,7 +68,7 @@ function nextStep() {
   byId('status').textContent =
     chosen.dataset.os === 'Windows'
       ? 'Next, right-click the ZIP and choose Extract All.'
-      : 'Next, open the ZIP in Downloads.'
+      : 'Next, open ' + primary.title + ' in Downloads.'
 }
 async function copyPage() {
   const link = new URL('./', location.href).href

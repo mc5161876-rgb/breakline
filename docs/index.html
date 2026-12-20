@@ -23,8 +23,8 @@
     <link rel="icon" href="mark.svg" />
     <link rel="preload" href="800-italic.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="squad.webp" as="image" />
-    <link rel="stylesheet" href="page.css?v=12" />
-    <script defer src="page.js?v=10"></script>
+    <link rel="stylesheet" href="page.css?v=13" />
+    <script defer src="page.js?v=11"></script>
   </head>
   <body>
     <header>
@@ -84,19 +84,12 @@
         <noscript>
           <p class="intro">
             Download for
-            <a
-              href="https://github.com/mc5161876-rgb/breakline/releases/download/v0.17.2/Breakline-Windows.zip"
-              >Windows</a
-            >,
-            <a
-              href="https://github.com/mc5161876-rgb/breakline/releases/download/v0.17.2/Breakline-Mac.zip"
-              >Mac</a
-            >
-            or
-            <a
-              href="https://github.com/mc5161876-rgb/breakline/releases/download/v0.17.2/Breakline-Linux.zip"
-              >Linux</a
-            >.
+            <a href="https://github.com/mc5161876-rgb/breakline/releases/download/v0.18.0/Breakline-Windows.zip">Windows</a>,
+            <a href="https://github.com/mc5161876-rgb/breakline/releases/download/v0.18.0/Breakline-Mac.zip">Mac (universal)</a> or
+            <a href="https://github.com/mc5161876-rgb/breakline/releases/download/v0.18.0/Breakline-Linux.zip">Linux</a>.<br />
+            Smaller Mac downloads for
+            <a href="https://github.com/mc5161876-rgb/breakline/releases/download/v0.18.0/Breakline-Mac-Apple.zip">Apple silicon</a> or
+            <a href="https://github.com/mc5161876-rgb/breakline/releases/download/v0.18.0/Breakline-Mac-Intel.zip">Intel</a>.
           </p>
         </noscript>
       </section>
@@ -149,8 +142,8 @@
       </section>
     </main>
     <footer>
-      <span>Breakline · 0.17.2</span
-      ><a href="https://github.com/mc5161876-rgb/breakline/releases/tag/v0.17.2" rel="noreferrer"
+      <span>Breakline · 0.18.0</span
+      ><a href="https://github.com/mc5161876-rgb/breakline/releases/tag/v0.18.0" rel="noreferrer"
         >Release notes
         <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M5 19 19 5M6 5h13v13" /></svg
@@ -158,23 +151,37 @@
     </footer>
     <dialog id="platforms" aria-labelledby="pick">
       <button class="close" aria-label="Close">×</button>
-      <h2 id="pick">Choose your computer</h2>
-      <p>To host from your own computer, choose a ZIP. For browser play, skip the download.</p>
+      <h2 id="pick">All downloads</h2>
+      <p>Download a ZIP to host from your computer. Browser play needs no download.</p>
       <div class="list">
         <a
           data-os="Windows"
-          href="https://github.com/mc5161876-rgb/breakline/releases/download/v0.17.2/Breakline-Windows.zip"
-          ><strong>Windows</strong><span>64-bit PC · NVIDIA, AMD or Intel graphics</span></a
+          href="https://github.com/mc5161876-rgb/breakline/releases/download/v0.18.0/Breakline-Windows.zip"
+          ><strong>Windows · 64-bit</strong><span>Breakline-Windows.zip</span></a
         >
         <a
           data-os="Mac"
-          href="https://github.com/mc5161876-rgb/breakline/releases/download/v0.17.2/Breakline-Mac.zip"
-          ><strong>Mac</strong><span>Apple silicon and Intel · macOS 13.5+</span></a
+          href="https://github.com/mc5161876-rgb/breakline/releases/download/v0.18.0/Breakline-Mac.zip"
+          ><strong>Mac · Universal</strong><span>Breakline-Mac.zip</span></a
         >
         <a
           data-os="Linux"
-          href="https://github.com/mc5161876-rgb/breakline/releases/download/v0.17.2/Breakline-Linux.zip"
-          ><strong>Linux</strong><span>64-bit PC · NVIDIA, AMD or Intel graphics</span></a
+          href="https://github.com/mc5161876-rgb/breakline/releases/download/v0.18.0/Breakline-Linux.zip"
+          ><strong>Linux · 64-bit</strong><span>Breakline-Linux.zip</span></a
+        >
+      </div>
+      <h3>Smaller Mac downloads</h3>
+      <p>Check <b>Apple menu → About This Mac</b>. M-series chips use Apple silicon. If unsure, choose Universal above. All Mac downloads require macOS 13.5 or later.</p>
+      <div class="list">
+        <a
+          data-os="Mac-Apple"
+          href="https://github.com/mc5161876-rgb/breakline/releases/download/v0.18.0/Breakline-Mac-Apple.zip"
+          ><strong>Mac · Apple silicon</strong><span>Breakline-Mac-Apple.zip</span></a
+        >
+        <a
+          data-os="Mac-Intel"
+          href="https://github.com/mc5161876-rgb/breakline/releases/download/v0.18.0/Breakline-Mac-Intel.zip"
+          ><strong>Mac · Intel</strong><span>Breakline-Mac-Intel.zip</span></a
         >
       </div>
     </dialog>
