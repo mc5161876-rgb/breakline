@@ -19,7 +19,7 @@ const football = {
 }
 
 const stage = {
-  Standard: [0x792636, 0x192332, 0xecd7aa, 0xedac35],
+  Standard: [0x811639, 0x172234, 0xe8dcc4, 0xf7bc59],
   Marine: [0x10676a, 0x182c3c, 0xffdbbf, 0xff8538],
   Glacier: [0xe8e8e1, 0x426186, 0x19496b, 0x62d7eb],
   Canyon: [0xba5029, 0x31221d, 0xffcf9d, 0x74ddd0],
@@ -85,7 +85,7 @@ function material(kit, { shirt, pants, trim, accent, skin = 0xbf865e }) {
     trim,
     accent,
     new T.Color(shirt).multiplyScalar(0.48),
-    0xf3f0e5,
+    kit.role === 'Toymaker' ? 0xc3ad8b : 0xf3f0e5,
     0x28303a,
     0xf3af3c,
     0xc2d6e2,

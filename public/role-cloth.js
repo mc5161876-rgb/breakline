@@ -5,14 +5,18 @@ import { tones } from './wardrobe.js'
 import { streetPalette } from './street-gear.js'
 
 const colors = {
-  Commando: [0x10191d, 0x273539, 0xafa679],
-  Elf: [0x3e281a, 0x315945, 0xd7ab59],
-  Tracker: [0x372119, 0x347368, 0xfa973e],
-  Swimmer: [0x101b3d, 0x026697, 0xdaf633],
-  Samurai: [0x201c29, 0x9c251e, 0xc9903f],
-  Toymaker: [0x35221a, 0x28583a, 0xd1a954],
-  DrDisrespect: [0x121218, 0xce142a, 0x1d191f],
-  xQc: [0x101019, 0x622db2, 0xf2edff],
+  Infantry: [0x373d29, 0x69714a, 0xeab361],
+  Commando: [0x111d29, 0x294149, 0x87dcc8],
+  Ninja: [0x161b29, 0x282f48, 0xb22430],
+  Elf: [0x402c20, 0x1b624f, 0xd7ab59],
+  Tracker: [0x3b231d, 0x14645c, 0xe98b3e],
+  Swimmer: [0x071932, 0x007da6, 0x65f7dc],
+  Samurai: [0x201e2b, 0x8f1923, 0xbf8039],
+  Toymaker: [0x184842, 0x9f4124, 0xf6c161],
+  Claus: [0x530d1a, 0x9e1123, 0xf4c76d],
+  ChristmasElf: [0x144335, 0x226747, 0xffc15d],
+  DrDisrespect: [0x161920, 0xad1528, 0x1d191f],
+  xQc: [0x17162b, 0x50329b, 0xe4def5],
 }
 
 export function rolePalette(kit) {
@@ -85,10 +89,28 @@ const cuts = {
       src.r>mix(1.26,1.46,feminine)*src.g;
     bool head = h>1.528 && h<mix(1.68,1.707,feminine) && ax<.102 && forward>-.081;
     skin *= (neck || head) ? 1. : 0.;
-    if (dipped>.5 && !neck && h<1.528) {
-      float carrier = smoothstep(.094,.147,abs(forward)) * step(ax,.191) * step(.988,h);
-      vec3 uniformColor=mix(jersey,denim,max(1.-step(.928,h),.58*carrier));
-      dyed=mix(swatch(src,uniformColor,5.3),src,.076);
+    // Separate the webbing from the camouflage in the original garment
+    // coordinates. Fade at the shoulders and hips so folds stay continuous.
+    bool hair = feminine>.5 && h>1.50 && forward<-.038 && src.b>.58*src.g && src.r>1.24*src.g;
+    if (!neck && !head && !hair) {
+      float plate=smoothstep(.065,.124,abs(forward))*(1.-smoothstep(.162,.228,ax));
+      float belt=1.-smoothstep(.045,.083,abs(h-1.015));
+      float vest=max(plate,belt)*(1.-smoothstep(1.423,1.502,h))*smoothstep(.927,.985,h);
+      float field=mix(.42,.73,smoothstep(.83,1.13,h));
+      vec3 jacket=mix(denim,jersey,field);
+      vec3 webbing=mix(denim,jersey,.08);
+      if(dipped<.5) {
+        jacket=jersey;
+        webbing=vec3(.073,.074,.044);
+      }
+      vec3 tone=mix(jacket,webbing,vest);
+      // Reinforced knee panels, heel and sole use the darker boot leather.
+      float knee=length(vec2((ax-.12)*1.47,h-.505));
+      float pad=(1.-smoothstep(.075,.106,knee))*smoothstep(.026,.069,forward);
+      tone=mix(tone,denim*.52,max(.84*pad,1.-smoothstep(.168,.245,h)));
+      if(h>1.53) tone=mix(denim,jersey,.41);
+      float scale=mix(8.2,5.4,feminine);
+      dyed=mix(swatch(src,tone,scale),src,dipped>.5?.055:.38);
     }
   `,
   Football: `
@@ -132,37 +154,146 @@ const cuts = {
     bool face=abs(brow.x-18.)<78. && brow.y>1540. && brow.y<mix(1651.,1681.,feminine) && brow.z < -135.;
     if(!face) {
       skin=0.;
-      float shadow=step(.90,h)*step(h,1.47)*step(.102,forward);
-      dyed=swatch(src,mix(jersey,denim,shadow),6.2);
-      if(h<.22 || (h>1.67 && ax>.060)) dyed*=.59;
+      float body=smoothstep(.88,1.20,h)*(1.-smoothstep(1.395,1.58,h));
+      float plate=body*smoothstep(.066,.138,abs(forward))*(1.-smoothstep(.154,.235,ax));
+      float upper=smoothstep(.89,1.22,h);
+      vec3 shell=mix(denim,jersey,mix(.12,.76,upper)*(1.-plate));
+      float boot=1.-smoothstep(.178,.246,h);
+      float pad=1.-smoothstep(.057,.15,abs(h-.522));
+      shell=mix(shell,denim,.77*max(boot,pad));
+      if(h>1.56) shell=mix(denim,jersey,.30);
+      if(feminine>.5 && forward<-.11 && h>1.46) shell=vec3(.013,.010,.009);
+      dyed=swatch(src,shell,mix(7.7,5.4,feminine));
     }
   `,
   Samurai: `
-    if(feminine>.5 && h<1.494) {
-      float red=step(.24,h)*step(h,1.40)*smoothstep(.022,.091,value);
-      vec3 armor=mix(denim,jersey,red*.83);
-      armor=mix(armor,edge,max(stripe(h-1.005,.007),smoothstep(.11,.25,src.r-src.b)));
-      dyed=swatch(src,armor,5.);
-    } else if(dipped>.5 && (skin<.1 || src.r>5.*src.g))
-      dyed=swatch(src, src.r>3.*src.g?jersey:denim, 8.);
+    // Dyes change the lacquer and silk. Warm brass, the face beneath
+    // the visor, hair and beard must stay intact, even on a white suit.
+    bool chin=h>1.408 && h<1.48 && ax<.049 && forward>.02 && flesh>.47;
+    bool face=chin || (h>=1.48 && h<mix(1.674,1.766,feminine) && ax<.093 && forward>.01);
+    // The visor projects beyond the forehead in the fitted mesh.
+    if(feminine<.5 && h>1.635 && (forward>.129 || src.r>5.*src.g)) face=false;
+    skin*=face?1.:0.;
+    if(feminine>.5) {
+      if(h<1.494) {
+        float red=step(.24,h)*step(h,1.40)*smoothstep(.022,.091,value);
+        vec3 armor=mix(denim,jersey,red*.81);
+        float binding=smoothstep(.11,.28,src.r-src.b);
+        armor=mix(armor,edge,binding);
+        dyed=swatch(src,armor,4.2);
+      }
+    } else if(!face) {
+      float ratio=src.g/(src.r+.001);
+      float gold=smoothstep(.12,.28,ratio)*(1.-smoothstep(.74,1.,ratio))*
+        (1.-smoothstep(.32,.76,src.b/(src.g+.001)))*smoothstep(.042,.13,src.r);
+      float lacquer=(1.-smoothstep(.14,.42,ratio))*smoothstep(.017,.079,src.r);
+      vec3 panel=swatch(src,jersey,6.6);
+      vec3 cloth=mix(src,swatch(src,denim,15.),dipped>.5?.82:.33);
+      dyed=mix(mix(cloth,panel,lacquer),src,gold);
+      // Three leaves in a roundel match the other armor’s embossed crest.
+      vec2 seal=vec2(p.x,(h-1.307)*.96)*18.;
+      if(dot(seal,seal)<1.35 && abs(forward)>.071) {
+        float r=length(seal);
+        float rim=stripe(r-.91,.066);
+        float leaves=0.;
+        for(int i=0;i<3;++i) {
+          leaves=max(leaves,1.-smoothstep(.88,1.04,abs(seal.x)*4.6+abs(seal.y-.51)*3.6));
+          seal=mat2(-.5,.866,-.866,-.5)*seal;
+        }
+        vec3 medallion=mix(denim,vec3(.78,.437,.091),max(max(leaves,rim),stripe(r,.129)));
+        dyed=mix(dyed,medallion*(.75+value),1.-smoothstep(.96,1.,r));
+      }
+    }
+  `,
+  Ninja: `
+    // Bind the two woven layers across the hip and match the collar,
+    // waist sash, scabbard and wraps by their thread pigment.
+    float red=smoothstep(1.65,3.,src.r/(src.g+.001))*
+      smoothstep(1.30,2.05,src.r/(src.b+.001))*smoothstep(.011,.035,src.r);
+    bool face=feminine>.5 ? (h>1.502 || (h>1.421 && src.r>.27 && src.g>.115)) &&
+        ax<.112 && forward>-.068 : h>1.608 && h<1.682 && ax<.069 && forward>.072 &&
+        src.r>src.b;
+    bool hair=feminine>.5 && ((h>1.52 && ax<.112) ||
+      (h>1.105 && forward<-.116 && src.r>src.b && red<.5));
+    skin*=face?1.:0.;
+    if(hair && h>1.709 && forward<.053)
+      dyed=mix(src,swatch(src,edge,7.),red);
+    if(!face && !hair) {
+      float upper=smoothstep(1.014,1.115,h);
+      float cowl=smoothstep(1.328,1.592,h);
+      float bracer=smoothstep(.258,.365,ax);
+      vec3 cloth=mix(denim,jersey,upper*(1.-.78*max(cowl,bracer)));
+      vec3 silk=swatch(src,cloth,mix(23.,15.,feminine));
+      vec3 ties=swatch(src,edge,mix(6.,7.,feminine));
+      dyed=mix(silk,ties,red);
+      if(dipped<.5) dyed=mix(dyed,src,.18);
+      // The weathered leather sword sling and grip remain dark.
+      float leather=smoothstep(.88,1.53,src.r/(src.b+.001))*(1.-red);
+      if(feminine<.5) dyed=mix(dyed,src,leather);
+      // A small crescent over two folded peaks, worked in gold thread
+      // into the free lapel. Pattern space stays attached through a turn.
+      vec2 lapel=mix(vec2(-.092,1.319),vec2(-.096,1.344),feminine);
+      vec2 q=(p.xz-lapel)*mix(26.,28.,feminine);
+      if(forward>.014 && dot(q,q)<2.) {
+        vec3 thread=vec3(.77,.455,.133);
+        float r=length(q);
+        float moon=(1.-smoothstep(.042,.125,abs(r-.772)))*smoothstep(-.35,-.23,q.y);
+        float peak=1.-smoothstep(.054,.143,abs(q.y+.68*abs(q.x)-.285));
+        float fold=1.-smoothstep(.047,.135,abs(q.y+.88*abs(q.x)+.057));
+        float embroidery=max(moon,max(peak,fold))*(1.-smoothstep(.788,.87,r));
+        vec3 badge=mix(denim*.65,thread,embroidery)*clamp(value*6.+.68,.55,1.);
+        dyed=mix(dyed,badge,1.-smoothstep(.91,1.02,r));
+      }
+    }
   `,
   Toymaker: `
-    if(feminine>.5 && h<1.47) {
-      bool arm=ax>.204 && h>.876;
-      if(arm) dyed=swatch(src,vec3(.78,.67,.46),2.8);
-      else if(ax<.114 && h>1.324 && flesh>.3) skin=1.;
-      else {
-        float pct=smoothstep(.015,.123,value);
-        dyed=mix(swatch(src,denim,13.),swatch(src,jersey,8.),
-          smoothstep(.148,.19,h)*max(pct,smoothstep(1.002,1.084,h)));
+    // Separate the warm leather apron and tools from the linen and trousers.
+    // The two base meshes use different fabrics, including work pads on hers.
+    float ratio=src.g/(src.r+.002);
+    skin=0.;
+    if(h>1.488 || (ax<.085 && h>1.36 && ratio<.53 && forward>.034)) {
+      skin=1.;
+    } else if(feminine<.5) {
+      if(ax>.274 && h>.973 && h<1.226 && ratio<.56) skin=1.;
+      else if(h<.85 && ratio>.46) dyed=mix(src,swatch(src,denim,20.),smoothstep(.46,.63,ratio));
+      else if(h>.731 && h<1.488 && ax<.341 && ratio<.52) {
+        float hide=(1.-smoothstep(.36,.52,ratio))*(1.-smoothstep(1.334,1.483,h));
+        dyed=mix(src,swatch(src,jersey,8.),hide*mix(.54,.89,dipped));
+        // A stamped five-point workshop star on the apron.
+        vec2 q=p.xz-vec2(.011,1.20);
+        if(forward>.063 && length(q)<.084) {
+          float angle=mod(atan(q.x,q.y+.0001)+.791,1.25664)-.6283;
+          float distanceToEdge=length(q)*cos(abs(angle)-1.087)-.020;
+          dyed=mix(dyed,edge*(.62+value),1.-smoothstep(-.002,.001,distanceToEdge));
+        }
       }
-    } else if(dipped>.5 && h<1.48 && ax<.218) dyed=swatch(src,h<.89?denim:jersey,6.);
-    else if(ax>.216 && h>.88) skin=1.;
+    } else if(ax>.204 && h>.876) dyed=swatch(src,vec3(.58,.47,.32),2.2);
+    else if(h>.101 && h<1.10) {
+      float canvas=smoothstep(.026,.084,src.r);
+      dyed=mix(src,swatch(src,denim,4.7),canvas);
+    }
   `,
   Elf: `
-    if((dipped>.5 || feminine<.5) && h<1.474) {
-      if(feminine<.5 && h>1.382 && ax<.105) skin=1.;
-      else dyed=swatch(src,(h<.93||value<.028)?denim:jersey,8.);
+    // Keep the ranger's boot leather, silver rivets and braided hair intact.
+    // A continuous wash preserves the embossed panels under the mantle.
+    float ratio=src.g/(src.r+.001);
+    if(feminine<.5) {
+      if(h>1.365 && ax<.105) skin=1.;
+      else if(h<1.488) {
+        float panel=smoothstep(.026,.09,value)*(1.-smoothstep(.47,.76,ratio));
+        vec3 tinted=swatch(src,jersey,8.);
+        vec3 leather=src*vec3(.71,.66,.64);
+        dyed=mix(leather,tinted,panel*mix(.74,.86,dipped));
+        if(h<.36) dyed=src*.77;
+      }
+    } else {
+      if(h<1.509) {
+        float moss=smoothstep(.41,.63,ratio)*(1.-smoothstep(.36,.61,src.b/(src.g+.001)));
+        skin=smoothstep(1.284,1.343,h)*(1.-smoothstep(.043,.077,ax))*(1.-moss);
+        vec3 cloth=swatch(src,mix(jersey,denim,1.-smoothstep(.82,.92,h)),6.);
+        dyed=mix(src,cloth,moss*.94);
+        if(value>.43) dyed*=.78;
+      }
     }
   `,
   Farmer: `
@@ -183,6 +314,9 @@ const cuts = {
       float straw=smoothstep(.37,.50,ratio)*(1.-smoothstep(.25,.46,blue));
       exposed=smoothstep(.07,.28,src.r)*smoothstep(.02,.11,ratio)*
         (1.-smoothstep(.58,.89,ratio))*(wrist?1.:1.-straw);
+    } else if(dipped<.5 && h>.965 && h<1.49 && ratio<.26 && blue>.41) {
+      // Sun-faded brick checks beside the indigo bib and straw.
+      dyed=src*vec3(.72,.81,.83);
     } else if(dipped>.5 && h>.36 && h<1.51) {
       bool boot=h<.41 && blue<.91;
       bool copper=ratio>.22 && blue<.39;
@@ -212,15 +346,70 @@ const cuts = {
       }
     }
   `,
+  ChristmasElf: `
+    // A Fair Isle pine band echoes the cuffs. Dye the green and berry
+    // yarns independently while keeping the collars, boot leather and belt.
+    float ratio=src.g/(src.r+.001);
+    bool girl=feminine>.5;
+    float pine=smoothstep(girl ? .93 : .58,girl ? 1.26 : .77,ratio);
+    float berry=1.-smoothstep(.096,.213,ratio);
+    bool face=h>1.45 && h<1.755;
+    // Keep the underfold of the cap and the standing collar in the dye bath.
+    bool textile=!face || h<1.548 || h>1.692 || (ratio>1.2 && h>1.59);
+    skin=face ? 1. : 0.;
+    if(h<1.548) skin*=1.-smoothstep(.56,.79,ratio);
+    if(face && h>1.532 && h<1.676 && ax<.061 && forward>.063 && ratio<.2) {
+      textile=false;
+      exposed=smoothstep(.16,.36,src.r);
+    }
+    float aa=clamp(fwidth(h),.001,.006);
+    if(h>.197 && textile) {
+      if(!girl) pine*=1.-smoothstep(.35,.56,src.b/(src.g+.001));
+      float red=berry*step(.034,src.r);
+      vec3 redYarn=dipped>.5 ? (girl ? jersey : denim) : vec3(.447,.019,.027);
+      vec3 greenYarn=girl ? denim : jersey;
+      dyed=mix(src,swatch(src,greenYarn,girl ? 27. : 10.),pine);
+      dyed=mix(dyed,swatch(src,redYarn,girl ? 15. : 9.),red);
+      float y=h-mix(1.232,1.275,feminine);
+      if(abs(y)<.057 && ax<mix(.146,.186,feminine)) {
+        float t=atan(p.x,forward+.0001)*2.54648;
+        float a=abs(fract(t+.5)-.5)*.085;
+        float top=max(abs(y-.024+a*1.24)-.003,a-.016);
+        float base=max(abs(y-.004+a*1.24)-.003,a-.023);
+        float trunk=max(a-.003,abs(y+.006)-.024);
+        float border=abs(abs(y)-.044)-.002;
+        float pineStitch=min(min(top,base),min(trunk,border));
+        float thread=1.-smoothstep(-aa*.5,aa,pineStitch);
+        dyed=mix(dyed,edge*.78,(girl ? red : pine)*thread);
+      }
+    }
+  `,
   Claus: `
-    // Match both coats by their deep red pile instead of brightness. Dark
-    // velvet folds and the highlights on the nap belong to one garment.
-    skin*=1.-smoothstep(.58,.734,src.g/(src.r+.001));
-    if(h<1.478 && dipped>.5) {
-      float velvet=1.-smoothstep(.073,.194,src.g/(src.r+.0001));
-      bool trousers=h<mix(.821,1.012,feminine) && ax<.333;
+    // Dye the cap with the coat, including velvet at the back of the collar.
+    // Leave the belt, facial features and cream pile out of the wash.
+    float ratio=src.g/(src.r+.001);
+    float red=1.-smoothstep(.064,.174,ratio);
+    skin*=1.-smoothstep(.58,.734,ratio);
+    if(h<1.54 || (feminine<.5 && (h>1.69 || forward<-.061 || ax>.151))) {
+      bool trousers=h<mix(.79,1.012,feminine) && ax<.333;
       vec3 coat=trousers ? denim : jersey;
-      dyed=mix(src,swatch(src,coat,mix(17.,34.,feminine)),velvet);
+      float nap=trousers ? mix(17.,20.,feminine) : mix(17.,34.,feminine);
+      dyed=mix(src,swatch(src,coat,nap),red*mix(.61,1.,dipped));
+    }
+    // Quiet the brightest highlights so individual locks and stitches read.
+    if(ratio>.61 && value>.25) dyed*=mix(.87,.57,smoothstep(.25,.87,value));
+    // A border of eight-pointed stars follows the turn of the coat.
+    float y=h-mix(.945,1.139,feminine);
+    float aa=clamp(fwidth(h),.001,.006);
+    if(abs(y)<.057 && ax<mix(.347,.212,feminine)) {
+      float turn=atan(p.x,forward+.0001)*mix(3.82,3.18,feminine);
+      vec2 q=vec2((fract(turn+.5)-.5)*.067,y);
+      float crossStitch=max(min(abs(q.x),abs(q.y))-.0025,length(q)-.022);
+      float diagonal=max(abs(abs(q.x)-abs(q.y))-.003,length(q)-.017);
+      float seam=abs(abs(y)-.034)-.0025;
+      float stitchDistance=min(seam,min(crossStitch,diagonal));
+      float thread=1.-smoothstep(-aa*.5,aa,stitchDistance);
+      dyed=mix(dyed,edge*.77,red*thread);
     }
   `,
   DrDisrespect: `
@@ -229,11 +418,10 @@ const cuts = {
       if(h<.958 && h>.219) {
         float cm=sin(54.*p.x+7.*sin(11.*p.y))+sin(59.*p.z+2.*sin(39.*h))
           +.67*cos(95.*h+13.*p.x)+.31*sin(210.*p.x+105.*h);
-        vec3 camo=mix(vec3(.095,.084,.04),vec3(.214,.13,.063),step(.32,cm));
-        camo=mix(camo,vec3(.034,.019,.015),step(1.12,cm));
-        if(cm<-.82) camo=vec3(.011,.012,.015);
-        if(h>.407 && h<.594 && forward>0.) camo=denim;
-        dyed=swatch(src,camo,31.);
+        // Tonal ripstop, with a pair of darker reinforced knee pads.
+        vec3 camo=mix(denim,vec3(.065,.072,.082),.24+.30*smoothstep(-.81,.95,cm));
+        if(h>.407 && h<.594 && forward>0.) camo=denim*.48;
+        dyed=swatch(src,camo,24.);
       } else {
         dyed=swatch(src,denim,31.);
         if(h<.034) dyed=jersey*.73;
@@ -246,11 +434,20 @@ const cuts = {
       if(h<.939 && ax<.282) {
         dyed=swatch(src,denim,h<.611?2.2:18.);
       } else {
-        dyed=swatch(src,jersey,ax>.274?2.12:3.32);
-        float braid=stripe(forward-.011,.022)*smoothstep(.21,.24,ax);
-        braid=max(braid,stripe(h-1.47+.42*max(0.,ax-.128),.016)*smoothstep(.075,.108,ax));
-        dyed=mix(dyed,edge*.83,braid);
-        if(ax>.43 && h<1.068) dyed*=.48;
+        // Two narrow racing tapes over a darker, curved side panel.
+        float sleeve=smoothstep(.203,.245,ax);
+        float seam=h-1.344-.37*ax;
+        float panel=max(1.-smoothstep(.0,.006,seam),smoothstep(.135,.192,ax))*(1.-sleeve);
+        float cuff=1.-smoothstep(1.00,1.065,h);
+        vec3 textile=mix(jersey,denim,.47*max(panel,cuff));
+        dyed=swatch(src,textile,ax>.274?1.66:2.46);
+        float twin=max(stripe(forward-.024,.009),stripe(forward+.006,.004));
+        float tape=max(twin*sleeve,stripe(seam,.006)*(1.-sleeve));
+        dyed=mix(dyed,swatch(src,edge,1.48)*.72,tape);
+        // Woven three-bar chest patch.
+        vec2 crest=vec2(p.x-.094-(h-1.288)*.45,h-1.288);
+        float bars=max(stripe(abs(crest.x)-.016,.004),stripe(crest.x,.004));
+        if(forward>.045 && abs(crest.y)<.015) dyed=mix(dyed,edge*.8,bars);
       }
       if(h>1.500 && ax<.067 && flesh>.38) {skin=1.;dyed=src;}
     } else if(startPoint.z<-.117 && h>1.529) {
@@ -286,19 +483,14 @@ const water = `
   if(feminine>.5) {
     bool bra=h>1.101 && h<1.509 && ax<.211 && src.b>.52*src.r;
     bool bottom=h<1.039 && h>.653 && ax<.232 && (value<.083 || src.r<src.b);
-    bool belt=h>.848 && h<1.241 && ax<.188;
+    bool belt=h>.848 && h<1.258 && ax<.19;
     suit=bra||bottom||belt;
-    if(pool) {
-      line=max(stripe(ax-.113+(h-1.041)*.194,.008),stripe(ax-.09+(h-1.041)*.194,.004));
-      if(h<.868) line=stripe(ax-.161,.009);
-    }
   } else {
     if (pool) {
       h=startPoint.y; ax=abs(startPoint.x);
-      float rise=.754+.141*smoothstep(.022,.195,ax)-.057*smoothstep(.004,.14,startPoint.z);
-      suit=h>rise && h<1.022;
-      line=max(stripe(h-.991,.005),stripe(h-rise-.013,.007));
-      line=max(line,stripe(h-.91+ax*.45,.011)*step(.141,ax));
+      // A continuous knee-length jammer, tailored to the bind pose.
+      suit=h>.555 && h<1.022;
+      line=max(stripe(h-.580,.004),stripe(h-1.003,.003));
       if (h<.986 && !suit) {
         float d=abs(abs(startPoint.x)-.147);
         float ao=1.-.28*smoothstep(.577,.802,h)*smoothstep(.086,.146,d);
@@ -320,17 +512,28 @@ const water = `
   if(!pool && feminine<.5 && h<.276) {skin=0.;dyed=swatch(src,denim,9.);}
   if(suit) {
     skin=0.;
-    vec3 panel=mix(denim,jersey,step(.01,sin(18.*h+ax*8.)));
-    if(pool && feminine<.5) {
-      panel=mix(denim,jersey,smoothstep(.065,.079,ax-.34*(h-.876)));
-      value=.113+.034*sin(164.*h+ax*43.);
+    // The two cuts share a tapered side panel and twin lines of piping.
+    vec3 panel;
+    if(pool) {
+      float flank=feminine>.5 ?
+        ax-.154+.055*smoothstep(.78,1.029,h)-.084*smoothstep(1.038,1.236,h) :
+        ax-.148+.042*smoothstep(.628,.97,h);
+      float width=max(.001,fwidth(flank));
+      panel=mix(denim,jersey,smoothstep(-width,width,flank));
+      line=max(line,stripe(flank-.008,.003));
+      line=max(line,stripe(flank+.008,.0015)*.73);
+      if(feminine<.5) value=.115+.032*sin(93.*h+ax*28.);
+    } else {
+      // Leave the diamond work on the woven sash. The linen under it
+      // has a single contrasting hem and low-contrast dyed side panels.
+      float side=smoothstep(.096,.149,ax);
+      float hem=mix(.58,.712,feminine);
+      panel=mix(denim,jersey,.32+.56*side);
+      if(h>1.04) panel=mix(jersey,denim,.1+.53*side);
+      line=max(line,stripe(h-hem,.004));
+      panel*=.97+.03*cos(331.*p.x)*sin(265.*h);
     }
-    if(!pool) {
-      float thread=sin((p.x+abs(fract(h*32.)-.5)*.016)*213.)*sin(201.*h);
-      panel=mix(denim,jersey,step(.22,thread));
-      line=step(.73,sin(h*156.+2.*abs(sin(65.*p.x))));
-    }
-    dyed=mix(panel,edge,line)*clamp(value*2.4+.68,.38,1.11);
+    dyed=mix(panel,edge,line)*clamp(value*1.36+.74,.48,1.03);
   }
 `
 cuts.Swimmer = water.replace('SPORT', 'true')

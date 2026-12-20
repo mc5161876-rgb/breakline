@@ -1,6 +1,5 @@
 import {
   arc,
-  cream,
   cut,
   enamel,
   frame,
@@ -112,7 +111,7 @@ function helmet(g) {
     )
     for (let i = 0; i < 12; i++) {
       const q = (i + 0.5) / 12
-      g.grid(i % 3 === 1 ? cream : pants, 1, 2, (u, v) =>
+      g.grid(i % 3 === 1 ? trim : pants, 1, 2, (u, v) =>
         rim(q + 0.016 * (u - 0.5) + 0.012 * v * (j % 2 ? -1 : 1), 0.1 + 0.91 * v, 4),
       )
     }
@@ -226,7 +225,7 @@ function cuirass(g) {
       )
       for (let i = 0; i < 14; i++) {
         const t = (i + 0.5) / 14
-        g.grid(i % 4 === 0 ? cream : pants, 1, 2, (u, v) =>
+        g.grid(i % 4 === 0 ? trim : pants, 1, 2, (u, v) =>
           strip(t + (u - 0.5) * 0.012 + 0.012 * v * (row % 2 ? -1 : 1), 0.19 + 0.75 * v, 5),
         )
       }
@@ -311,7 +310,7 @@ function shoulder(g, pose, side) {
     )
     for (const edge of [0, 1]) g.cord(gold, 3.4, [lath(edge, 0), lath(edge, 1)], 5)
     for (let i = 0; i < 8; i++)
-      g.grid(i % 3 === 0 ? cream : pants, 1, 2, (u, v) =>
+      g.grid(i % 3 === 0 ? trim : pants, 1, 2, (u, v) =>
         lath((i + 0.5) / 8 + (u - 0.5) * 0.03 + 0.031 * v * (row % 2 ? 1 : -1), 0.06 + v * 0.88, 4),
       )
     if (row === 0) {

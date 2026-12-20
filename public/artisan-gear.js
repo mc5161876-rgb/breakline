@@ -15,11 +15,8 @@ export function artisanGear(body, kit) {
   if (kit.role === 'Samurai') return fittedGear(body, kit, armor, rolePalette(kit))
   if (kit.role === 'Toymaker') {
     const skin = (Object.hasOwn(tones, kit.skin) ? tones[kit.skin] : null) ?? 0xc68862
-    const palette =
-      kit.suit === 'Standard'
-        ? { shirt: 0x9e2133, pants: 0x24583d, trim: 0xe2b766, accent: 0x6a3726 }
-        : rolePalette(kit)
-    return fittedGear(body, kit, workshop, { ...palette, skin })
+    const palette = { ...rolePalette(kit), accent: 0x59311f, skin }
+    return fittedGear(body, kit, workshop, palette)
   }
   return []
 }

@@ -13,7 +13,7 @@ function colors({ shirt, pants, trim }) {
     0xecfaff,
     0x9ebbc3,
     0xc8dbeb,
-    0x039cb3,
+    0x0eb4cb,
     pants,
   ]
 }
@@ -23,10 +23,10 @@ function swimCap(g) {
   function cap(theta, t, pad = 0) {
     const sn = Math.sin(theta),
       cs = Math.cos(theta)
-    const edge = 1.988 - 0.395 * cs - 0.38 * sn * sn
+    const edge = 2.22 - 0.596 * cs - 0.491 * sn * sn
     const a = edge * (1 - t)
     const r = Math.sin(a)
-    return [16 + (97 + pad) * r * sn, 1679 + (99 + pad) * Math.cos(a), -84 - (117 + pad) * r * cs]
+    return [16 + (98 + pad) * r * sn, 1679 + (99 + pad) * Math.cos(a), -84 - (121 + pad) * r * cs]
   }
   g.grid(2, 36, 11, (u, v) => cap(turn * u, v), true)
   g.cord(
@@ -91,11 +91,11 @@ function goggles(part, bones, female) {
         [70, h + 4 + lane * 4, -166],
         [85, h + lane * 6, -151],
         [97, h - 9 + lane * 8, -119],
-        [99, h - 14 + lane * 12, -86],
-        [95, h - 18 + lane * 14, -50],
-        [80, h - 20 + lane * 17, female ? 0 : -12],
-        [39, h - 24 + lane * 22, female ? 36 + 6 * lane : 23],
-        [0, h - 23 + lane * 22, female ? 46 + 6 * lane : 30],
+        [101, h - 14 + lane * 12, -86],
+        [98, h - 18 + lane * 14, -50],
+        [83, h - 20 + lane * 17, female ? 0 : -12],
+        [39, h - 24 + lane * 22, female ? 45 + 3 * lane : 33],
+        [0, h - 23 + lane * 22, female ? 59 + 2 * lane : 41],
       ]
       piping(
         g,

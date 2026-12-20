@@ -8,6 +8,7 @@ import {
   lens,
   mix,
   pants,
+  shade,
   shirt,
   sides,
   silver,
@@ -94,7 +95,8 @@ function optics(g, cx, female) {
     g.cord(ink, 4, [
       [x, h + 9, z - 10],
       [x + s * 17, h + 24, z + 19],
-      [x + s * 56, h - 17, z + 62],
+      [x + s * 45, h - 13, z + 56],
+      [x + s * 46, female ? 1705 : 1697, z + 66],
     ])
   }
 }
@@ -153,7 +155,13 @@ function cover(g, female) {
     g.stud(ink, p(151, 1610, -75), [side, 0, 0], 24, 6, 16)
     g.stud(trim, p(155, 1610, -75), [side, 0, 0], 9, 4, 12)
     g.cord(hem, 6, [p(141, 1622, -112), p(139, 1655, -98), p(134, 1676, -69), p(117, 1699, -76)])
-    g.cord(ink, 4, [p(122, 1566, -61), p(122, 1541, -56), p(104, 1520, -45), p(114, 1481, -22)])
+    g.cord(ink, 4, [
+      p(122, 1566, -61),
+      p(122, 1541, -56),
+      p(104, 1520, -45),
+      p(106, 1482, -22),
+      p(96, 1451, -16),
+    ])
     const strap = (t, u, d = 0) => [
       x + side * ((female ? 130 : 123) + d) * Math.sin(t),
       1681 + shift + u * 26,
@@ -197,7 +205,7 @@ function chest(g, female) {
   const face = cover.face()
   // Curved ceramic insert, webbing slots and elastic magazine retainers.
   const plate = (u, v, d = 0) => face((2 * u - 1) * (172 - 41 * v * v), 1232 + v * 184, d)
-  g.grid(shirt, 17, 7, (u, v) => plate(u, v))
+  g.grid(shade, 17, 7, (u, v) => plate(u, v))
   for (const s of [0, 1]) g.grid(ink, 2, 7, (u, v) => plate(s, v, -78 * u))
   for (const j of [0, 1]) g.grid(ink, 17, 1, (u, v) => plate(u, j, -82 * v))
   for (let j = 0; j < 4; j++) {
@@ -228,12 +236,13 @@ function chest(g, female) {
       arc(7, (u) => pocket(u, 0.47, 7)),
       5,
     )
-    g.grid(shirt, 3, 5, (u, v) => pocket(0.39 + 0.22 * u, 0.25 + v * 0.72, 10))
+    g.grid(shade, 3, 5, (u, v) => pocket(0.39 + 0.22 * u, 0.25 + v * 0.72, 10))
     g.stud(silver, pocket(0.5, 0.36, 9), [Math.sin(t), 0, -Math.cos(t)], 6, 4, 10)
     g.grid(trim, 2, 1, (u, v) => pocket(0.42 + 0.15 * u, 0.78 + 0.043 * v, 11))
   }
   for (const s of sides) {
-    const strap = (u, v, d = 0) => face(s * (112 + 40 * u - 29 * v), 1370 + 127 * v, d)
+    const rise = female ? 112 : 127
+    const strap = (u, v, d = 0) => face(s * (112 + 40 * u - 29 * v), 1370 + rise * v, d)
     g.grid(pants, 3, 7, (u, v) => strap(u, v))
     for (const j of [0, 1]) g.grid(hem, 1, 7, (u, v) => strap(j, v, -40 * u))
     const roll = (u, v, d = 0) => {
@@ -241,11 +250,16 @@ function chest(g, female) {
       return [
         x + s * 20 * v,
         y + (female ? 8 : 15) * Math.sin(v * Math.PI) - 44 * v * v + d,
-        z + v * (101 - z),
+        z + v * ((female ? 65 : 101) - z),
       ]
     }
     g.grid(pants, 4, 7, (u, v) => roll(u, v))
     for (const j of [0, 1]) g.grid(hem, 1, 7, (u, v) => roll(j, v, -42 * u))
+    // Fold the webbing back under the carrier where the two packs differ in depth.
+    g.grid(hem, 4, 2, (u, v) => {
+      const [x, y, z] = roll(u, 1)
+      return [x - s * 29 * v, y - 67 * v, z - 24 * v]
+    })
     for (const t of [0.17, 0.33, 0.77]) g.grid(hem, 3, 1, (u, v) => strap(u, t + 0.091 * v, 4))
     g.grid(trim, 3, 1, (u, v) => strap(u, 0.65 + 0.038 * v, 4))
   }

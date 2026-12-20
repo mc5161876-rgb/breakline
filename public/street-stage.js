@@ -3,7 +3,6 @@ import {
   accent,
   arc,
   band,
-  cream,
   cut,
   frame,
   gold,
@@ -19,7 +18,7 @@ import {
   turn,
 } from './street-tailor.js'
 
-// The same cut-out monogram is stitched to the cap, jacket and record label.
+// The same cut-out monogram is stitched to the cap and record label.
 function station(g, project, tone, size = 1) {
   const shapes = [
     [
@@ -54,10 +53,10 @@ function station(g, project, tone, size = 1) {
 }
 
 function shades(g, female) {
-  const x = female ? 29 : 34,
-    y = female ? 1591 : 1643,
-    z = female ? -224 : -198
-  const width = female ? 91 : 85
+  const x = female ? 27 : 32,
+    y = female ? 1597 : 1641,
+    z = female ? -212 : -193
+  const width = female ? 84 : 79
   const fit = (u, v, d = 0) => [x + u, y + v, z + 0.0042 * u * u + 0.092 * v - d]
   for (const s of sides) {
     const shape = female
@@ -125,11 +124,11 @@ function shades(g, female) {
 function cap(g, female) {
   // Forward flat peak for the bomber, stitched bucket hat above the curls.
   const x = female ? 28 : 36,
-    y = female ? 1662 : 1680,
-    z = female ? -84 : -85
-  const w = female ? 137 : 120,
-    d = female ? 151 : 139
-  const top = female ? 113 : 127
+    y = female ? 1662 : 1672,
+    z = female ? -84 : -92
+  const w = female ? 135 : 114,
+    d = female ? 147 : 133
+  const top = female ? 104 : 125
   const p = (a, h, b) => [x + a, y + h + a * 0.08 - b * 0.049, z + b]
   function dome(theta, v, extra = 0) {
     const r = Math.pow(Math.max(0, 1 - v ** (female ? 5 : 2.3)), female ? 0.19 : 0.42)
@@ -171,7 +170,7 @@ function cap(g, female) {
   } else {
     const peak = (u, v, extra = 0) => {
       const a = u * 2 - 1
-      return p(a * (105 + 6 * v), -8 * a * a + extra + v * 3 + 3, -63 + v * (-149 + 44 * a * a))
+      return p(a * (96 + 4 * v), -8 * a * a + extra + v * 3 + 3, -63 + v * (-133 + 39 * a * a))
     }
     g.grid(hem, 22, 3, (u, v) => peak(u, v, -6))
     g.grid(shirt, 22, 3, (u, v) => peak(u, v))
@@ -199,22 +198,15 @@ function cap(g, female) {
 }
 
 function jewelry(g, coat) {
-  const curve = (t, lift = 0) => {
+  const curve = (t) => {
     const u = t * 2 - 1,
       a = Math.abs(u)
-    const y = 1289 + 156 * Math.pow(a, 1.7) + lift * (1 - a)
+    const y = 1289 + 156 * Math.pow(a, 1.7)
     const x = 78 * u
-    // Follow the chest curvature under the lapel. Supporting both loops
-    // on one cut avoids a floating chain on the narrower jacket.
+    // Follow the chest curvature under the lapel on each jacket.
     const [px, , pz] = coat.face()(-x, y)
     return [px, y, pz + 3 + 23 * a ** 6]
   }
-  for (const gap of [57, 64])
-    g.cord(
-      gold,
-      3.1,
-      arc(24, (t) => curve(t, gap)),
-    )
   // Interlocked curb links. Tangent and cross-section both follow the
   // drape so both ends settle into the lapels as the torso turns.
   const run = arc(48, (u) => curve(u / 2))
@@ -284,7 +276,7 @@ function jewelry(g, coat) {
 // record grooves and echoes on the small varsity badge at the front.
 function record(g, back, female) {
   const h = female ? 1248 : 1268,
-    r = female ? 112 : 126
+    r = female ? 107 : 117
   const ring = (tone, a, b, d, n = 36) => {
     g.grid(
       tone,
@@ -301,20 +293,20 @@ function record(g, back, female) {
     ink,
     36,
     8,
-    (u, v) => back(r * v * Math.cos(turn * u), h + r * v * Math.sin(turn * u), 3),
+    (u, v) => back(r * v * Math.cos(turn * u), h + r * v * Math.sin(turn * u), 6),
     true,
   )
-  ring(trim, 0.95, 1, 5)
-  ring(shade, 0.88, 0.91, 5)
-  ring(hem, 0.76, 0.78, 5)
-  ring(hem, 0.64, 0.66, 5)
-  ring(hem, 0.52, 0.54, 5)
-  ring(accent, 0.37, 0.42, 6)
+  ring(trim, 0.95, 1, 8)
+  ring(shade, 0.88, 0.91, 8)
+  ring(hem, 0.76, 0.78, 8)
+  ring(hem, 0.64, 0.66, 8)
+  ring(hem, 0.52, 0.54, 8)
+  ring(accent, 0.37, 0.42, 9)
   for (const s of sides) {
     const bars = [10, 21, 44, 28, 58, 35, 12, 24, 14, 7]
     bars.forEach((height, i) => {
       g.grid(i === 4 ? accent : trim, 1, 4, (u, v) =>
-        back(s * (0.47 * r + 9 * i + 5 * u), h + (2 * v - 1) * height, 7),
+        back(s * (0.47 * r + 9 * i + 5 * u), h + (2 * v - 1) * height, 10),
       )
     })
     g.grid(trim, 8, 1, (u, v) =>
@@ -362,14 +354,14 @@ function jacket(g, female) {
     const theta = open(h) * u
     return coat.around(theta, h, -9 + d + 2 * Math.sin(v * 23 + 4 * u))
   }
-  g.grid(cream, 10, 18, (u, v) => inner(u * 2 - 1, v))
+  g.grid(ink, 10, 18, (u, v) => inner(u * 2 - 1, v))
   g.cord(
     trim,
     6,
     arc(14, (u) => inner(u * 2 - 1, 1, 2)),
   )
   g.cord(
-    cream,
+    ink,
     4,
     arc(14, (u) => inner(u * 2 - 1, 0.98, 2)),
   )
@@ -411,7 +403,7 @@ function jacket(g, female) {
       const t = s * (0.38 + v * 2.77)
       const high = [
         20 + (103 + pad) * Math.sin(t),
-        female ? 1505 : 1546,
+        female ? 1498 : 1518,
         -58 - (93 + pad) * Math.cos(t),
       ]
       return low.map((c, i) => mix(c, high[i], u))
@@ -441,9 +433,12 @@ function jacket(g, female) {
     )
   }
   const place = (u, v, d = 0) => coat.face()(u - (female ? 129 : 135), v + 1353, d)
-  g.grid(trim, 9, 8, (u, v) => place((u - 0.5) * 63, (v - 0.5) * 64, 4.5))
-  g.grid(shade, 9, 8, (u, v) => place((u - 0.5) * 55, (v - 0.5) * 56, 6.5))
-  station(g, (u, v) => place(u, v, 11), accent, 0.73)
+  // The five-bar chest embroidery echoes the waveform on the back.
+  for (const [i, h] of [8, 18, 27, 13, 7].entries()) {
+    g.grid(i === 2 ? accent : trim, 1, 3, (u, v) =>
+      place((i - 2) * 13 + 8 * (u - 0.5), h * (2 * v - 1), 5),
+    )
+  }
   record(g, coat.face(true), female)
   jewelry(g, coat)
 }
@@ -457,7 +452,7 @@ function sleeve(g, fore, pose, side, female) {
   const map = (t, u, v) => base(t, u, v - (female ? 10 : 24))
   const arm = frame(b, wrist)
   const f = (t, u, v) => arm(t, u - outer * 6, v - 6)
-  const w = female ? -5 : 7
+  const w = female ? -12 : -2
   function puff(mesh, path, profile) {
     mesh.grid(
       trim,
@@ -500,15 +495,13 @@ function sleeve(g, fore, pose, side, female) {
   ])
   for (const [tone, a, b, r] of [
     [shirt, 0.33, 0.44, 98],
-    [accent, 0.48, 0.512, 94],
-    [shirt, 0.55, 0.57, 92],
+    [shirt, 0.48, 0.51, 94],
   ]) {
     band(g, map, tone, a, b, r + w, r + w - 4, 18)
   }
   for (const [tone, a, b, r] of [
     [shade, 0.81, 0.97, 62],
     [trim, 0.86, 0.89, 63],
-    [accent, 0.91, 0.93, 63],
   ]) {
     band(fore, f, tone, a, b, r + w, r + w - 1, 16)
   }
