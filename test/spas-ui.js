@@ -42,7 +42,9 @@ async function pick(p) {
   try {
     const p = await tab(1280, 720)
     track(p)
-    await p.goto(url + '/?loadout&look=MPX&end=1&map=flare&free')
+    await p.goto(url + '/?practice&free&map=flare')
+    await p.waitForSelector('#practice:visible')
+    await p.keyboard.press('b')
     await pick(p)
     await p.click('#practice')
     const me = () => p.state?.players[0]
@@ -98,10 +100,10 @@ async function pick(p) {
     for (const p of [host, guest]) track(p)
     await host.goto(url + '?map=flare&free')
     await host.click('#action')
-    await host.waitForSelector('#copy:visible')
+    await host.waitForSelector('#play-hub .lobby')
     await guest.goto(host.url())
     await until(() => guest.state?.phase === 'ready' && host.state?.phase === 'ready')
-    await guest.check('#free-cursor')
+    await guest.waitForSelector('#play-hub .lobby')
     for (const p of [host, guest]) await p.click('#action')
     await Promise.all([pick(host), pick(guest)])
     await until(() => host.state.phase === 'live' && guest.state.phase === 'live')
