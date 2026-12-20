@@ -1,3 +1,4 @@
+import { assetUrl } from './asset-url.js'
 import { rigPhrases } from './sound-rig.js'
 
 // A shared stereo noise bed, shaped differently by each place. Slow
@@ -66,7 +67,7 @@ const gains = { spillway: 0.0178, mercato: 0.0153, highline: 0.0165 }
 let cached
 
 async function decode(map) {
-  const response = await fetch('./ambience-' + map + '.m4a')
+  const response = await fetch(assetUrl('./ambience-' + map + '.m4a'))
   if (!response.ok) throw Error('No recording')
   // Decode at the asset rate. Keep only the current map (~14 MB of PCM)
   // instead of resampling three recordings to the output device's rate.

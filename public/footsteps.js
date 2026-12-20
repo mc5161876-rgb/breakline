@@ -1,3 +1,4 @@
+import { assetUrl } from './asset-url.js'
 // Boot, floor, cloth and surface recordings. The entire CC0 library is one
 // local PCM file. Rebuilding and source details are in art/foley/.
 import { lengths, rate, size, sha256 } from './footstep-bank.js'
@@ -40,7 +41,7 @@ function split(bytes) {
 export const footstepsReady =
   typeof window === 'undefined'
     ? Promise.resolve(false)
-    : fetch('./footsteps.wav')
+    : fetch(assetUrl('./footsteps.wav'))
         .then((r) => r.arrayBuffer())
         .then(async (bytes) => {
           if (globalThis.crypto?.subtle) {

@@ -1,3 +1,4 @@
+import { assetUrl } from './asset-url.js'
 // CC0 recordings by Joseph Sardin, trimmed and levelled for Breakline.
 // A take is centred on its loudest gust or a single link contact. That
 // makes pitch changes independent of the time the edge reaches the target.
@@ -33,7 +34,7 @@ export function decodePasses(bytes) {
 export const passesReady =
   typeof window === 'undefined'
     ? Promise.resolve(false)
-    : fetch('./blade-passes.wav')
+    : fetch(assetUrl('./blade-passes.wav'))
         .then((r) => r.arrayBuffer())
         .then((bytes) => {
           samples = decodePasses(bytes)

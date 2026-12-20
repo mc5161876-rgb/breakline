@@ -6,6 +6,7 @@ import { openBrowser } from './desktop.js'
 import { Game } from './game.js'
 import { rooms } from './rooms.js'
 export const types = {
+  bin: 'application/octet-stream',
   wav: 'audio/wav',
   m4a: 'audio/mp4',
   glb: 'model/gltf-binary',

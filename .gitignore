@@ -11,3 +11,5 @@ feedback/
 *.tar.*
 *.mp4
 *.webm
+
+.hosted-assets/

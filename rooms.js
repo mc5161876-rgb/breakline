@@ -1,3 +1,4 @@
+import { prepareRoutes } from './bot-routes.js'
 import { shareMark } from './team-marks.js'
 import { broadcast, snapshotClient } from './snapshot.js'
 import { TeamPractice } from './team-practice.js'
@@ -63,7 +64,7 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
     // the gameplay compression context, regardless of message size.
     if (writable(ws)) ws.send(JSON.stringify(msg), { compress: false })
   }
-  function sync(room) {
+  function sync(room, periodic = false) {
     if (!room.seats.some((s) => writable(s?.ws))) return
     // Every recipient gets the same snapshot. Keep tokens and browser keys
     // on the server and serialize the state only once even in an 8-seat game.
@@ -72,6 +73,13 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
     )
     const reserved = room.seats.map((s) => !!s && !s.ws)
     const frame = JSON.stringify({ type: 'state', online, reserved, ...room.game.state() })
+    // Frozen rooms still allow votes, equipment changes and reconnects.
+    // Keep the live cadence for changes, but repeat an identical frame only
+    // once a second. Never remember a frame a congested seat missed.
+    const idle = ['ready', 'paused', 'match'].includes(room.game.phase)
+    if (periodic && idle && frame === room.idleFrame && step - room.lastSync < 60) return
+    room.idleFrame = idle && room.seats.every((s) => !s?.ws || writable(s.ws)) ? frame : null
+    room.lastSync = step
     broadcast(room, frame, writable)
   }
   function resize(room, m) {
@@ -169,7 +177,13 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
             shareMark(room, i, m.epoch, send, m.life)
           return
         }
-        room.game.input(i, m)
+        // Players can enter while routes are still being built. Replay
+        // their inputs in order only if this socket still owns the seat.
+        if (room.routes) {
+          room.routes.then(() => {
+            if (seat.ws === ws && ws.readyState === 1) room.game.input(i, m)
+          })
+        } else room.game.input(i, m)
         return
       }
       const reject = (reason) => {
@@ -226,6 +240,12 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
               : challenge
                 ? new GodDuel(m.map)
                 : new Game(m.map, size, m.mode, m.goal),
+        }
+        if (room.solo) {
+          const created = room
+          created.routes = prepareRoutes(created.game.map).then(() => {
+            created.routes = null
+          })
         }
         all.set(id, room)
       } else if (m.type === 'join') {
@@ -286,7 +306,7 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
           if (s && !s.ws && s.expires < Date.now()) drop(room, i)
         })
         room.game.tick()
-        if (step % snapshotTicks === 0) sync(room)
+        if (step % snapshotTicks === 0) sync(room, true)
       }
     }
   }, 8)

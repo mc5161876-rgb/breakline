@@ -1,3 +1,4 @@
+import { assetUrl } from './asset-url.js'
 import * as T from './three.js'
 import { canvas, texture } from './land-surface.js'
 
@@ -41,7 +42,7 @@ export function ridgeMap(type) {
       loading.delete(img)
     }
     img.onerror = () => loading.delete(img)
-    img.src = './' + tex.name + '.jpg'
+    img.src = assetUrl('./' + tex.name + '.jpg')
   }
   return tex
 }

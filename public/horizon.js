@@ -1,3 +1,4 @@
+import { assetUrl } from './asset-url.js'
 import * as T from './three.js'
 import { seeded } from './land-surface.js'
 
@@ -6,7 +7,7 @@ import { seeded } from './land-surface.js'
 const atlas =
   typeof window === 'undefined'
     ? null
-    : await new T.TextureLoader().loadAsync('./clouds.png').catch(() => null)
+    : await new T.TextureLoader().loadAsync(assetUrl('./clouds.png')).catch(() => null)
 
 function sky(group, sun, alpine, market, time, desert, garden, winter, rig) {
   const map = atlas?.clone() ?? new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1)

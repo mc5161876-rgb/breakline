@@ -1,3 +1,4 @@
+import { assetUrl } from './asset-url.js'
 // Only the selected body travels over the network. A lobby, replay and
 // victory scene share the same immutable bind geometry and texture maps.
 const models = {
@@ -96,7 +97,7 @@ async function fetchBody(key) {
   const { GLTFLoader } = await import('./GLTFLoader.js')
   let file = files.get(key)
   if (!file) {
-    const response = await fetch(new URL('./crew-' + key + '.glb', import.meta.url))
+    const response = await fetch(new URL(assetUrl('./crew-' + key + '.glb'), import.meta.url))
     if (!response.ok) throw new Error('No outfit ' + key)
     file = await response.arrayBuffer()
   }

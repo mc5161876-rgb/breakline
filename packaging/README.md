@@ -23,10 +23,22 @@ python3 -B packaging/build-zips.py --source . --platforms ../breakline-build/pla
 python3 -B packaging/check-zips.py --platforms ../breakline-build/platforms --output ../breakline-build/dist
 ```
 
-The build creates `Breakline-Windows.zip`, `Breakline-Mac.zip`, `Breakline-Linux.zip` and `SHA256SUMS.txt`. To check reproducibility, rebuild with the same snapshot and tools into a second output directory and compare both checksum lists. A warning that the source lacks `--host-room` means that build is only suitable for packaging tests.
+The build creates five ZIPs and a checksum list named `SHA256SUMS.txt`. All five include the same game and artwork, including `kit-shading.bin` and `actor-detail.bin`.
+
+| Download | Computer |
+| --- | --- |
+| `Breakline-Windows.zip` | Windows x64 |
+| `Breakline-Mac-Apple.zip` | Mac with Apple silicon |
+| `Breakline-Mac-Intel.zip` | Mac with an Intel processor |
+| `Breakline-Mac.zip` | Universal Mac download for either processor |
+| `Breakline-Linux.zip` | Linux x64 |
+
+Apple menu → About This Mac shows the chip or processor. The smaller Mac downloads carry just the matching Node executable. The universal download includes both.
+
+To check reproducibility, rebuild with the same snapshot and tools into a second output directory and compare both checksum lists. A warning that the source lacks `--host-room` means that build is only suitable for packaging tests.
 
 Each ZIP contains one Play Breakline launcher and a Game folder. The launcher requests an online room with `online.js --open --host-room`. Player instructions are in `Game/READ ME.txt`. Solo, lobby, Wi-Fi and stop controls are in `Game/Extras`.
 
 ## Verification
 
-The builder verifies input hashes and licenses, combines the two signed Mac executables and checks each slice against its original bytes. It then reads every ZIP entry to verify its CRC, SHA-256, path and permissions. The independent checker tests the Mac and Linux scripts with a stand-in runtime, checks Windows batch paths and arguments, verifies both Mac signatures after extraction and runs the native Node version check. It never opens a browser or hosts a game.
+The builder verifies input hashes and licenses, combines the two signed Mac executables and checks each slice against its original bytes. It then reads every ZIP entry to verify its CRC, SHA-256, path and permissions. The independent checker tests the Mac and Linux scripts with a stand-in runtime, checks Windows batch paths and arguments, verifies the signed architectures in each Mac download after extraction and runs the Node version check on compatible Mac packages. It never opens a browser or hosts a game.

@@ -298,6 +298,7 @@ export function kit(group, keep = (_, paint) => paint(), marine = false, wide = 
       }
       const mesh = new T.Mesh(geo, mat)
       mesh.name = 'landscape • ' + type
+      mesh.userData.staticBatch = true
       mesh.castShadow = !sign && !['far', 'sea', 'glass'].includes(type)
       mesh.receiveShadow = type !== 'far'
       group.add(mesh)

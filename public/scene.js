@@ -1,3 +1,6 @@
+import { assetUrl } from './asset-url.js'
+import { prepareDetail, actorDetail, detailBudget } from './actor-detail.js'
+import { arenaShadows } from './arena-shadow.js'
 import { eye } from './arena.js'
 import { barrier, wallMask } from './gear-cover.js'
 import { practiceScreen } from './practice-screen.js'
@@ -40,7 +43,7 @@ function block(parent, x, y, z, w, h, d, color, geo = unit) {
 }
 export async function loadCenter() {
   const { GLTFLoader } = await import('./GLTFLoader.js')
-  const model = (await new GLTFLoader().loadAsync('./center.glb')).scene
+  const model = (await new GLTFLoader().loadAsync(assetUrl('./center.glb'))).scene
   model.traverse((m) => {
     if (!m.isMesh) return
     m.castShadow = m.receiveShadow = true
@@ -151,6 +154,12 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
   sun.shadow.normalBias = 0.015
   sun.shadow.bias = -0.00018
   scene.add(sun)
+  const shadows = arenaShadows(scene, sun, renderer)
+  const budget = detailBudget()
+  let limit = 92
+  const pixelLimit = () => limit
+  const detail = (mesh) => actorDetail(mesh, camera, pixelLimit)
+  if (preview) prepareDetail(preview.assets)
   const terrain = new T.Group()
   scene.add(terrain)
   // Fixed finite palette of deterministic surfaces shared by all arenas in
@@ -175,6 +184,7 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
     shutters?.dispose()
     shutters = maps[id].boards ? vaultFX(scene, maps[id].boards, id, keep) : null
     clearMap = buildLandscape(terrain, maps[id], pilot, sun, hemi, keep)
+    shadows(terrain)
     renderer.shadowMap.needsUpdate = true
   }
   setMap(mapId)
@@ -227,15 +237,17 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
     glint.material.opacity = other.kick
     glint.visible = true
   }
-  const drawUtility = utilityFX(scene, preview?.assets.props)
+  const drawUtility = utilityFX(scene, preview?.assets.props, camera)
   const markArmor = armorMarker(scene)
   let markFlag, drawInfection
   const bot = preview ? preview.assets.flint : new T.Group()
   const maskTarget = practiceScreen(renderer)
-  const opponent = preview ? preview.actor(scene, preview.assets) : avatar(scene, bot)
+  const opponent = preview
+    ? preview.actor(scene, preview.assets, undefined, detail)
+    : avatar(scene, bot)
   function member(group, seat) {
     const draw = preview
-      ? preview.actor(group, preview.assets, seat)
+      ? preview.actor(group, preview.assets, seat, detail)
       : avatar(group, new T.Group(), seat)
     const pulse = new T.Mesh(glint.geometry, glint.material.clone())
     group.add(pulse)
@@ -308,6 +320,7 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
     pose: () => ({ ...last, map: mapId, fov: camera.fov, aspect: camera.aspect }),
     render(p, other, now, kick, point, home = false, match = null, elapsed = 0) {
       renderer.info.reset()
+      limit = budget(elapsed)
       if (!match?.rangeScene) clearMap.update(now, p, other)
       last = { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch }
       camera.position.set(p.x, p.y, p.z)

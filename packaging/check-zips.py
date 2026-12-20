@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import ntpath
 from pathlib import Path
+import platform
 import re
 import shlex
 import shutil
@@ -23,6 +24,8 @@ COMMANDS = {
 }
 KINDS = {
     'Mac': ('.command', 'darwin-arm64'),
+    'Mac-Apple': ('.command', 'darwin-arm64'),
+    'Mac-Intel': ('.command', 'darwin-x64'),
     'Linux': ('.sh', 'linux-x64'),
     'Windows': ('.cmd', 'win-x64'),
 }
@@ -75,25 +78,33 @@ def test_shell(root, src, name, args, mode):
     check(observed[1:] == args, f'Wrong arguments for {name}')
 
 
-def check_mac(archive, hashes, scratch):
+def check_mac(archive, hashes, scratch, target):
     node = scratch / 'extracted-node'
     with archive.open('Game/runtime/node') as packed, node.open('wb') as out:
         shutil.copyfileobj(packed, out)
     node.chmod(0o755)
     archs = run('/usr/bin/lipo', '-archs', node).split()
-    check(set(archs) == {'arm64', 'x86_64'}, f'Wrong Mac architectures {archs}')
+    expected = {'Mac': {'arm64', 'x86_64'}, 'Mac-Apple': {'arm64'}, 'Mac-Intel': {'x86_64'}}
+    check(set(archs) == expected[target], f'Wrong Mac architectures for {target}: {archs}')
     run('/usr/bin/codesign', '--verify', '--strict', '--all-architectures', node)
-    for arch, key in [('arm64', 'darwin-arm64'), ('x86_64', 'darwin-x64')]:
-        thin = scratch / f'node-{arch}'
-        run('/usr/bin/lipo', '-thin', arch, node, '-output', thin)
+    for arch in archs:
+        key = {'arm64': 'darwin-arm64', 'x86_64': 'darwin-x64'}[arch]
+        thin = node
+        if target == 'Mac':
+            thin = scratch / f'node-{arch}'
+            run('/usr/bin/lipo', '-thin', arch, node, '-output', thin)
         with thin.open('rb') as f:
             check(checksum(f) == hashes[key + '/runtime/node'], f'Wrong {arch} slice')
         info = run('/usr/bin/codesign', '--display', '--verbose=2', thin)
         check('TeamIdentifier=HX7739G8FX' in info.splitlines(), 'Unexpected Mac signer')
+    print(target, 'verified signed runtime for', ', '.join(archs))
+    if platform.machine() not in archs:
+        print(target, 'version check skipped on this architecture')
+        return
     env = {'HOME': str(scratch), 'TMPDIR': str(scratch), 'PATH': '/usr/bin:/bin'}
     version = run(node, '--version', cwd=scratch, env=env).strip()
     check(version == 'v26.15.0', 'Incorrect Node version')
-    print('Mac archive verified with Apple silicon and Intel signatures. Native version', version)
+    print(target, 'native version', version)
 
 
 def main():
@@ -137,8 +148,10 @@ def main():
                 check(len(archive.read('Game/notices/' + f)) > 500, 'Missing or empty notice')
             notice = 'notices/Node-LICENSE.txt'
             check(hashlib.sha256(archive.read('Game/' + notice)).hexdigest() == hashes[key + '/' + notice], 'Node license mismatch')
-            if target == 'Mac':
-                check_mac(archive, hashes, scratch)
+            for asset in ('kit-shading.bin', 'actor-detail.bin'):
+                check(archive.getinfo('Game/public/' + asset).file_size > 0, f'Empty {asset}')
+            if extension == '.command':
+                check_mac(archive, hashes, scratch, target)
             else:
                 node = 'runtime/node.exe' if target == 'Windows' else 'runtime/node'
                 with archive.open('Game/' + node) as packed:

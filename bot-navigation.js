@@ -71,15 +71,25 @@ function floorEdge(a, b, map) {
   return ((b.x - a.x) * stair.dx + (b.z - a.z) * stair.dz) * rise > 0
 }
 
+export function spatialIndex(map) {
+  const grid = new Map()
+  const stride = Math.ceil(map.width / cell) + 4
+  const key = (x, z) => Math.round(x / cell) + stride * Math.round(z / cell)
+  const lookup = (x, z) => grid.get(key(x, z))
+  function add(n) {
+    const k = key(n.x, n.z)
+    if (!grid.has(k)) grid.set(k, [])
+    grid.get(k).push(n)
+  }
+  return { add, lookup }
+}
+
 // Construct a column of standable positions at each sampled footprint.
 // The ground, space under a gangway, and one or more decks can all be
 // different destinations, even with identical X and Z coordinates.
 function columns(map) {
-  const points = [],
-    grid = new Map()
-  const stride = Math.ceil(map.width / cell) + 4
-  const key = (x, z) => Math.round(x / cell) + stride * Math.round(z / cell)
-  const lookup = (x, z) => grid.get(key(x, z))
+  const points = []
+  const { add, lookup } = spatialIndex(map)
   function sample(x, z, near) {
     const base = map.sea?.bed ?? map.lowerDeck ?? ground(x, z, radius, map.id)
     const lip =
@@ -113,9 +123,7 @@ function columns(map) {
           ;(n.planks ??= []).push(i)
         }
       points.push(n)
-      const k = key(x, z)
-      if (!grid.has(k)) grid.set(k, [])
-      grid.get(k).push(n)
+      add(n)
     }
   }
   for (let x = -map.width / 2 + cell; x < map.width / 2; x += cell) {
@@ -362,12 +370,20 @@ function pathfinder(map, points, nearest) {
   }
 }
 
+export const hasGraph = (id) => cache.has(id)
+
 export function graph(id) {
   if (cache.has(id)) return cache.get(id)
   const map = maps[id]
   const { points, lookup } = columns(map)
   const mounts = transitions(map, points, lookup)
   passages(map, points)
+  return installGraph(id, points, lookup, mounts)
+}
+
+export function installGraph(id, points, lookup, mounts, reachable) {
+  if (cache.has(id)) return cache.get(id)
+  const map = maps[id]
   function nearest(p, boards) {
     if (points[p.i] === p && open(p, boards)) return p
     let best,
@@ -388,22 +404,24 @@ export function graph(id) {
     if (low > 0.49) for (const n of points) consider(n)
     return best
   }
-  for (const line of map.cables ?? []) {
-    const { start, end, dx, dz, span } = line
-    const pad = nearest({
-      x: start.x - (dx * 0.7 + dz * launchPlate.offset) / span,
-      z: start.z + (dx * launchPlate.offset - dz * 0.7) / span,
-      y: start.y,
-    })
-    const to = nearest(end)
-    pad.edges.push(to)
-    pad.zip = { line, to }
+  if (!reachable) {
+    for (const line of map.cables ?? []) {
+      const { start, end, dx, dz, span } = line
+      const pad = nearest({
+        x: start.x - (dx * 0.7 + dz * launchPlate.offset) / span,
+        z: start.z + (dx * launchPlate.offset - dz * 0.7) / span,
+        y: start.y,
+      })
+      const to = nearest(end)
+      pad.edges.push(to)
+      pad.zip = { line, to }
+    }
+    reachable = new Set([nearest(spawn(0, id))])
+    for (const n of reachable) for (const q of n.edges) if (open(q)) reachable.add(q)
   }
   const path = pathfinder(map, points, nearest)
   const walk = (p, q, boards) =>
     open(q, boards) && p.lift?.to !== q && p.zip?.to !== q && floorEdge(p, q, map)
-  const reachable = new Set([nearest(spawn(0, id))])
-  for (const n of reachable) for (const q of n.edges) if (open(q)) reachable.add(q)
   const grid = { nearest, path, walk, open, points, reachable, mounts }
   cache.set(id, grid)
   return grid

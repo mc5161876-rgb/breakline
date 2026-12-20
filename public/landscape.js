@@ -1,3 +1,4 @@
+import { sections } from './arena-sections.js'
 import { perimeter } from './perimeter.js'
 import { renderStructures } from './land-structures.js'
 import { ridgelineScenery } from './land-ridgeline.js'
@@ -315,6 +316,7 @@ export function buildLandscape(scene, map, pilot, sun, hemi, keep) {
   if (standard) decking(scene, map, keep)
   trackBed(scene, map, keep)
   const freeVolume = lightVolume(scene, map)
+  sections(scene, map)
   // The terrain group owns only renderable geometry. Mount local lamps on
   // its parent so they can be removed before a delayed resource release.
   const lamps = nightLights(scene.parent, map.id)

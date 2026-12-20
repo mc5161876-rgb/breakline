@@ -116,14 +116,86 @@ function bake(parts) {
     g.setAttribute('kitCavity', new BufferAttribute(samples, 1, true))
   }
 }
-export function contact(kit) {
+
+function groups(kit) {
+  const result = []
   for (const root of [kit.props, kit.hands, kit.guestHands]) {
     for (const mesh of root.children) {
       const parts = []
       mesh.traverse((o) => {
         if (o.isMesh && !o.material.transparent && o.geometry.index) parts.push(o)
       })
-      if (parts.length) bake(parts)
+      if (parts.length) result.push(parts)
     }
   }
+  return result
+}
+
+// Mix the data actually used by bake(), including the group boundaries.
+// A stale file with an unchanged vertex count must not shade a different mesh.
+function checksum(groups, samples) {
+  let hash = 2166136261
+  function mix(value) {
+    hash = Math.imul(hash ^ value, 16777619)
+  }
+  for (const parts of groups) {
+    mix(parts.length)
+    for (const { geometry: g } of parts) {
+      for (const attr of [g.attributes.position, g.attributes.normal, g.index]) {
+        const { buffer, byteOffset, length } = attr.array
+        const words =
+          attr.array instanceof Float32Array
+            ? new Uint32Array(buffer, byteOffset, length)
+            : attr.array
+        mix(length)
+        for (let i = 0; i < length; i++) mix(words[i])
+      }
+    }
+  }
+  for (let i = 0; i < samples.length; i++) mix(samples[i])
+  return hash >>> 0
+}
+
+function size(groups) {
+  let count = 0
+  for (const parts of groups)
+    for (const { geometry } of parts) count += geometry.attributes.position.count
+  return count
+}
+
+// node art/build-kit-shading.js writes the checksum followed by one byte per vertex.
+export function packShading(kit) {
+  const all = groups(kit)
+  const bytes = new Uint8Array(4 + size(all))
+  let offset = 4
+  for (const parts of all) {
+    bake(parts)
+    for (const { geometry } of parts) {
+      const samples = geometry.attributes.kitCavity.array
+      bytes.set(samples, offset)
+      offset += samples.length
+    }
+  }
+  new DataView(bytes.buffer).setUint32(0, checksum(all, bytes.subarray(4)))
+  return bytes
+}
+
+export function contact(kit, bytes) {
+  const all = groups(kit)
+  if (
+    bytes?.length !== 4 + size(all) ||
+    new DataView(bytes.buffer, bytes.byteOffset).getUint32(0) !== checksum(all, bytes.subarray(4))
+  ) {
+    for (const parts of all) bake(parts)
+    return false
+  }
+  let offset = 4
+  for (const parts of all) {
+    for (const { geometry } of parts) {
+      const end = offset + geometry.attributes.position.count
+      geometry.setAttribute('kitCavity', new BufferAttribute(bytes.subarray(offset, end), 1, true))
+      offset = end
+    }
+  }
+  return true
 }

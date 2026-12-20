@@ -22,7 +22,9 @@ import { challengeSummary, saveResult } from './challenge.js'
 import { gearName, primaryId } from './gear-names.js'
 import { bindings, keyboardCode, mouseCode, wheelCode, label } from './bindings.js'
 import { bindMenu } from './bind-menu.js'
-import { makeScene, loadCenter } from './scene.js'
+import { makeScene } from './scene.js'
+import { gameAssets, loadoutKey, preparePlay } from './game-start.js'
+import { ammoHud } from './ammo-hud.js'
 import { scopeView, magnification } from './focus.js'
 import { preferences } from './preferences.js'
 import { crouchBit, eyeHeight } from './stance.js'
@@ -30,15 +32,12 @@ import { dt, validMap } from './arena.js'
 import {
   cycleTicks,
   spasCycleTicks,
-  spasCapacity,
   equipped,
-  handgunCapacity,
   snapshotTicks,
   inputLimit,
   roomDefaults,
   finishFraction,
   isSniper,
-  sniperCapacity,
   stepPlayer,
   swingTicks,
 } from './duel.js'
@@ -90,42 +89,11 @@ if (launch) {
   history.replaceState(history.state, '', url)
 }
 const baseline = query.has('blockout')
-const pilot = baseline
-  ? null
-  : await loadCenter().catch((err) => {
-      console.warn('Cover unavailable, using blockout.', err)
-      return null
-    })
+const { pilot, preview, favorite } = await gameAssets(query)
 // An explicit map link or arena click wins over a remembered bot drill.
 let selectedArena = validMap(query.get('map')) ? query.get('map') : null
 let mapId = selectedArena ?? 'spillway'
 let views = viewsFor(mapId)
-const loadoutKey = 'breakline.loadout'
-let favorite
-try {
-  favorite = JSON.parse(localStorage.getItem(loadoutKey))
-} catch {
-  /* Optional preference. */
-}
-let preview
-if (pilot && !query.has('classic')) {
-  try {
-    const api = await import('./loadout.js')
-    preview = {
-      ...api,
-      assets: await api.loadKit(),
-      name:
-        primaryId(query.get('look')) ||
-        (primaryChoices.includes(favorite?.style) ? favorite.style : 'Delta'),
-      suppressed:
-        query.has('end') || query.has('look')
-          ? query.get('end') === '1'
-          : favorite?.suppressed === true,
-    }
-  } catch (err) {
-    console.warn('Visual preview unavailable', err)
-  }
-}
 const version = preview ? currentVersion : pilot ? '0.2.0' : '0.1.0'
 $('world').dataset.build = version
 const mac = /Mac/.test(navigator.platform)
@@ -1435,6 +1403,7 @@ function home() {
 }
 const receiveSnapshots = snapshotSession()
 function connect(create = false) {
+  if (!startPractice) picker.prepare()
   clearTimeout(retry)
   const endpoint = new URL('./play', location.href)
   endpoint.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
@@ -2814,44 +2783,7 @@ function cycleProgress(p, now) {
     (p.appearance?.style ?? state.appearance[me]?.style) === 'Spas' ? spasCycleTicks : cycleTicks
   return Math.min(0.999, 1 - (p.cycle - elapsed) / duration)
 }
-function drawAmmo(p, progress, cycle) {
-  $('ammo').hidden = !!camera || !!scene.view?.knife || !!grenade
-  if ($('ammo').hidden) return
-  const loading = progress < 1
-  const sniper = isSniper(world.dataset.look)
-  const shotgun = !p.sidearm && world.dataset.look === 'Spas'
-  const capacity = p.sidearm
-    ? handgunCapacity
-    : shotgun
-      ? spasCapacity
-      : sniper
-        ? sniperCapacity
-        : state.config.capacity
-  const cycling = cycle < 1
-  $('ammo').dataset.cycling = String(cycling)
-  text('ammo-count', p.ammo + ' / ' + capacity)
-  text(
-    'reload-status',
-    loading
-      ? shotgun
-        ? 'Loading shell'
-        : 'Reloading'
-      : cycling
-        ? shotgun
-          ? 'Pumping'
-          : 'Cycling'
-        : p.ammo <= 3 && p.ammo < capacity
-          ? touch.enabled
-            ? 'Reload'
-            : hint('reload') + ' Reload'
-          : 'Ammo',
-  )
-  $('ammo').dataset.reloading = String(loading)
-  $('ammo-track').style.setProperty(
-    '--fill',
-    loading ? progress : cycling ? cycle : p.ammo / capacity,
-  )
-}
+const drawAmmo = ammoHud($, text, world, touch, hint)
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
 reduceMotion.addEventListener('change', () => {
   dirty = true
@@ -3017,7 +2949,14 @@ function frame(now) {
   const dancing = active && !camera && isEmote(pose.emote) && emotePressed !== 'stop'
   $('emote-recovery').hidden = !active || !pose.emoteRecovery
   if (dancing) $('ammo').hidden = true
-  else drawAmmo(selected, progress, cycle)
+  else
+    drawAmmo(
+      selected,
+      progress,
+      cycle,
+      !!camera || !!scene.view?.knife || !!grenade,
+      state.config.capacity,
+    )
   const position = viewPosition(active ? previousStep : null, pose, budget / dt)
   const view = camera || {
     ...pose,
@@ -3203,6 +3142,15 @@ function frame(now) {
 addEventListener('hashchange', () => {
   if (location.hash.slice(1) !== room) location.reload()
 })
+if (
+  preview &&
+  !room &&
+  !quickStart &&
+  !['tour', 'watch', 'customize', 'emotes', 'training', 'loadout'].some((k) => query.has(k))
+) {
+  preparePlay(scene, mapId, preview.name)
+  dirty = true
+}
 if (room) connect()
 else if (quickStart) connect(true)
 else {

@@ -1,3 +1,4 @@
+import { assetUrl } from './asset-url.js'
 import { gearName, primaryChoices } from './gear-names.js'
 import { paintFor } from './wardrobe.js'
 import { damageFor, quietRange, smgRange } from './balance.js'
@@ -45,8 +46,8 @@ function card(name) {
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L19 7"/></svg>
       </span>
       <span class="pick-art">
-        <img src="./pick-${key}.png" alt="" fetchpriority="low" draggable="false" />
-        ${name === 'Spas' ? '' : `<img src="./pick-${key}-quiet.png" alt="" fetchpriority="low" draggable="false" />`}
+        <img loading="lazy" src="${assetUrl('./pick-' + key + '.png')}" alt="" fetchpriority="low" draggable="false" />
+        ${name === 'Spas' ? '' : `<img loading="lazy" src="${assetUrl('./pick-' + key + '-quiet.png')}" alt="" fetchpriority="low" draggable="false" />`}
       </span>
       <strong>${gearName(name)}</strong>
       <span class="pick-stats"><span></span><span title="${hitReference}"></span></span>
@@ -108,7 +109,7 @@ function finishCards(cards) {
               if (card.dataset.finish === finish) draw(card, i)
           }
           image.onerror = () => sheets.delete(finish)
-          image.src = './pick-finish-' + finish.toLowerCase() + '.webp'
+          image.src = assetUrl('./pick-finish-' + finish.toLowerCase() + '.webp')
         }
       }
       draw(button, index)
@@ -358,8 +359,15 @@ export function roundPicker({ choose, toggle, confirm, hint, utility }) {
     }
   }
 
+  // Start the artwork when joining a room, before a live pick clock.
+  // The hidden loadout no longer competes with the initial arena download.
+  function prepare() {
+    for (const image of root.querySelectorAll('img[loading="lazy"]')) image.loading = 'eager'
+  }
   return {
+    prepare,
     show(model) {
+      prepare()
       update(model)
       if (!root.hidden) return
       root.hidden = false

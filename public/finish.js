@@ -3,54 +3,40 @@ import { finishGloves } from './glove-finish.js'
 import { prepareLagoon, lagoon } from './lagoon.js'
 import { contact } from './kit-cavity.js'
 import * as T from './three.js'
+import { assetUrl } from './asset-url.js'
+import { surfacePixels } from './kit-surface.js'
 
-// The four channels carry mottling, fine relief, sparse scuffs and brush grain.
-// Sample in object space so detail stays on the moving meshes.
-function surface() {
-  let seed = 43402
-  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  const n = 1024
-  function field(dim) {
-    const data = Float32Array.from({ length: dim * dim }, rand)
-    return (x, y) => {
-      const X = (x * dim) / n,
-        Y = (y * dim) / n,
-        i = Math.floor(X),
-        j = Math.floor(Y),
-        a = X - i,
-        b = Y - j
-      const u = (i + 1) % dim,
-        r = j * dim,
-        s = ((j + 1) % dim) * dim
-      return (
-        (data[r + i] * (1 - a) + data[r + u] * a) * (1 - b) +
-        (data[s + i] * (1 - a) + data[s + u] * a) * b
-      )
+export function prepareFinish() {
+  let worker, pixels, samples
+  const shading = fetch(assetUrl('./kit-shading.bin'))
+    .then((r) => (r.ok ? r.arrayBuffer() : null))
+    .then((data) => {
+      if (data) samples = new Uint8Array(data)
+    })
+    .catch(() => {}) // Older hosts can still compute the original shading locally.
+  const wear = new Promise((resolve) => {
+    try {
+      worker = new Worker(new URL('./kit-surface.js', import.meta.url), { type: 'module' })
+      worker.onmessage = ({ data }) => {
+        if (data instanceof Uint8Array && data.length === 1024 * 1024 * 4) pixels = data
+        resolve()
+      }
+      worker.onmessageerror = worker.onerror = resolve
+    } catch {
+      resolve()
     }
+  })
+  // Let queued worker and network events run after model construction. A
+  // stalled optional asset must never hold up the game for more than a frame.
+  return async () => {
+    await Promise.race([Promise.all([shading, wear]), new Promise((done) => setTimeout(done, 16))])
+    worker?.terminate()
+    return { pixels, samples }
   }
-  const [broad, med, tight] = [7, 41, 155].map(field)
-  const brush = Float32Array.from({ length: n }, rand)
-  const bytes = new Uint8ClampedArray(n * n * 4)
-  for (let y = 0; y < n; y++)
-    for (let x = 0; x < n; x++) {
-      const i = (y * n + x) * 4
-      bytes[i] = 255 * (broad(x, y) * 0.3 + med(x, y) * 0.42 + tight(x, y) * 0.28)
-      bytes[i + 1] = 255 * rand()
-      bytes[i + 2] = rand() > 0.996 ? rand() * 210 : 0
-      bytes[i + 3] = brush[y] * 255
-    }
-  for (let i = 0; i < 1870; i++) {
-    const x = rand() * n,
-      y = rand() * n,
-      l = 4 + rand() ** 3 * 83,
-      a = (rand() - 0.5) * (i % 3 === 0 ? 3 : 0.45)
-    for (let u = 0; u < l; u++) {
-      const j =
-        ((((y + Math.sin(a) * u + n) | 0) % n) * n + (((x + Math.cos(a) * u + n) | 0) % n)) * 4
-      bytes[j + 2] = Math.sin((Math.PI * u) / l) * (75 + rand() * 173)
-    }
-  }
-  const tex = new T.DataTexture(new Uint8Array(bytes.buffer), n, n)
+}
+
+function surface(bytes = surfacePixels()) {
+  const tex = new T.DataTexture(bytes, 1024, 1024)
   tex.wrapS = tex.wrapT = T.RepeatWrapping
   tex.generateMipmaps = true
   tex.anisotropy = 4
@@ -198,10 +184,10 @@ const ripstop = `
   roughnessFactor-=grid*.09;
 `
 
-export function finish({ props, hands, rival, flint, guestHands }) {
-  contact({ props, hands, guestHands })
+export function finish({ props, hands, rival, flint, guestHands }, { pixels, samples }) {
+  contact({ props, hands, guestHands }, samples)
   prepareLagoon(props.getObjectByName('Karambit'))
-  const tex = surface()
+  const tex = surface(pixels)
   const daylight = {
     matrix: { value: new T.Matrix4() },
     step: { value: new T.Vector2() },

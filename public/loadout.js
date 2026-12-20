@@ -7,7 +7,7 @@ import { paintFor, rigIndex, sanitizeWardrobe } from './wardrobe.js'
 import { paintGun } from './gun-finish.js'
 import { cellGrip, longGunGrip, pistolGrip, shellGrip, resetMagazine } from './reload-grip.js'
 import { wardrobeStage } from './wardrobe-stage.js'
-import { spasAction, spasModel } from './spas-model.js'
+import { spasAction } from './spas-model.js'
 import { clone as cloneRig } from './utils/SkeletonUtils.js'
 import { goldPistol, muzzle, pistolAction, pistolKick, pistolSupport } from './deagle.js'
 import { dt } from './arena.js'
@@ -22,7 +22,8 @@ import {
   swingTicks,
 } from './duel.js'
 import { blades, bladeId, pairedBlade } from './blade-catalog.js'
-import { addBlades } from './blade-models.js'
+import { kitModels } from './kit-models.js'
+import { assetUrl } from './asset-url.js'
 import { bladeArms, bladeSleeves } from './blade-avatar.js'
 import { worldPair } from './blade-chain.js'
 import { deploy, fold, resetMechanism } from './blade-collection.js'
@@ -32,8 +33,8 @@ import { rigLeg } from './stride.js'
 import { stridePose } from './gait.js'
 import { jumpMotion } from './jump.js'
 import { cycleMotion, motion, torsoPose, strideRate } from './pose.js'
-import { addUtilities, utilityKinds, utilityRig } from './utility-view.js'
-import { finish } from './finish.js'
+import { utilityKinds, utilityRig } from './utility-view.js'
+import { finish, prepareFinish } from './finish.js'
 import * as T from './three.js'
 import { GLTFLoader } from './GLTFLoader.js'
 import { RoomEnvironment } from './RoomEnvironment.js'
@@ -52,37 +53,10 @@ const previewDuration = (style) =>
       : duelDefaults.reloadMs + finishMs(style)
 export async function loadKit() {
   const loader = new GLTFLoader()
-  const [props, hands, rival, flint, guestHands, ...standalone] = await Promise.all(
-    ['props', 'hands', 'rival', 'flint', 'flint-hands', 'cove', 'surge', 'swift'].map(
-      async (name) => (await loader.loadAsync('./' + name + '.glb')).scene,
-    ),
+  const prepared = prepareFinish()
+  const { props, hands, rival, flint, guestHands } = await kitModels(
+    async (name) => (await loader.loadAsync(assetUrl('./' + name + '.glb'))).scene,
   )
-  // The standalone GLBs store vertex colors and UVs. Reuse the original
-  // atlas and shaders so both views can share the exact same materials.
-  const finishes = new Map()
-  props.traverse((o) => {
-    if (o.isMesh) finishes.set(o.material.name, o.material)
-  })
-  for (const model of standalone) {
-    model.traverse((o) => {
-      if (o.isMesh) o.material = finishes.get(o.material.name)
-    })
-    props.add(...model.children)
-  }
-  for (const model of [props, hands, rival, flint, guestHands])
-    model.traverse((o) => {
-      if (!o.isMesh) return
-      if (o.material.map) o.material.map.anisotropy = 4
-      if (o.material.transparent) o.material.depthWrite = false
-    })
-  const knife = props.getObjectByName('Knife')
-  const karambit = props.getObjectByName('Karambit')
-  karambit.visible = false
-  knife.visible = false
-  for (const rig of [hands, guestHands]) rig.getObjectByName('Free').visible = false
-  addUtilities(props)
-  addBlades(props)
-  props.add(spasModel())
   let pistol, buildTempest
   const kit = {
     props,
@@ -93,7 +67,7 @@ export async function loadKit() {
     gold: () => (pistol ??= goldPistol(kit.environment)).clone(),
     tempest: () => (buildTempest ??= tempestFactory(kit.environment))(),
   }
-  kit.daylight = finish(kit)
+  kit.daylight = finish(kit, await prepared())
   const clothing = new Set()
   for (const body of [rival, flint])
     body.traverse((o) => {
@@ -277,7 +251,7 @@ function rigArms(body, seat) {
 
 const balanceAxis = new T.Vector3(1, 0, 0)
 const balanceRotation = new T.Quaternion()
-export function actor(scene, assets, teamSeat) {
+export function actor(scene, assets, teamSeat, configure) {
   // A duel can swap the two roles for replay. Each team actor keeps a
   // separate skeleton for its seat and shares all meshes and textures.
   const bodies = teamSeat === undefined ? [assets.rival, assets.flint] : []
@@ -360,6 +334,7 @@ export function actor(scene, assets, teamSeat) {
       body.traverse((o) => {
         if (o.isMesh) {
           // Bounds include the extended stride and grounded shoulders after a fall.
+          if (o.isSkinnedMesh) configure?.(o)
           if (o.isSkinnedMesh) o.boundingSphere = new T.Sphere(new T.Vector3(0, 0.84, 0.16), 1.57)
           o.castShadow = !o.material.transparent
           o.receiveShadow = true

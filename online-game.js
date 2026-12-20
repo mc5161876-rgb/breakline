@@ -1,6 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { once } from 'node:events'
-import { readFile, readdir } from 'node:fs/promises'
+import { createReadStream } from 'node:fs'
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
+import { pipeline } from 'node:stream'
 import { createServer } from 'node:http'
 import { promisify } from 'node:util'
 import { gzip } from 'node:zlib'
@@ -11,16 +13,9 @@ import { gameLibraries, types } from './server.js'
 const zip = promisify(gzip)
 // Build one fixed set of game files per session. Requests only look up a key
 // in this table and never resolve a user-supplied path on the host computer.
-async function gameFiles(hosted) {
+async function gameFiles(hosted, directory, client) {
   const source = gameLibraries()
-  const url = process.env.SUPABASE_URL
-  const key = process.env.SUPABASE_PUBLISHABLE_KEY
-  const profiles =
-    hosted &&
-    /^https:\/\/[a-z]{20}\.supabase\.co$/.test(url) &&
-    /^sb_publishable_[a-zA-Z0-9_-]+$/.test(key)
-  if (profiles)
-    source.set('/supabase.js', 'node_modules/@supabase/supabase-js/dist/umd/supabase.js')
+  if (hosted) source.set('/supabase.js', 'node_modules/@supabase/supabase-js/dist/umd/supabase.js')
   const files = await readdir(new URL('public/', import.meta.url), {
     withFileTypes: true,
   })
@@ -32,6 +27,8 @@ async function gameFiles(hosted) {
       /^pick-finish-[a-z]+\.webp$/.test(name) ||
       /^ridge-(grass|trail|granite)\.jpg$/.test(name) ||
       /^ambience-(mercato|spillway|highline)\.m4a$/.test(name) ||
+      name === 'kit-shading.bin' ||
+      name === 'actor-detail.bin' ||
       name === 'footsteps.wav' ||
       name === 'blade-passes.wav' ||
       name === 'wardrobe-portraits.jpg' ||
@@ -39,77 +36,137 @@ async function gameFiles(hosted) {
     )
       source.set('/' + name, 'public/' + name)
   }
-  source.set('/', 'public/index.html')
   const resources = new Map()
-  await Promise.all(
-    [...source].map(async ([path, filename]) => {
-      const ext = filename.split('.').at(-1)
-      let bytes = await readFile(new URL(filename, import.meta.url))
-      if (path === '/GLTFLoader.js') {
-        // The library normally lives under loaders/. Its two relative utility
-        // imports must stay inside the invitation path.
-        bytes = Buffer.from(bytes.toString().replaceAll("'../utils/", "'./utils/"))
-      }
-      if (path === '/') {
-        let html = bytes.toString().replace(/<a id="(?:review|hear-steps)"[^>]*>[^<]*<\/a>/g, '')
-        if (profiles)
-          html = html.replace(
-            '</body>',
-            `<script type="module" id="profile-module" data-url="${url}" data-key="${key}" src="./profile.js"></script></body>`,
-          )
-        const hints = [
-          'props',
-          'rival',
-          'flint',
-          'hands',
-          'flint-hands',
-          'surge',
-          'swift',
-          'cove',
-          'center',
-        ]
-          .map((name) => '<link rel="preload" as="fetch" crossorigin href="./' + name + '.glb">')
-          .join('\n')
-        bytes = Buffer.from(html.replace('</head>', hints + '\n</head>'))
-      }
-      const compressed = ['js', 'css', 'html', 'glb', 'wav'].includes(ext)
-        ? await zip(bytes, { level: 5 })
-        : null
-      resources.set(path, {
-        bytes,
-        compressed: compressed?.length < bytes.length ? compressed : null,
-        type: types[ext],
-      })
-    }),
-  )
-  // Only public game files share this directory. HTML, account settings
-  // and the WebSocket stay on the lobby URL. Derive the directory from
-  // the actual shipped bytes so a changed file always gets a fresh URL.
+  // Images and models change independently of modules. Resolve references
+  // from CSS only after the individual media hashes are available.
+  const media = {}
+  async function prepare([path, filename]) {
+    const ext = filename.split('.').at(-1)
+    let bytes =
+      path === '/client.js' && client ? client : await readFile(new URL(filename, import.meta.url))
+    if (path === '/GLTFLoader.js') {
+      // The loader and both of its utils must stay inside the invitation path.
+      bytes = Buffer.from(bytes.toString().replaceAll("'../utils/", "'./utils/"))
+    }
+    if (hosted && ext === 'css') bytes = Buffer.from(rewriteMedia(bytes.toString(), media))
+    const zipped = ['js', 'css', 'glb', 'wav', 'bin'].includes(ext)
+      ? await zip(bytes, { level: 5 })
+      : null
+    const compressed = zipped?.length < bytes.length ? zipped : null
+    const hash = hosted ? createHash('sha256').update(bytes).digest('base64url') : null
+    const file = { type: types[ext], hash, size: bytes.length, gzipSize: compressed?.length }
+    if (directory) {
+      // Never construct a disk path from an HTTP request. Only the build
+      // manifest supplies these names, even for uncompressed requests.
+      await writeFile(new URL(hash, directory), bytes)
+      if (compressed) await writeFile(new URL(hash + '.gz', directory), compressed)
+    } else {
+      file.bytes = bytes
+      file.compressed = compressed
+    }
+    resources.set(path, file)
+    if (hosted && ext !== 'js' && ext !== 'css') media['.' + path] = mediaPath(path, hash)
+  }
+  const all = [...source]
+  await Promise.all(all.filter(([path]) => !path.endsWith('.css')).map(prepare))
+  await Promise.all(all.filter(([path]) => path.endsWith('.css')).map(prepare))
+  return resources
+}
+
+const lobby = '/friends/lobby'
+const mediaPath = (path, hash) => lobby + '/file-' + hash.slice(0, 22) + path
+const rewriteMedia = (text, media) =>
+  text.replace(/\.\/[a-z0-9-]+\.(?:png|jpg|webp|woff2|glb|bin)\b/g, (path) => media[path] ?? path)
+
+export const hostedDirectory = new URL('./.hosted-assets/', import.meta.url)
+
+export async function buildHosted(directory = hostedDirectory, client) {
+  await mkdir(directory, { recursive: true })
+  const resources = await gameFiles(true, directory, client)
+  await writeFile(new URL('manifest.json', directory), JSON.stringify([...resources]))
+}
+
+async function loadGame(hosted, directory) {
+  const resources = directory
+    ? new Map(JSON.parse(await readFile(new URL('manifest.json', directory), 'utf8')))
+    : await gameFiles(hosted)
+  const url = process.env.SUPABASE_URL
+  const key = process.env.SUPABASE_PUBLISHABLE_KEY
+  const profiles =
+    hosted &&
+    /^https:\/\/[a-z]{20}\.supabase\.co$/.test(url) &&
+    /^sb_publishable_[a-zA-Z0-9_-]+$/.test(key)
+  if (!profiles) resources.delete('/supabase.js')
+  // Keep account configuration outside the static build and out of caches.
+  let html = await readFile(new URL('public/index.html', import.meta.url), 'utf8')
+  html = html.replace(/<a id="(?:review|hear-steps)"[^>]*>[^<]*<\/a>/g, '')
+  if (profiles)
+    html = html.replace(
+      '</body>',
+      `<script type="module" id="profile-module" data-url="${url}" data-key="${key}" src="./profile.js"></script></body>`,
+    )
+  const hints = [
+    'props.glb',
+    'rival.glb',
+    'flint.glb',
+    'hands.glb',
+    'flint-hands.glb',
+    'surge.glb',
+    'swift.glb',
+    'cove.glb',
+    'center.glb',
+    'kit-shading.bin',
+  ]
+    .filter((name) => resources.has('/' + name))
+    .map((name) => '<link rel="preload" as="fetch" crossorigin href="./' + name + '">')
+    .join('\n')
+  html = html.replace('</head>', hints + '\n</head>')
   let assetPath = ''
+  const aliases = new Map()
   if (hosted) {
     const revision = createHash('sha256')
+    const media = {}
     for (const path of [...resources.keys()].sort()) {
-      if (path === '/') continue
-      const asset = resources.get(path)
-      const hash = createHash('sha256').update(asset.bytes).digest('base64url')
-      asset.etag = 'W/"' + hash + '"'
-      revision.update(JSON.stringify([path, asset.type, hash]))
+      const file = resources.get(path)
+      file.etag = 'W/"' + file.hash + '"'
+      revision.update(JSON.stringify([path, file.type, file.hash]))
+      if (path.endsWith('.js') || path.endsWith('.css')) continue
+      const address = mediaPath(path, file.hash)
+      aliases.set(address, file)
+      media['.' + path] = address
     }
     assetPath = '/assets-' + revision.digest('base64url').slice(0, 22)
-    const page = resources.get('/')
-    page.bytes = Buffer.from(
-      page.bytes.toString().replace('<head>', '<head><base href=".' + assetPath + '/" />'),
-    )
-    page.compressed = await zip(page.bytes, { level: 5 })
+    // Keep charset and the import map ahead of module preload requests.
+    html = rewriteMedia(html, media)
+      .replace('<head>', `<head><base href=".${assetPath}/" />`)
+      .replace(
+        '</head>',
+        '<link rel="modulepreload" href="./client.js" />' +
+          `<script type="application/json" id="game-assets">${JSON.stringify(media)}</script></head>`,
+      )
   }
-  return { resources, assetPath }
+  const bytes = Buffer.from(html)
+  const compressed = await zip(bytes, { level: 5 })
+  resources.set('/', {
+    bytes,
+    compressed,
+    type: types.html,
+    size: bytes.length,
+    gzipSize: compressed.length,
+  })
+  return { resources, assetPath, aliases }
 }
 
 // The tunnel connects only to this independent loopback server. A new
 // random route and an empty set of rooms are created on every launch.
-export async function startOnlineGame({ hosted = false, port = 0, host = '127.0.0.1' } = {}) {
-  const prefix = hosted ? '/friends/lobby' : '/friends/' + randomBytes(21).toString('base64url')
-  const { resources, assetPath } = await gameFiles(hosted)
+export async function startOnlineGame({
+  hosted = false,
+  directory,
+  port = 0,
+  host = '127.0.0.1',
+} = {}) {
+  const prefix = hosted ? lobby : '/friends/' + randomBytes(21).toString('base64url')
+  const { resources, assetPath, aliases } = await loadGame(hosted, hosted ? directory : null)
   const server = createServer((req, res) => {
     const path = req.url.split('?')[0]
     const method = req.method
@@ -130,13 +187,14 @@ export async function startOnlineGame({ hosted = false, port = 0, host = '127.0.
     const relative = path.startsWith(prefix + '/') ? path.slice(prefix.length) : null
     const versioned = hosted && relative?.startsWith(assetPath + '/')
     const key = versioned ? relative.slice(assetPath.length) : relative
-    const file = versioned && key === '/' ? null : resources.get(key)
+    const file = aliases.get(path) ?? (versioned && key === '/' ? null : resources.get(key))
     if (!file || !(method === 'GET' || method === 'HEAD')) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' })
       return res.end('This invitation is unavailable. Open the full link from your host.')
     }
     res.setHeader('Vary', 'Accept-Encoding')
-    if (versioned) res.setHeader('Cache-Control', 'private, max-age=604800, immutable')
+    if (versioned || aliases.has(path))
+      res.setHeader('Cache-Control', 'private, max-age=604800, immutable')
     else if (relative !== '/')
       res.setHeader(
         'Cache-Control',
@@ -153,14 +211,16 @@ export async function startOnlineGame({ hosted = false, port = 0, host = '127.0.
         return res.end()
       }
     }
-    const compressed = file.compressed && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '')
-    const data = compressed ? file.compressed : file.bytes
+    const compressed = file.gzipSize && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '')
     if (compressed) res.setHeader('Content-Encoding', 'gzip')
     res.writeHead(200, {
       'Content-Type': file.type,
-      'Content-Length': data.length,
+      'Content-Length': compressed ? file.gzipSize : file.size,
     })
-    res.end(method === 'HEAD' ? undefined : data)
+    if (method === 'HEAD') return res.end()
+    if (file.bytes) return res.end(compressed ? file.compressed : file.bytes)
+    const source = new URL(file.hash + (compressed ? '.gz' : ''), directory)
+    pipeline(createReadStream(source), res, () => {})
   })
   const closeRooms = rooms(server, Game, 60000, prefix + '/play')
   server.listen(port, host)

@@ -1,6 +1,6 @@
 {
   "name": "breakline",
-  "version": "0.17.1",
+  "version": "0.18.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -24,13 +24,15 @@
     "review:spas": "node test/spas-ui.js",
     "review:series": "node test/rounds-ui.js && node test/aim-sets-ui.js",
     "review:training": "node test/training-ui.js",
-    "review:challenge": "node test/challenge-ui.js"
+    "review:challenge": "node test/challenge-ui.js",
+    "postinstall": "node --input-type=module -e \"if (process.env.RENDER === 'true') await import('./build-hosted.js')\""
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "5.3.1",
     "@supabase/supabase-js": "2.120.1",
     "three": "0.187.0",
-    "ws": "8.23.2"
+    "ws": "8.23.2",
+    "esbuild": "0.28.2"
   },
   "devDependencies": {
     "playwright": "1.64.0"

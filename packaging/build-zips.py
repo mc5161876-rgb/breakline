@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package three deterministic desktop downloads on a Mac. No installs or network I/O."""
+"""Package five deterministic desktop downloads on a Mac. No installs or network I/O."""
 import argparse
 import hashlib
 import json
@@ -17,6 +17,8 @@ MANIFEST_SHA256 = '4b822bcc2aadb353f3a858de8d252d46b26f17179fdba5930c0c69745ef0b
 TARGETS = {
     'Windows': ('.cmd', 'win-x64'),
     'Mac': ('.command', 'darwin-arm64'),
+    'Mac-Apple': ('.command', 'darwin-arm64'),
+    'Mac-Intel': ('.command', 'darwin-x64'),
     'Linux': ('.sh', 'linux-x64'),
 }
 SLICES = {'arm64': 'darwin-arm64', 'x86_64': 'darwin-x64'}
@@ -46,6 +48,7 @@ ROOT_JS = re.compile(r'[A-Za-z0-9_-]+\.js')
 LOCAL_IMPORT = re.compile(r"""(?:\bfrom\s+|\bimport\s*(?:\(\s*)?)['"](\./[^'"]+\.js)['"]""")
 PUBLIC = re.compile(r'(?:index\.html|[a-z0-9_-]+\.(?:js|css|png|glb)|pick-finish-[a-z]+\.webp|'
                     r'ridge-(?:grass|trail|granite)\.jpg|(?:wardrobe|glove)-portraits\.jpg|(?:footsteps|blade-passes)\.wav|'
+                    r'(?:kit-shading|actor-detail)\.bin|'
                     r'ambience-(?:highline|mercato|spillway)\.m4a)')
 EXCLUDE = re.compile(r'^(?:listen|review|test|fixture|debug|bench|sample|qa)(?:[._-]|$)', re.I)
 NOTICE = re.compile(r'[A-Za-z0-9][A-Za-z0-9 ._+-]*\.(?:txt|md)', re.I)
@@ -90,7 +93,8 @@ def source_files(source):
             key = 'public/' + item.name
             files[key] = file_at(source, key)
     for key in ('public/index.html', 'public/client.js', 'public/build.js', 'public/footsteps.wav',
-                'public/blade-passes.wav', 'public/wardrobe-portraits.jpg', 'public/glove-portraits.jpg'):
+                'public/blade-passes.wav', 'public/wardrobe-portraits.jpg', 'public/glove-portraits.jpg',
+                'public/kit-shading.bin', 'public/actor-detail.bin'):
         if key not in files:
             raise ValueError(f'Missing {key}')
 
@@ -367,7 +371,7 @@ def main():
     cli.add_argument('--platforms', type=Path, default=HERE.parent / 'platforms',
                      help='Directory of verified per-platform Node files and runtime-SHA256SUMS.txt')
     cli.add_argument('--output', type=Path, default=HERE / 'dist',
-                     help='Output directory for the three ZIPs and SHA256SUMS.txt')
+                     help='Output directory for the five ZIPs and SHA256SUMS.txt')
     args = cli.parse_args()
     source = args.source.expanduser().resolve(strict=True)
     platforms = args.platforms.expanduser().resolve(strict=True)
@@ -389,7 +393,7 @@ def main():
         for item in [*archives, checksum]:
             item.chmod(0o644)
             item.replace(out / item.name)
-    print(f'Built and verified all three packages in {out}')
+    print(f'Built and verified all five packages in {out}')
 
 
 if __name__ == '__main__':

@@ -44,28 +44,54 @@ function batch(scene, geometry, capacity, map = null) {
   mesh.frustumCulled = false
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   scene.add(mesh)
-  const pose = new T.Object3D(),
-    color = new T.Color()
+  const pose = new T.Matrix4()
+  const position = new T.Vector3(),
+    scale = new T.Vector3()
+  const orientation = new T.Quaternion(),
+    roll = new T.Quaternion()
+  const axis = new T.Vector3(0, 0, 1)
+  const color = new T.Color()
+  const tones = []
+  let recolor = false
+  function upload(attribute) {
+    attribute.clearUpdateRanges()
+    attribute.addUpdateRange(0, mesh.count * attribute.itemSize)
+    attribute.needsUpdate = true
+  }
   return {
+    get hasSortCenter() {
+      // Three initially derives the transparent sort point from every particle.
+      // Populate the whole first frame so a clipped view cannot change that order.
+      return mesh.boundingSphere !== null
+    },
     begin(opacity = 1) {
       mesh.count = 0
       mesh.material.opacity = opacity
     },
     put(x, y, z, w, h, d, tone, face, spin = 0) {
-      pose.position.set(x, y, z)
-      pose.scale.set(w, h, d)
-      if (face) pose.quaternion.copy(face)
-      else pose.rotation.set(0, 0, 0)
-      if (spin) pose.rotateZ(spin)
-      pose.updateMatrix()
-      mesh.setMatrixAt(mesh.count, pose.matrix)
-      mesh.setColorAt(mesh.count++, color.set(tone))
+      if (face) orientation.copy(face)
+      else orientation.identity()
+      if (spin) orientation.multiply(roll.setFromAxisAngle(axis, spin))
+      pose.compose(position.set(x, y, z), orientation, scale.set(w, h, d))
+      const index = mesh.count++
+      mesh.setMatrixAt(index, pose)
+      // Fire repeats the same four pigments every frame. Smoke varies with lift.
+      if (tone.isColor || tones[index] !== tone) {
+        mesh.setColorAt(index, color.set(tone))
+        tones[index] = tone
+        recolor = true
+      }
     },
     finish() {
       mesh.visible = mesh.count > 0 && mesh.material.opacity > 0
+      // Forget unused slots so expanding a clipped batch always refreshes
+      // the GPU colors, including after a zero-opacity transition.
+      tones.length = mesh.visible ? mesh.count : 0
       if (!mesh.visible) return
       mesh.material.depthWrite = !map && mesh.material.opacity === 1
-      mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true
+      upload(mesh.instanceMatrix)
+      if (recolor) upload(mesh.instanceColor)
+      recolor = false
     },
   }
 }
@@ -89,7 +115,15 @@ function footprint(e, boards) {
   return points
 }
 
-export function utilityFX(scene, props) {
+export function utilityFX(scene, props, camera) {
+  const frustum = new T.Frustum()
+  const projection = new T.Matrix4()
+  const bounds = new T.Sphere()
+  function visible(x, y, z, radius) {
+    bounds.center.set(x, y, z)
+    bounds.radius = radius
+    return frustum.intersectsSphere(bounds)
+  }
   const pools = []
   const diamond = new T.OctahedronGeometry(1)
   const plane = new T.PlaneGeometry(1, 1)
@@ -155,21 +189,17 @@ export function utilityFX(scene, props) {
     const density = smooth(end, 0, 1.1)
     const scale = 0.17 + 0.83 * grow
     f.haze.begin(0.93 * density)
+    const cull = camera && f.haze.hasSortCenter
     for (const { x, y, z, a } of f.points) {
       const size = (2.8 + 0.38 * Math.sin(a + 1.9 * t)) * scale
       const lift = (y - e.y + 0.19 * Math.cos(a + t * 1.4)) * scale
+      const cx = e.x + (x - e.x) * scale + 0.12 * Math.sin(t + a)
+      const cy = e.y + lift
+      const cz = e.z + (z - e.z) * scale + 0.12 * Math.cos(t + a)
+      // Keep even the corners of the rotated quad and all filtered edges.
+      if (cull && !visible(cx, cy, cz, size * 0.71)) continue
       shade.setHex(0x697b8a).multiplyScalar(0.76 + 0.59 * lift)
-      f.haze.put(
-        e.x + (x - e.x) * scale + 0.12 * Math.sin(t + a),
-        e.y + lift,
-        e.z + (z - e.z) * scale + 0.12 * Math.cos(t + a),
-        size,
-        size,
-        1,
-        shade,
-        face,
-        a + 0.18 * t,
-      )
+      f.haze.put(cx, cy, cz, size, size, 1, shade, face, a + 0.18 * t)
     }
     const d = Math.hypot(cam.x - e.x, (cam.y - e.y - 1.32 * scale) * 1.32, cam.z - e.z)
     if (d >= e.radius * scale || !visibleFrom(e, 0.3, cam.x, cam.y, cam.z, boards)) return 0
@@ -180,7 +210,11 @@ export function utilityFX(scene, props) {
     const fade = smooth(end, 0, 0.24)
     f.shards.begin(fade)
     f.halos.begin(0.65 * fade)
+    const cull = camera && f.shards.hasSortCenter && f.halos.hasSortCenter
     for (const { x, y, z, a, r } of f.points) {
+      // Enclose the entire cycle, including the drifting ember (height <= 1.202)
+      // and the halo (half diagonal < 0.68) in any camera orientation.
+      if (cull && !visible(x, y + 0.4, z, 1)) continue
       const open = smooth(t - r * 0.052, 0, 0.125)
       if (!open) continue
       const pulse = (t * 1.34 + a) % 1
@@ -239,6 +273,13 @@ export function utilityFX(scene, props) {
       flash = 0
     for (const f of pools) f.group.visible = false
     if (!effects?.length) return { flash, smoke }
+    // The emote camera can face away from the player's eyes. Cull only
+    // particles, never the first-person smoke veil or flash exposure.
+    if (camera) {
+      camera.updateMatrixWorld()
+      projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+      frustum.setFromProjectionMatrix(projection)
+    }
     face.setFromEuler(angles.set(cam.pitch ?? 0, cam.yaw ?? 0, 0, 'YXZ'))
     for (let i = 0; i < effects.length; i++) {
       const e = effects[i]

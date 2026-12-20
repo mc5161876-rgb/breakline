@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { once } from 'node:events'
+import { on, once } from 'node:events'
 import { rooms } from '../rooms.js'
 class Sync {
   data = [0, 0]
@@ -44,7 +44,12 @@ test(
         })
       await once(ws, 'open')
       send(m)
-      return { ...(await wait(() => true)), send, wait, close: () => ws.close() }
+      return {
+        ...(await wait(() => true)),
+        send,
+        wait,
+        close: () => ws.close(),
+      }
     }
     const a = await open({ type: 'create' })
     const join = { type: 'join', id: a.id }
@@ -75,7 +80,66 @@ test(
 test('Wi-Fi launcher selects one private interface and ignores public addresses', async () => {
   const { lanHost } = await import('../server.js')
   const address = (ip) => [{ family: 'IPv4', address: ip, internal: false }]
-  const interfaces = { en1: address('203.0.113.1'), utun0: address('10.8.0.1') }
+  const interfaces = {
+    en1: address('203.0.113.1'),
+    utun0: address('10.8.0.1'),
+  }
   assert.equal(lanHost(interfaces), undefined)
   assert.equal(lanHost({ ...interfaces, en0: address('192.168.0.2') }), '192.168.0.2')
 })
+
+test(
+  'idle rooms skip duplicate states but changes and live ticks are immediate',
+  { timeout: 7000 },
+  async (t) => {
+    let ticks = 0
+    class Idle extends Sync {
+      phase = 'ready'
+      tick() {
+        ticks++
+      }
+      state() {
+        return { ...super.state(), phase: this.phase }
+      }
+      input(i, m) {
+        super.input(i, m)
+        this.phase = m.phase
+      }
+    }
+    const server = createServer()
+    const stop = rooms(server, Idle)
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    t.after(() => {
+      stop()
+      server.close()
+    })
+    const ws = new WebSocket('ws://127.0.0.1:' + server.address().port + '/play')
+    const frames = on(ws, 'message', { close: ['close'] })
+    const next = async () => JSON.parse((await frames.next()).value[0].data)
+    const send = (m) => ws.send(JSON.stringify(m))
+    await once(ws, 'open')
+    send({ type: 'create' })
+    assert.equal((await next()).type, 'welcome')
+    for (const phase of ['ready', 'paused', 'match']) {
+      const initial = await next()
+      assert.equal(initial.phase, phase)
+      // A duplicate should arrive at the one-second refresh, not the next tick.
+      const before = ticks
+      assert.deepEqual(await next(), initial)
+      assert(ticks - before >= 48)
+      send({ type: 'test', x: 2, phase })
+      assert.equal((await next()).x[0], 2)
+      send({
+        type: 'test',
+        x: 0,
+        phase: { ready: 'paused', paused: 'match', match: 'live' }[phase],
+      })
+    }
+    const first = await next()
+    assert.equal(first.phase, 'live')
+    const before = ticks
+    assert.deepEqual(await next(), first)
+    assert(ticks - before < 30)
+  },
+)
