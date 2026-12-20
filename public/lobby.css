@@ -1,7 +1,7 @@
 /* The map remains live and unobscured on the right. Keep controls close to
    the left edge, and keep the audio controls available in every lobby. */
 #menu {
-  --measure: clamp(435px, 39vw, 625px);
+  --measure: clamp(490px, 42vw, 690px);
   --gutter: clamp(26px, 5.4vw, 128px);
   padding: clamp(16px, 3.2vh, 38px) var(--gutter);
   background:
@@ -91,8 +91,8 @@
   padding: 24px 0;
 }
 #menu:not(.room) h1 {
-  font-size: clamp(74px, min(10.7vw, 16vh), 174px);
-  margin: 8px 0 clamp(15px, 3.1vh, 39px) -0.035em;
+  font-size: clamp(64px, min(10.7vw, 13.5vh), 174px);
+  margin: 8px 0 clamp(10px, 1.9vh, 28px) -0.035em;
   line-height: 0.96;
 }
 #menu #type {
@@ -118,6 +118,9 @@
   gap: 7px;
   padding: 0;
   font-size: 13px;
+  border-radius: 2px;
+  background: #091922b0;
+  box-shadow: 0 0 0 3px #091922b0;
 }
 #menu #utility-status {
   font:
@@ -147,7 +150,18 @@
   text-shadow: 0 1px 4px #04121a;
 }
 #menu #maps button:before {
-  background: linear-gradient(0deg, #051018fb, #08161da6 34%, #07101605 78%);
+  /* Keep both lines readable over bright sky on short, cropped tiles. */
+  background: linear-gradient(
+    0deg,
+    #051018f5,
+    #08161dab calc(0.94em + 13px),
+    #07101605 calc(1.3em + 23px)
+  );
+}
+@media (max-height: 490px) {
+  #menu #maps button:before {
+    background: linear-gradient(0deg, #051018f5, #08161dab 0.85em, #07101605 1.75em);
+  }
 }
 #menu #maps button[aria-pressed='true'] {
   border-color: var(--bright);
@@ -203,6 +217,16 @@
   max-width: 490px;
   color: #deebf0;
   font: 500 13px/1.5 system-ui;
+}
+#menu #local[data-notice]:not([hidden]) {
+  display: block;
+  width: fit-content;
+  margin-top: 5px;
+  padding: 4px 7px;
+  border-inline-start: 3px solid var(--bright);
+  background: #061724e8;
+  color: var(--paper);
+  font: 600 12px/1.3 system-ui;
 }
 #challenge {
   margin-top: clamp(15px, 2.8vh, 31px);
@@ -842,13 +866,13 @@
   }
 }
 
-/* Keep all fourteen arenas and the play controls in reach on short screens. */
+/* Keep all arenas and the play controls in reach on short screens. */
 @media (max-height: 650px) and (min-width: 540px) {
   #menu article:has(#maps:not([hidden])) {
     width: min(100%, 805px);
   }
   #menu #maps {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 5px;
   }
   #menu #maps button,
@@ -911,11 +935,21 @@
   padding: 5px 9px;
   letter-spacing: 0;
 }
-#menu #maps {gap: 5px;}
-#menu #maps small {font-size: 11px; margin-top: 2px;}
+#menu #maps {
+  gap: 5px;
+}
+#menu #maps small {
+  font-size: 11px;
+  margin-top: 2px;
+}
 @media (max-width: 759px) {
-  #menu #maps button:nth-child(n) {padding: 4px; font-size: clamp(14px, 4.1vw, 19px);}
-  #menu #maps small {font-size: 9px;}
+  #menu #maps button:nth-child(n) {
+    padding: 4px;
+    font-size: clamp(14px, 4.1vw, 19px);
+  }
+  #menu #maps small {
+    font-size: 9px;
+  }
 }
 @media (max-height: 650px) and (min-width: 540px) {
   #menu #maps button:nth-child(n) {
@@ -924,28 +958,49 @@
     font-size: clamp(14px, 2.15vw, 18px);
     padding: 2px 4px;
   }
-  #menu #maps button:nth-child(-n + 6) {grid-column: auto;}
-  #menu #maps small {font-size: 9px; margin-top: 0;}
+  #menu #maps button:nth-child(-n + 6) {
+    grid-column: auto;
+  }
+  #menu #maps small {
+    font-size: 9px;
+    margin-top: 0;
+  }
 }
 @media (max-height: 490px) {
-  #menu #maps small {display: none;}
+  #menu #maps small {
+    display: none;
+  }
 }
 @media (max-height: 660px) and (max-width: 539px) {
-  #menu #maps button:nth-child(n) {height: 43px;}
+  #menu #maps button:nth-child(n) {
+    height: 43px;
+  }
 }
 
 @media (min-height: 651px) and (min-width: 620px) {
-  #menu #maps {grid-template-columns: repeat(12,minmax(0,1fr));}
-  #menu #maps button:nth-child(n) {grid-column: span 3; padding-inline: 5px;}
-  #menu #maps button:nth-child(n + 9) {grid-column: span 4;}
+  #menu #maps {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  #menu #maps button:nth-child(n) {
+    grid-column: auto;
+    padding-inline: 6px;
+    font-size: clamp(15px, 1.43vw, 22px);
+  }
 }
 @media (max-width: 539px), (min-height: 651px) and (max-width: 619px) {
-  #menu #maps {grid-template-columns: repeat(6,minmax(0,1fr));}
-  #menu #maps button:nth-child(n) {grid-column: span 2; height: clamp(42px,6.45vh,67px);}
-  #menu #maps button:nth-child(n + 13) {grid-column: span 3;}
+  #menu #maps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #menu #maps button:nth-child(n) {
+    grid-column: auto;
+    height: clamp(42px, 6.25vh, 67px);
+  }
 }
 @media (min-width: 540px) and (max-width: 680px) and (max-height: 650px) {
-  #menu #maps button:nth-child(n) {font-size: 12px; padding-inline: 2px;}
+  #menu #maps button:nth-child(n) {
+    font-size: 12px;
+    padding-inline: 2px;
+  }
 }
 #menu #team-size {
   display: flex;
@@ -956,7 +1011,9 @@
   border: 1px solid #d5e8ec4d;
 }
 #menu #team-size button {
-  font: 700 16px/1 Barlow, sans-serif;
+  font:
+    700 16px/1 Barlow,
+    sans-serif;
   text-transform: uppercase;
   padding: 5px clamp(7px, 0.8vw, 14px);
   min-height: 0;
@@ -965,14 +1022,19 @@
   color: #e7edef;
   border-radius: 2px;
 }
-#menu #team-size button:hover { background: #ffffff24; }
-#menu #team-size button[aria-pressed="true"] {
+#menu #team-size button:hover {
+  background: #ffffff24;
+}
+#menu #team-size button[aria-pressed='true'] {
   background: var(--bright);
   color: #131d23;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-#menu #team-size[hidden], #hud[data-out] :is(#ammo,#health,#utilities,#input-help) { display: none; }
+#menu #team-size[hidden],
+#hud[data-out] :is(#ammo, #health, #utilities, #input-help) {
+  display: none;
+}
 #spectating {
   position: absolute;
   bottom: 9%;
@@ -983,49 +1045,93 @@
   background: #07141ee3;
   color: white;
   text-transform: uppercase;
-  font: 700 19px/1 Barlow, sans-serif;
-  letter-spacing: .05em;
+  font:
+    700 19px/1 Barlow,
+    sans-serif;
+  letter-spacing: 0.05em;
   white-space: nowrap;
 }
 @media (max-width: 530px) {
-  #menu #arena-heading:has(#team-size:not([hidden])) #arena-label { display:none; }
-  #menu #arena-heading { gap: 3px; }
-  #menu #team-size button { font-size: 14px; padding-inline: 7px; }
-  #menu #arena-heading:has(#team-size:not([hidden])) #utility-status { display:none; }
+  #menu #arena-heading:has(#team-size:not([hidden])) #arena-label {
+    display: none;
+  }
+  #menu #arena-heading {
+    gap: 3px;
+  }
+  #menu #team-size button {
+    font-size: 14px;
+    padding-inline: 7px;
+  }
+  #menu #arena-heading:has(#team-size:not([hidden])) #utility-status {
+    display: none;
+  }
 }
 @media (max-height: 520px) {
-  #menu #team-size button { padding-block: 2px; }
+  #menu #team-size button {
+    padding-block: 2px;
+  }
 }
 @media (max-height: 355px) and (min-width: 540px) {
-  #menu.room #invite :is(input,button), #menu.room .actions button {min-height: 40px; height: 40px;}
-  #menu.room #invite, #menu.room #maps {margin-bottom: 4px;}
-  #menu.room #arena-heading {margin-bottom: 2px;}
+  #menu.room #invite :is(input, button),
+  #menu.room .actions button {
+    min-height: 40px;
+    height: 40px;
+  }
+  #menu.room #invite,
+  #menu.room #maps {
+    margin-bottom: 4px;
+  }
+  #menu.room #arena-heading {
+    margin-bottom: 2px;
+  }
 }
 
 /* Longest arena names and short horizontal phone windows. */
 @media (min-width: 620px) and (min-height: 651px) {
-  #menu #maps small { font-size: clamp(9px, .72vw, 11px); }
+  #menu #maps small {
+    font-size: clamp(9px, 0.72vw, 11px);
+  }
 }
 @media (max-height: 380px) and (min-width: 540px) {
-  #menu.room #maps button:nth-child(n) { height: 30px; }
-  #menu.room article:has(#maps:not([hidden])) { padding-block: 1px; }
+  #menu.room #maps button:nth-child(n) {
+    height: 30px;
+  }
+  #menu.room article:has(#maps:not([hidden])) {
+    padding-block: 1px;
+  }
 }
 @media (max-height: 620px) and (max-width: 539px) {
-  #menu #maps button:nth-child(n) { height: 38px; }
-  #menu.room #invite { margin-bottom: 5px; }
-  #menu.room #maps { margin-bottom: 6px; }
+  #menu #maps button:nth-child(n) {
+    height: 38px;
+  }
+  #menu.room #invite {
+    margin-bottom: 5px;
+  }
+  #menu.room #maps {
+    margin-bottom: 6px;
+  }
 }
 @media (max-height: 355px) and (min-width: 540px) {
-  #menu.room #maps { gap: 3px; }
-  #menu.room #maps button:nth-child(n) { height: 28px; }
+  #menu.room #maps {
+    gap: 3px;
+  }
+  #menu.room #maps button:nth-child(n) {
+    height: 28px;
+  }
 }
 @media (max-height: 600px) and (max-width: 365px) {
-  #menu.room #maps { gap: 3px; }
-  #menu.room #maps button:nth-child(n) { height: 34px; }
+  #menu.room #maps {
+    gap: 3px;
+  }
+  #menu.room #maps button:nth-child(n) {
+    height: 34px;
+  }
 }
 
 #arena-heading[data-flag-choice] #arena-label,
-#arena-heading[data-flag-choice] #utility-status { display: none; }
+#arena-heading[data-flag-choice] #utility-status {
+  display: none;
+}
 #menu #flag-mode {
   display: flex;
   align-items: center;
@@ -1033,36 +1139,75 @@
   gap: 5px;
   padding: 5px 8px;
   min-height: 29px;
-  font: 700 16px/1 Barlow,sans-serif;
-  letter-spacing: .02em;
+  font:
+    700 16px/1 Barlow,
+    sans-serif;
+  letter-spacing: 0.02em;
   border: 1px solid #aebfc899;
   border-radius: 4px;
   background: #06141ccf;
   color: #fff;
   white-space: nowrap;
 }
-#menu #flag-mode[aria-pressed=true] { background: var(--bright); color: #0d181f; text-decoration: underline; }
-#menu #flag-mode b { font: 700 11px system-ui; text-transform: uppercase; }
-#menu #flag-mode:hover { border-color: white; }
+#menu #flag-mode[aria-pressed='true'] {
+  background: var(--bright);
+  color: #0d181f;
+  text-decoration: underline;
+}
+#menu #flag-mode b {
+  font: 700 11px system-ui;
+  text-transform: uppercase;
+}
+#menu #flag-mode:hover {
+  border-color: white;
+}
 #hud #flag-status {
   grid-area: 2 / 1 / 3 / -1;
-  display: flex; align-items: center; gap: 8px;
-  color: white; background: var(--ink);
-  border-radius: 3px; padding: 6px 12px;
-  font: 700 17px/1.1 Barlow, sans-serif;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: white;
+  background: var(--ink);
+  border-radius: 3px;
+  padding: 6px 12px;
+  font:
+    700 17px/1.1 Barlow,
+    sans-serif;
   text-align: center;
 }
-#flag-status b { color: var(--bright); font: 800 19px/1 system-ui; }
-#hud:has(#flag-status:not([hidden])) #notice, #menu #flag-mode[hidden],
-#hud #flag-status[hidden], #hud[data-final] #flag-status { display: none; }
+#flag-status b {
+  color: var(--bright);
+  font: 800 19px/1 system-ui;
+}
+#hud:has(#flag-status:not([hidden])) #notice,
+#menu #flag-mode[hidden],
+#hud #flag-status[hidden],
+#hud[data-final] #flag-status {
+  display: none;
+}
 @media (max-width: 760px) {
-  #menu #flag-mode {font-size: 14px; gap: 3px; padding-inline: 4px;}
-  #menu #flag-mode svg {display: none;}
-  #menu #arena-heading[data-flag-choice] {flex-wrap: wrap; gap:4px;}
-  #hud #flag-status {font-size: 15px; padding: 4px 8px;}
+  #menu #flag-mode {
+    font-size: 14px;
+    gap: 3px;
+    padding-inline: 4px;
+  }
+  #menu #flag-mode svg {
+    display: none;
+  }
+  #menu #arena-heading[data-flag-choice] {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  #hud #flag-status {
+    font-size: 15px;
+    padding: 4px 8px;
+  }
 }
 @media (max-height: 440px) {
-  #menu #flag-mode {min-height: 20px; padding-block: 3px;}
+  #menu #flag-mode {
+    min-height: 20px;
+    padding-block: 3px;
+  }
 }
 
 #menu #infected-mode {
@@ -1074,20 +1219,33 @@
   border-radius: 4px;
   background: #0c1c22ee;
   color: var(--paper);
-  font: 700 15px/1 Barlow, sans-serif;
-  letter-spacing: .045em;
+  font:
+    700 15px/1 Barlow,
+    sans-serif;
+  letter-spacing: 0.045em;
   text-transform: uppercase;
 }
-#menu #infected-mode b { font: 700 10px system-ui; }
-#menu #infected-mode:hover, #menu #infected-mode:focus-visible { border-color: white; }
-#menu #infected-mode[aria-pressed=true] { color: #15110a; background: #ffad71; }
-#infected-options, #infected-options label {
+#menu #infected-mode b {
+  font: 700 10px system-ui;
+}
+#menu #infected-mode:hover,
+#menu #infected-mode:focus-visible {
+  border-color: white;
+}
+#menu #infected-mode[aria-pressed='true'] {
+  color: #15110a;
+  background: #ffad71;
+}
+#infected-options,
+#infected-options label {
   display: flex;
   align-items: center;
   gap: 8px;
-  font: 700 16px/1.1 Barlow, sans-serif;
+  font:
+    700 16px/1.1 Barlow,
+    sans-serif;
   text-transform: uppercase;
-  letter-spacing: .025em;
+  letter-spacing: 0.025em;
 }
 #infected-options {
   width: 100%;
@@ -1100,13 +1258,552 @@
   padding: 2px 5px;
   border-radius: 4px;
   border: 1px solid #caf75688;
-  font: 700 16px Barlow, sans-serif;
+  font:
+    700 16px Barlow,
+    sans-serif;
 }
-#menu #infected-options[hidden], #menu #infected-mode[hidden] { display: none; }
+#menu #infected-options[hidden],
+#menu #infected-mode[hidden] {
+  display: none;
+}
 @media (max-width: 760px), (max-height: 570px) {
-  #menu #infected-mode { gap: 3px; font-size: 13px; padding: 3px 6px; }
-  #menu #infected-mode svg { display: none; }
-  #infected-options, #infected-options label { font-size: 13px; gap: 4px; }
-  #infected-options span { text-align: right; }
-  #menu #type:has(#infected-mode:not([hidden])) { gap: 5px; letter-spacing: .04em; }
+  #menu #infected-mode {
+    gap: 3px;
+    font-size: 13px;
+    padding: 3px 6px;
+  }
+  #menu #infected-mode svg {
+    display: none;
+  }
+  #infected-options,
+  #infected-options label {
+    font-size: 13px;
+    gap: 4px;
+  }
+  #infected-options span {
+    text-align: right;
+  }
+  #menu #type:has(#infected-mode:not([hidden])) {
+    gap: 5px;
+    letter-spacing: 0.04em;
+  }
+}
+
+/* Suggestions are local. The live team controls stay above the arena picker. */
+#menu #maps button[hidden] {
+  display: none;
+}
+#menu #arena-guide {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 7px;
+  border-top: 1px solid #d5e8ec40;
+  padding-top: 7px;
+  font:
+    560 12px/1.25 system-ui,
+    sans-serif;
+  color: #dee7ea;
+  text-shadow: 0 1px 4px #04121a;
+}
+#arena-caption {
+  font:
+    700 16px/1 Barlow,
+    sans-serif;
+  color: #fffdf0;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+#menu #arena-guide label {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  position: relative;
+  border: 1px solid #d5e8ec59;
+  border-radius: 4px;
+  background: #07161ec7;
+  color: #fffdf0;
+}
+#arena-guide svg {
+  position: absolute;
+  left: 8px;
+  pointer-events: none;
+}
+#menu #arena-filter {
+  border: 0;
+  border-radius: 3px;
+  padding: 4px 5px 4px 29px;
+  min-height: 26px;
+  margin: 0;
+  background: transparent;
+  color: inherit;
+  font:
+    650 12px system-ui,
+    sans-serif;
+  cursor: pointer;
+  color-scheme: dark;
+}
+#menu #arena-reset {
+  padding: 4px 2px;
+  border: none;
+  background: transparent;
+  color: var(--bright);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font: 650 12px/1.2 system-ui;
+  min-height: 0;
+  white-space: nowrap;
+}
+#menu #arena-guide label:hover {
+  border-color: white;
+}
+#menu #arena-guide[hidden],
+#menu #arena-reset[hidden] {
+  display: none;
+}
+#menu #arena-guide[data-filtered] + #maps {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+#menu #arena-guide:has(#arena-filter option[value='1']:checked) + #maps {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 539px) {
+  #menu #arena-guide {
+    font-size: 10px;
+    gap: 6px;
+  }
+  #menu #arena-guide[data-filtered] #arena-caption {
+    display: none;
+  }
+  #menu #arena-guide[data-filtered] + #maps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #menu #arena-reset,
+  #menu #arena-filter {
+    font-size: 11px;
+  }
+}
+@media (max-width: 365px) {
+  #arena-guide svg {
+    display: none;
+  }
+  #menu #arena-filter {
+    padding-left: 5px;
+  }
+  #menu #arena-guide {
+    gap: 4px;
+  }
+}
+@media (max-height: 760px) {
+  #menu #arena-guide {
+    padding-top: 3px;
+    margin-bottom: 4px;
+  }
+  #menu #arena-heading {
+    margin-bottom: 5px;
+  }
+}
+@media (max-height: 500px) and (min-width: 540px) {
+  #menu #arena-heading,
+  #menu #arena-guide {
+    margin-bottom: 3px;
+  }
+  #menu #arena-guide {
+    border-top: 0;
+    padding-top: 0;
+  }
+  #menu #arena-filter {
+    min-height: 22px;
+    padding-block: 2px;
+  }
+}
+
+@media (min-width: 540px) and (min-height: 500px) {
+  #menu #arena-guide[data-filtered] + #maps button:nth-child(n) {
+    height: clamp(84px, 17vh, 194px);
+    font-size: clamp(17px, 1.6vw, 25px);
+    padding: 8px;
+  }
+  #menu #arena-guide[data-filtered] + #maps small {
+    display: block;
+    font-size: 11px;
+  }
+}
+@media (max-width: 539px) {
+  #menu #arena-guide[data-filtered] + #maps button:nth-child(n) {
+    height: clamp(62px, 12.5vh, 117px);
+    padding: 8px;
+  }
+}
+@media (max-width: 389px) and (max-height: 679px) {
+  #menu[data-home] article,
+  #menu[data-home] {
+    padding-block: 5px;
+  }
+  #menu[data-home] #type {
+    font-size: 9px;
+  }
+  #menu[data-home] h1 {
+    font-size: 36px;
+    margin-block: 0 4px;
+  }
+  #menu[data-home] #maps {
+    margin-bottom: 6px;
+    gap: 3px;
+  }
+  #menu[data-home] .actions button {
+    padding-inline: 5px;
+    min-height: 40px;
+  }
+  #menu[data-home] #solo-strip button {
+    margin-top: 6px;
+    padding-top: 5px;
+  }
+  #menu[data-home] #solo-strip small {
+    display: none;
+  }
+}
+@media (max-height: 460px) and (min-width: 540px) {
+  #menu[data-home] #type {
+    float: right;
+  }
+  #menu[data-home] h1 {
+    font-size: 34px;
+    margin-block: 1px 4px;
+  }
+  #menu[data-home] article:has(#maps:not([hidden])) {
+    padding-block: 3px;
+  }
+  #menu[data-home] .actions button {
+    min-height: 39px;
+    padding-block: 5px;
+  }
+  #menu[data-home] #solo-strip button {
+    padding-top: 4px;
+    margin-top: 4px;
+  }
+}
+
+#menu[data-inviting] article {
+  width: min(100%, max(580px, var(--measure)));
+}
+
+/* Reserve the first screen for the roster, map and invitation. The Play
+   marker repeats the current page and can yield its row on short phones. */
+@media (max-width: 619px) and (max-height: 810px) {
+  #menu[data-inviting] {
+    padding-block: 7px;
+  }
+  #menu[data-inviting] article:has(#maps:not([hidden])) {
+    padding-block: 6px;
+  }
+  #menu[data-inviting] #type {
+    font-size: 10px;
+  }
+  #menu[data-inviting] h1 {
+    font-size: 36px;
+    margin-block: 4px;
+  }
+  #menu[data-inviting] #sub {
+    font-size: 13px;
+    margin-block: 0 7px;
+  }
+  #menu[data-inviting] #invite,
+  #menu[data-inviting] #maps {
+    margin-bottom: 7px;
+  }
+  #menu[data-inviting] #invite :is(input, button) {
+    min-height: 44px;
+    padding-block: 8px;
+  }
+}
+@media (max-width: 539px) and (max-height: 705px) {
+  #menu:is([data-inviting], [data-home]) :is(.play-label, .brand) {
+    display: none;
+  }
+  #menu:is([data-inviting], [data-home]) :is(#kit-actions, .tools) {
+    gap: 11px;
+  }
+  #menu:is([data-inviting], [data-home]) #kit-actions button {
+    padding-block: 4px;
+    font-size: 16px;
+  }
+  #menu:is([data-inviting], [data-home]) .tools button {
+    padding-block: 4px;
+  }
+  #menu[data-inviting] #type {
+    font-size: 9px;
+  }
+}
+@media (max-height: 400px) and (min-width: 540px) {
+  #menu[data-inviting] #type {
+    float: right;
+    max-width: calc(100% - 132px);
+  }
+  #menu[data-inviting] h1 {
+    font-size: 30px;
+    margin-block: 0 4px;
+  }
+  #menu[data-inviting] #sub {
+    font-size: 12px;
+    margin-bottom: 4px;
+  }
+  #menu[data-inviting] article:has(#maps:not([hidden])) {
+    padding-block: 2px;
+  }
+  #menu[data-inviting] #maps,
+  #menu[data-inviting] #invite {
+    margin-bottom: 4px;
+  }
+  #menu[data-inviting] #invite :is(input, button),
+  #menu[data-inviting] .actions :is(#action, #practice, #leave) {
+    min-height: 40px;
+    height: 40px;
+  }
+}
+@media (max-height: 349px) and (min-width: 540px) {
+  #menu[data-inviting] #sub {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+}
+@media (min-width: 751px) and (max-width: 890px),
+  (max-width: 750px) and (max-height: 440px),
+  (max-width: 390px) {
+  #menu[data-home] nav #profile-open span {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+}
+
+/* The hosted lobby has a profile control in addition to the match name. */
+@media (min-width: 1011px) and (max-width: 1399px) {
+  #menu[data-home] nav:has(#profile-open) #current-pick {
+    display: none;
+  }
+  #menu[data-home] nav:has(#profile-open),
+  #menu[data-home] nav:has(#profile-open) #kit-actions {
+    gap: clamp(15px, 1.45vw, 21px);
+  }
+  #menu[data-home] nav #profile-open span {
+    max-width: 11ch;
+  }
+  #menu[data-home] nav:has(#profile-open) .tools {
+    gap: 13px;
+  }
+}
+@media (min-width: 1011px) and (max-width: 1170px) {
+  #menu[data-home] nav:has(#profile-open) .tools button:not(#match-name) svg {
+    display: none;
+  }
+}
+@media (min-width: 751px) and (max-width: 980px) {
+  #menu nav,
+  #menu #kit-actions {
+    gap: 12px;
+  }
+  #menu #kit-actions button,
+  #menu .play-label {
+    font-size: 18px;
+  }
+}
+
+/* Keep the four equipment actions and match-name control in one row on
+   a horizontal phone. The lobby already identifies the current screen. */
+@media (min-width: 440px) and (max-width: 750px) and (max-height: 440px) {
+  #menu {
+    padding-inline: 3vw;
+  }
+  #menu nav :is(.play-label, .brand) {
+    display: none;
+  }
+  #menu nav,
+  #menu nav .tools,
+  #menu #kit-actions {
+    flex-wrap: nowrap;
+    width: auto;
+    gap: clamp(7px, 1.7vw, 12px);
+  }
+  #menu nav {
+    min-height: 32px;
+    padding-bottom: 2px;
+  }
+  #menu #kit-actions button {
+    padding-block: 6px;
+    font-size: clamp(14px, 2.73vw, 17px);
+  }
+  #menu nav .tools button {
+    padding-block: 7px;
+    font-size: clamp(10px, 2vw, 12px);
+  }
+}
+@media (min-width: 440px) and (max-width: 539px) and (max-height: 440px) {
+  #menu nav .tools button {
+    min-width: 28px;
+    padding: 6px 3px;
+    gap: 0;
+    font-size: 0;
+  }
+  #menu nav .tools button svg {
+    display: block;
+  }
+  #menu[data-home] nav #kit-actions button {
+    font-size: 14px;
+  }
+  #menu[data-home] nav #kit-actions {
+    gap: 8px;
+  }
+  #menu #maps {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+  }
+  #menu #maps button:nth-child(n) {
+    height: 32px;
+    padding: 2px;
+    font-size: 12px;
+  }
+  #menu #arena-guide {
+    padding-top: 0;
+    border: none;
+    margin-bottom: 3px;
+  }
+  #menu #arena-filter {
+    min-height: 22px;
+    padding-block: 2px;
+  }
+  #menu[data-home] #type {
+    float: right;
+  }
+  #menu[data-home] #type::before {
+    display: none;
+  }
+  #menu[data-home] h1,
+  #menu.room h1 {
+    font-size: 32px;
+    margin-block: 0 4px;
+  }
+  #menu.room #sub {
+    font-size: 13px;
+    margin-bottom: 6px;
+  }
+  #menu.room article {
+    padding-block: 3px;
+  }
+  #menu.room #maps {
+    margin-bottom: 4px;
+  }
+}
+/* A short, narrow split window can keep all fifteen maps in three rows.
+   Repeat the large wordmark only where it leaves room for both play rows. */
+@media (max-width: 439px) and (max-height: 440px) {
+  #menu {
+    padding: 3px 2.5vw;
+  }
+  #menu nav,
+  #menu nav .tools,
+  #menu #kit-actions {
+    gap: 1px 10px;
+  }
+  #menu nav {
+    min-height: 0;
+    padding-bottom: 0;
+  }
+  #menu nav .tools {
+    justify-content: space-between;
+  }
+  #menu nav .tools button {
+    padding-block: 4px;
+    font-size: 11px;
+  }
+  #menu nav :is(.play-label, .brand) {
+    display: none;
+  }
+  #menu.room #kit-actions button {
+    padding-block: 4px;
+    font-size: 15px;
+  }
+  #menu article:has(#maps:not([hidden])) {
+    padding-block: 1px;
+  }
+  #menu[data-home] h1,
+  #menu[data-practice] #sub {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  #menu.room h1 {
+    font-size: 25px;
+    margin-block: 0;
+  }
+  #menu #arena-guide,
+  #menu #arena-heading {
+    padding-block: 0;
+    margin-bottom: 2px;
+    border: none;
+  }
+  #menu #arena-filter {
+    min-height: 20px;
+    padding-block: 1px;
+  }
+  #menu #maps {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 3px;
+    margin-bottom: 4px;
+  }
+  #menu #maps button:nth-child(n) {
+    height: 28px;
+    font-size: 11px;
+    padding: 1px 2px;
+  }
+  #menu #maps button[aria-pressed='true']:after {
+    top: 1px;
+    right: 1px;
+    width: 12px;
+    height: 12px;
+  }
+  #menu[data-home] .actions :is(#action, #practice) {
+    min-height: 36px;
+    padding-block: 3px;
+  }
+  #menu[data-home] #practice kbd {
+    display: none;
+  }
+  #menu[data-home] #solo-strip button {
+    margin-top: 2px;
+    padding-block: 1px;
+  }
+}
+@media (min-width: 440px) and (max-height: 360px) {
+  #menu {
+    padding-block: 4px;
+  }
+  #menu[data-home] article:has(#maps:not([hidden])) {
+    padding-block: 2px;
+  }
+  #menu[data-home] #arena-heading {
+    margin-bottom: 2px;
+  }
+  #menu[data-home] #maps {
+    gap: 3px;
+    margin-bottom: 5px;
+  }
+  #menu[data-home] #maps button:nth-child(n) {
+    height: 30px;
+  }
+  #menu[data-home] .actions :is(#action, #practice) {
+    min-height: 38px;
+    padding-block: 3px;
+  }
+  #menu[data-home] #solo-strip button {
+    margin-top: 3px;
+    padding-block: 2px;
+  }
 }

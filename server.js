@@ -10,6 +10,7 @@ export const types = {
   m4a: 'audio/mp4',
   glb: 'model/gltf-binary',
   png: 'image/png',
+  webp: 'image/webp',
   jpg: 'image/jpeg',
   html: 'text/html',
   js: 'text/javascript',

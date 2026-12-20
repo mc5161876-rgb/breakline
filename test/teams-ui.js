@@ -31,7 +31,11 @@ async function browser(link) {
   p.on('websocket', (ws) =>
     ws.on('framereceived', ({ payload }) => {
       const m = JSON.parse(payload)
-      if (m.type === 'state') p.roomState = m
+      if (m.type === 'state') {
+        p.roomState = m
+        // A burst of snapshots can contain the entire arc between polls.
+        if (m.phase === 'live' && m.players[count - 1]?.y > 0.1) p.jumpSeen = true
+      }
       if (m.type === 'welcome') p.seat = m.i
     }),
   )
@@ -72,8 +76,15 @@ try {
     await p.keyboard.press('Enter')
   }
   await wait(() => guest.roomState.phase === 'live' && host.roomState.phase === 'live')
+  // Playwright sees the socket before the renderer consumes the packet.
+  // Wait for the live clock before tapping jump, which cannot be buffered.
+  await guest
+    .locator('#hud #time')
+    .getByText(/^\d+:\d{2}$/)
+    .waitFor()
+  host.jumpSeen = false
   await guest.keyboard.press('Space')
-  await wait(() => host.roomState.players[count - 1].y > 0.1)
+  await wait(() => host.jumpSeen)
   console.log('Verified', size + 'v' + size, map, 'final seat and replicated jump')
   assert.equal(await guest.textContent('#round'), 'Bravo ' + size)
   const victim = game.players.at(-1)

@@ -1,4 +1,5 @@
 import * as T from './three.js'
+import { maps } from './maps.js'
 import { eye } from './arena.js'
 import { footing } from './footing.js'
 import { canvas, seeded } from './land-surface.js'
@@ -136,7 +137,7 @@ function terrain(scene, mapId) {
         bounds: bounds.applyMatrix4(mesh.matrixWorld),
         read,
         matrix: mesh.matrixWorld,
-        kind: surface === 'sign' ? null : kind,
+        kind: surface === 'sign' || surface === 'prints' ? null : kind,
       })
     }
   })
@@ -200,8 +201,8 @@ function terrain(scene, mapId) {
         else if (support === 'wood') result = wood
       }
     }
-    // Lettering is alpha-tested geometry a few millimetres above the wall.
-    // Keep the underlying material response and clear the paint layer.
+    // Both alpha-tested lettering and opaque prints are thin overlays.
+    // Keep the substrate's response and clear the paint layer.
     if (result !== null && lettering < distance && distance - lettering < 0.09)
       ray.at(lettering, point)
     return result
@@ -336,10 +337,23 @@ export function impactFX(scene, onImpact) {
     }
     // A penetrating shot has its damage point behind the wall. Anchor
     // splinters and wood sound at the physical entry, not at the victim.
-    if (id === 'vault' && hit.board != null) {
+    if (maps[id]?.boards?.[hit.board]) {
+      const slat = maps[id].boards[hit.board]
+      // A whole sheet shatters at once. vaultFX and the shared sound mix
+      // consume the panel transition, even for a stray shotgun pellet.
+      if (slat.glass) return null
       const [x, y, z] = hit.entry ?? hit.point
-      const event = { map: id, kind: wood, face: 'wood', material: 'wood',
-        point: { x, y, z }, normal: new T.Vector3(player.x < x ? -1 : 1, 0, 0) }
+      const event = {
+        map: id,
+        kind: wood,
+        face: 'wood',
+        material: 'wood',
+        point: { x, y, z },
+        normal:
+          slat.w > slat.d
+            ? new T.Vector3(0, 0, player.z < z ? -1 : 1)
+            : new T.Vector3(player.x < x ? -1 : 1, 0, 0),
+      }
       cache.set(hit, event)
       return event
     }

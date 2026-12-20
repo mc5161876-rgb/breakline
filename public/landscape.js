@@ -1,3 +1,5 @@
+import { perimeter } from './perimeter.js'
+import { renderStructures } from './land-structures.js'
 import { ridgelineScenery } from './land-ridgeline.js'
 import { vaultScenery } from './land-vault.js'
 import { hollowScenery } from './land-hollow.js'
@@ -8,6 +10,7 @@ import { summitScenery } from './land-summit.js'
 import { breakwaterScenery } from './land-breakwater.js'
 import { noelScenery } from './land-noel.js'
 import { solsticeScenery } from './land-solstice.js'
+import { oilrigScenery } from './land-oilrig.js'
 import { freighterScenery } from './land-freighter.js'
 import { decking } from './decking.js'
 import { trackBed } from './track-bed.js'
@@ -212,14 +215,14 @@ function nightLights(scene, id) {
       ? [
           [2.7, 2.7, 1.4, 0xffb953, 54, 9],
           [5.6, 3.5, -1.95, 0xff8f45, 49, 9],
-          [-3.2, 2.6, 0.5, 0xffb25f, 30, 8],
+          [-8.73, 6.58, 0.24, 0xffb761, 22, 10],
           [0, 2.45, 12.18, 0xff9955, 42, 9],
           [0, 2.45, -12.18, 0xff9955, 42, 9],
         ]
       : manor
         ? [
             [0, 1.35, 5.9, 0xff7134, 42, 9],
-            [0, 2, -5.8, 0xffb45e, 24, 8],
+            [0, 5.45, -4.73, 0xffb45e, 19, 9],
             [0, 4.3, 0, 0x8ca4e8, 14, 10],
             [10.8, 4, 0, 0x7badff, 48, 11],
             [-10.8, 4, 0, 0x7badff, 48, 11],
@@ -276,23 +279,34 @@ export function buildLandscape(scene, map, pilot, sun, hemi, keep) {
   const alpine = map.id === 'highline' || map.id === 'summit',
     market = map.id === 'mercato'
   const clock = horizon(scene, map, sun, hemi)
-  const k = kit(scene, keep)
+  const k = kit(
+    scene,
+    keep,
+    map.id === 'oilrig',
+    ['spillway', 'oilrig', 'highline', 'ridgeline', 'summit', 'canopy'].includes(map.id),
+  )
   const standard =
-    !map.terrain && !map.interior && !['flare', 'noel', 'solstice', 'freighter'].includes(map.id)
+    !map.terrain &&
+    !map.interior &&
+    !['flare', 'noel', 'solstice', 'freighter', 'oilrig'].includes(map.id)
   if (standard) ground(scene, k, map, market, alpine)
-  if (map.id === 'noel') noelScenery(k, map, scene)
-  else if (map.id === 'solstice') solsticeScenery(k, map, scene)
-  else if (map.id === 'freighter') freighterScenery(k, map, scene)
-  else if (market) marketScenery(k, map)
-  else if (map.id === 'summit') summitScenery(k, map)
-  else if (map.id === 'breakwater') breakwaterScenery(k, map)
-  else if (map.id === 'flare') flareScenery(k, map, scene)
-  else if (map.id === 'canopy') canopyScenery(k, map)
-  else if (map.id === 'ridgeline') ridgelineScenery(k, map)
-  else if (map.id === 'vault') vaultScenery(k, map)
-  else if (map.id === 'hollow') hollowScenery(k, map, scene)
-  else if (map.id === 'blackout') blackoutScenery(k, map, scene)
-  else worksScenery(k, map, pilot, scene)
+  const base = map.structures ? { ...map, boxes: map.boxes.filter((b) => !b.detail) } : map
+  if (map.id === 'noel') noelScenery(k, base, scene)
+  else if (map.id === 'solstice') solsticeScenery(k, base, scene, clock)
+  else if (map.id === 'oilrig') oilrigScenery(k, base, scene, clock)
+  else if (map.id === 'freighter') freighterScenery(k, base, scene)
+  else if (market) marketScenery(k, base)
+  else if (map.id === 'summit') summitScenery(k, base)
+  else if (map.id === 'breakwater') breakwaterScenery(k, base)
+  else if (map.id === 'flare') flareScenery(k, base, scene, clock)
+  else if (map.id === 'canopy') canopyScenery(k, base)
+  else if (map.id === 'ridgeline') ridgelineScenery(k, base)
+  else if (map.id === 'vault') vaultScenery(k, base)
+  else if (map.id === 'hollow') hollowScenery(k, base, scene)
+  else if (map.id === 'blackout') blackoutScenery(k, base, scene)
+  else worksScenery(k, base, pilot, scene)
+  perimeter(k, map)
+  renderStructures(k, map)
   k.finish()
   if (standard) decking(scene, map, keep)
   trackBed(scene, map, keep)

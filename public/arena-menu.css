@@ -295,3 +295,520 @@
     margin-bottom: 6px;
   }
 }
+
+/* The tour uses the lobby's live world. A modal keeps keyboard focus inside
+   the viewer and preserves the selected card and the lobby's scroll offset. */
+#menu #arena-guide #open-tour {
+  display: inline-flex;
+  flex: none;
+  gap: 6px;
+  min-height: 26px;
+  padding: 3px 9px;
+  background: #0c1d26bb;
+  color: var(--paper);
+  font:
+    650 12px system-ui,
+    sans-serif;
+  border: 1px solid #e7f8ff59;
+  border-radius: 4px;
+  margin-left: auto;
+}
+#menu #arena-guide #open-tour:hover {
+  background: #314653;
+  border-color: #fff;
+}
+#menu #arena-guide #open-tour:not([hidden]) + label {
+  margin-left: 0;
+}
+#menu #arena-guide #open-tour svg {
+  position: static;
+  color: var(--bright);
+}
+#arena-tour[open] ~ #menu {
+  visibility: hidden;
+}
+#arena-tour {
+  --inset: clamp(18px, 4vw, 70px);
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  padding: 0;
+  color: var(--paper);
+  background: linear-gradient(#041019ac, transparent 24%, transparent 52%, #030f18ee 100%);
+  overflow: hidden;
+  user-select: none;
+  text-shadow: 0 2px 6px #06121e8a;
+}
+#arena-tour::backdrop {
+  background: transparent;
+}
+#tour-pan {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: grab;
+}
+#tour-pan[data-moving] {
+  cursor: grabbing;
+}
+#arena-tour header {
+  display: flex;
+  position: absolute;
+  top: max(env(safe-area-inset-top), clamp(16px, 4.2vh, 50px));
+  left: max(env(safe-area-inset-left), var(--inset));
+  align-items: center;
+  gap: 22px;
+  pointer-events: none;
+}
+#tour-exit {
+  padding: 11px 16px;
+  background: #0a1823de;
+  pointer-events: auto;
+}
+#tour-map {
+  margin: 0;
+  font:
+    italic 800 clamp(24px, 2.2vw, 38px)/1 Barlow,
+    sans-serif;
+  text-transform: uppercase;
+}
+#tour-size {
+  font:
+    640 13px system-ui,
+    sans-serif;
+}
+#arena-tour figure {
+  width: clamp(140px, min(17vw, 26vh), 242px);
+  position: absolute;
+  margin: 0;
+  top: max(env(safe-area-inset-top), clamp(16px, 4.2vh, 50px));
+  right: max(env(safe-area-inset-right), var(--inset));
+  background: #091b28e6;
+  border: 1px solid #dbeaf94f;
+  border-radius: 5px;
+  padding: 8px;
+  pointer-events: none;
+}
+#tour-plan {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+#tour-level {
+  margin: 5px 2px 0;
+  padding-block: 6px 2px;
+  border-top: 1px solid #d6f3ff42;
+  text-align: center;
+  font:
+    700 14px/1.1 Barlow,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+}
+#tour-help {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  position: absolute;
+  bottom: calc(100% + clamp(10px, 2.25vh, 26px));
+  left: 0;
+  color: #f3f8fb;
+  font:
+    600 12px/1.2 system-ui,
+    sans-serif;
+  pointer-events: none;
+}
+#tour-help span {
+  background: #03111dbf;
+  padding: 6px 10px;
+  border-radius: 3px;
+}
+#tour-reset {
+  pointer-events: auto;
+  font: inherit;
+  color: var(--bright);
+  border-color: var(--bright);
+  padding: 6px 10px;
+  background: #071721;
+}
+#arena-tour footer {
+  position: absolute;
+  inset: auto max(env(safe-area-inset-right), var(--inset)) max(env(safe-area-inset-bottom), 5vh)
+    max(env(safe-area-inset-left), var(--inset));
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  pointer-events: none;
+}
+#tour-count {
+  color: var(--bright);
+  font:
+    700 16px/1 Barlow,
+    sans-serif;
+  letter-spacing: 0.125em;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#tour-count:before {
+  content: '';
+  display: block;
+  width: 23px;
+  height: 3px;
+  background: currentColor;
+}
+#tour-name {
+  font:
+    italic 800 clamp(42px, min(5.6vw, 8vh), 90px)/1 Barlow,
+    sans-serif;
+  text-transform: uppercase;
+  margin: 6px 0;
+}
+#tour-note {
+  font:
+    550 clamp(14px, 1.14vw, 19px)/1.4 system-ui,
+    sans-serif;
+  max-width: 51ch;
+  margin: 0;
+}
+#arena-tour nav,
+#tour-stops {
+  display: flex;
+  flex-wrap: nowrap;
+  min-width: 0;
+  gap: 5px;
+  align-items: center;
+  pointer-events: auto;
+}
+#arena-tour nav button {
+  width: clamp(32px, 3.2vw, 54px);
+  height: clamp(37px, 3.5vw, 56px);
+  font:
+    700 18px Barlow,
+    sans-serif;
+  background: #081520d9;
+  padding: 0;
+  text-transform: uppercase;
+  position: relative;
+}
+#arena-tour nav {
+  flex-shrink: 0;
+}
+#arena-tour nav button:hover,
+#arena-tour #tour-exit:hover {
+  background: #314653;
+}
+#arena-tour nav button[aria-current] {
+  background: var(--bright);
+  color: #0d1b22;
+}
+#arena-tour nav button[aria-current]:after {
+  content: '';
+  position: absolute;
+  height: 3px;
+  width: 48%;
+  background: #101c22;
+  bottom: 5px;
+}
+@media (max-width: 960px) {
+  #tour-name {
+    font-size: clamp(29px, 5.5vw, 47px);
+  }
+  #tour-note {
+    font-size: 14px;
+  }
+  #arena-tour nav,
+  #tour-stops {
+    gap: 3px;
+  }
+}
+@media (max-width: 740px), (max-height: 525px) {
+  #arena-tour {
+    --inset: 18px;
+    background: linear-gradient(#041019cb, transparent 27%, transparent 48%, #030f18f2 98%);
+  }
+  #arena-tour header {
+    gap: 12px;
+  }
+  #arena-tour footer {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+    bottom: max(18px, env(safe-area-inset-bottom));
+  }
+  #arena-tour figure {
+    width: clamp(106px, 29vw, 156px);
+    padding: 5px;
+  }
+  #tour-help {
+    gap: 5px;
+  }
+  #tour-help span + span {
+    display: none;
+  }
+  #tour-size {
+    font-size: 11px;
+  }
+  #tour-exit {
+    font-size: 13px;
+    padding: 10px;
+    gap: 5px;
+  }
+  #tour-name {
+    font-size: clamp(29px, 8vw, 44px);
+  }
+  #tour-count,
+  #tour-level {
+    font-size: 13px;
+  }
+  #arena-tour nav {
+    width: 100%;
+    max-width: 450px;
+  }
+  #tour-stops {
+    flex: 1;
+  }
+  #arena-tour nav button {
+    font-size: 16px;
+    width: 36px;
+    height: 42px;
+  }
+  #arena-tour #tour-stops button {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+  }
+  #tour-level {
+    margin: 2px 0 0;
+    padding-top: 5px;
+  }
+}
+@media (max-width: 539px) {
+  #menu #arena-guide:has(#open-tour:not([hidden])) #arena-caption {
+    display: none;
+  }
+  #menu #arena-guide #open-tour {
+    padding-inline: 6px;
+    gap: 4px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 420px) {
+  #menu #arena-guide #open-tour svg {
+    display: none;
+  }
+  #menu #arena-guide:has(#open-tour:not([hidden])) {
+    flex-wrap: wrap;
+  }
+  #menu #arena-guide[data-filtered]:has(#open-tour:not([hidden])) #arena-summary {
+    width: 100%;
+  }
+  #menu #arena-guide[data-filtered]:has(#open-tour:not([hidden])) #open-tour {
+    margin-left: auto;
+  }
+}
+@media (max-width: 370px) {
+  #arena-tour {
+    --inset: 12px;
+  }
+  #tour-name {
+    font-size: 28px;
+  }
+  #tour-map {
+    font-size: 20px;
+  }
+  #tour-note {
+    font-size: 13px;
+  }
+  #arena-tour header {
+    gap: 8px;
+  }
+  #arena-tour nav,
+  #tour-stops {
+    gap: 2px;
+  }
+  #arena-tour nav button {
+    font-size: 14px;
+  }
+}
+@media (max-height: 525px) and (orientation: landscape) {
+  #arena-tour figure {
+    width: 99px;
+  }
+  #arena-tour header,
+  #arena-tour figure {
+    top: 12px;
+  }
+  #arena-tour footer {
+    flex-direction: row;
+    align-items: flex-end;
+    bottom: 12px;
+    gap: 10px;
+  }
+  #tour-note {
+    font-size: 12px;
+    line-height: 1.26;
+  }
+  #tour-name {
+    font-size: 26px;
+    margin-block: 4px;
+  }
+  #arena-tour nav {
+    width: clamp(291px, 43vw, 390px);
+  }
+  #arena-tour nav button {
+    height: 34px;
+    font-size: 13px;
+    width: 31px;
+  }
+  #tour-count,
+  #tour-level {
+    font-size: 11px;
+  }
+  #tour-help {
+    font-size: 10px;
+  }
+  #menu #arena-guide #open-tour {
+    min-height: 21px;
+    padding-block: 1px;
+  }
+}
+@media (max-height: 525px) and (max-width: 544px) and (orientation: landscape) {
+  #arena-tour footer {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  #arena-tour nav {
+    width: 100%;
+    max-width: 380px;
+  }
+  #arena-tour figure {
+    width: 82px;
+  }
+  #tour-help {
+    font-size: 10px;
+  }
+  #tour-help span {
+    display: none;
+  }
+  #tour-note {
+    font-size: 11px;
+    max-width: 62ch;
+  }
+  #tour-name {
+    font-size: 22px;
+  }
+}
+/* Aerial view keeps the numbered stops and adds their physical positions. */
+#tour-help :is(#tour-aerial, #tour-in, #tour-out) {
+  pointer-events: auto;
+  padding: 6px 10px;
+  font: inherit;
+  color: var(--paper);
+  background: #081b29ed;
+  border: 1px solid #81989e;
+  min-height: 32px;
+  text-shadow: none;
+}
+#tour-help #tour-aerial {
+  border-color: var(--bright);
+  color: var(--bright);
+}
+#tour-help #tour-aerial[aria-pressed='true'] {
+  color: #061321;
+  background: var(--bright);
+}
+#tour-zoom {
+  display: flex;
+  gap: 4px;
+}
+#tour-help :is(#tour-in, #tour-out) {
+  width: 36px;
+  font-size: 18px;
+  line-height: 1;
+  padding: 4px;
+}
+#tour-pins {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#tour-pins button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  font:
+    800 17px/1 Barlow,
+    sans-serif;
+  transform: translate(-50%, -50%);
+  position: absolute;
+  pointer-events: auto;
+  color: #f9ffff;
+  background: #061928f0;
+  border-radius: 50%;
+  border: 2px solid #e5ff96;
+  box-shadow:
+    0 2px 6px #03142270,
+    0 0 0 2px #03142266;
+}
+#tour-pins button {
+  touch-action: none;
+}
+#tour-pins button:hover,
+#tour-pins button[data-preview],
+#tour-stops button[data-preview] {
+  background: #daff6e;
+  color: #04131f;
+  outline: 2px solid #061928;
+  outline-offset: 2px;
+}
+#tour-stops button[data-preview] {
+  text-decoration: underline;
+}
+#arena-tour[data-aerial] #tour-count {
+  letter-spacing: 0.08em;
+}
+#tour-pan[data-moving] ~ #tour-pins button {
+  pointer-events: none;
+}
+#arena-tour[data-aerial] #tour-help span + span {
+  display: none;
+}
+@media (max-width: 670px) {
+  #tour-pins button {
+    width: 29px;
+    height: 29px;
+    font-size: 15px;
+  }
+  #arena-tour[data-aerial] #tour-help span {
+    display: none;
+  }
+}
+@media (max-height: 420px) {
+  #tour-help :is(#tour-aerial, #tour-in, #tour-out, #tour-reset) {
+    min-height: 26px;
+    padding-block: 4px;
+  }
+}
+
+#tour-pins button::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: calc(50% - 1px);
+  height: 2px;
+  pointer-events: none;
+  width: var(--lead);
+  background: #e5ff99;
+  box-shadow: 0 1px 2px #041421;
+  transform-origin: 0 50%;
+  transform: rotate(var(--turn)) translateX(15px);
+}

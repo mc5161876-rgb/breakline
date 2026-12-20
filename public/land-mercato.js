@@ -1,4 +1,5 @@
 import { pennants, wirePoint } from './life.js'
+import { agrumi } from './arena-posters.js'
 import { marketDetail } from './market-detail.js'
 import { marketHall } from './market-hall.js'
 import * as T from './three.js'
@@ -115,6 +116,11 @@ export function marketScenery(k, map) {
           const cloth = side && i % 2 ? 0x8d462e : tint
           arch(u, 2.59, 0.33, 1.45, plaster)
           detail.doorway(u, i + (side ? 1 : 0) + (x + z > 0 ? 3 : 0), cloth)
+          if (!side && (i === 0 || i === n - 2)) {
+            const middle = u + span / n / 2
+            box(middle, 1.762, 0.346, 1.31, 1.91, 0.059, oak, 'oak')
+            k.poster(middle, 1.762, 0.38, 1.255, 1.837, agrumi)
+          }
           if (i < n - 1) detail.lantern(u + span / n / 2, 3.27, 0.568)
           if (i === Math.floor(n / 2)) {
             box(u, 4.83, 0.34, 1.11, 0.66, 0.12, cloth)
@@ -174,8 +180,13 @@ export function marketScenery(k, map) {
           if (width > 1.91) detail.display(width, face, h, m === 'blue')
           else {
             box(0, h / 2, face - 0.018, width - 0.14, h - 0.11, 0.035, wood, 'oak')
-            for (let j = 0; j < 6; j++)
-              box(0, 1.03 + j * 0.097, face + 0.015, width - 0.31, 0.067, 0.044, oak, 'oak')
+            if (m === 'clay') {
+              box(0, 1.356, face + 0.029, 0.922, 0.947, 0.066, shade, 'oak')
+              k.poster(0, 1.356, face + 0.066, 0.873, 0.882, agrumi)
+            } else {
+              for (let j = 0; j < 6; j++)
+                box(0, 1.03 + j * 0.097, face + 0.015, width - 0.31, 0.067, 0.044, oak, 'oak')
+            }
           }
           const count = Math.round(width / 0.31)
           for (let j = 0; j < count; j++) {

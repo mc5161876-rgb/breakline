@@ -35,6 +35,15 @@ test('the temporary lobby serves only the game and each room needs its own invit
   assert.match(response.headers.get('x-robots-tag'), /noindex/)
   assert.doesNotMatch(home, /href="\/(?:listen|review)/)
   assert.equal((await fetch(lobby + 'client.js', { method: 'POST' })).status, 404)
+  for (const [asset, mime] of [
+    ['blade-passes.wav', 'audio/wav'],
+    ['wardrobe-portraits.jpg', 'image/jpeg'],
+  ]) {
+    const art = await fetch(lobby + asset)
+    assert.equal(art.status, 200, asset)
+    assert.equal(art.headers.get('content-type').split(';')[0], mime)
+    assert.ok((await art.arrayBuffer()).byteLength > 1024)
+  }
   const client = await fetch(lobby + 'client.js')
   assert.equal(client.status, 200)
   assert.match(client.headers.get('cache-control'), /private/)

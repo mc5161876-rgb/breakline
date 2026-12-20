@@ -1,3 +1,4 @@
+import { etched, fittings } from './blade-art.js'
 import { finishGloves } from './glove-finish.js'
 import { prepareLagoon, lagoon } from './lagoon.js'
 import { contact } from './kit-cavity.js'
@@ -98,13 +99,14 @@ const sunMask = `
     }
     // A little local bounce stays visible in shadow. Fall off over the prop
     // instead of flashing the whole screen or relighting the arena.
-    if(armPulse.w > 0.) {
+    if(armPulse.w != 0.) {
       vec3 delta=armPulse.xyz+vViewPosition;
       float d2=max(.001,dot(delta,delta));
       vec3 dir=delta*inversesqrt(d2);
-      float energy=armPulse.w*max(0.,1.-.048*d2)/(.73+d2);
+      float energy=abs(armPulse.w)*max(0.,1.-.048*d2)/(.73+d2);
       float facing=max(0.,dot(normal,dir));
-      vec3 glow=vec3(1.,.34,.08)*energy*(.055+1.21*facing);
+      vec3 tint=armPulse.w<0. ? vec3(.035,.49,1.) : vec3(1.,.34,.08);
+      vec3 glow=tint*energy*(.055+1.21*facing);
       totalEmissiveRadiance+=glow*(.19+diffuseColor.rgb*1.3);
     }
   }
@@ -228,7 +230,9 @@ export function finish({ props, hands, rival, flint, guestHands }) {
         m.depthWrite = false
       }
       let finishCode
-      if (lens) finishCode = glass
+      if (m.userData.sweep) finishCode = grain + etched
+      else if (m.userData.fittings) finishCode = grain + fittings
+      else if (lens) finishCode = glass
       else if (/Skin|Forearm/.test(m.name)) finishCode = 'roughnessFactor=.67;'
       else if (textile) finishCode = fabric + (/Sleeve|shirt/.test(m.name) ? ripstop : '')
       else finishCode = grain + (metal ? alloy : m.name.includes('Walnut') ? walnut : trim)
@@ -259,6 +263,10 @@ export function finish({ props, hands, rival, flint, guestHands }) {
             '#include <emissivemap_fragment>',
             '#include <emissivemap_fragment>\n' + finishCode,
           )
+        if (m.userData.sweep) {
+          shader.uniforms.sweep = { value: m.userData.sweep }
+          shader.fragmentShader = 'uniform vec2 sweep;\n' + shader.fragmentShader
+        }
         if (tidal) {
           shader.vertexShader =
             'attribute vec2 tideCoord; varying vec2 tideUv;\n' +

@@ -44,7 +44,8 @@ FONTS = tuple('files/barlow-condensed-latin-' + weight + '.woff2'
 ENTRY_POINTS = ('server.js', 'online.js', 'desktop.js', 'tunnel-client.js')
 ROOT_JS = re.compile(r'[A-Za-z0-9_-]+\.js')
 LOCAL_IMPORT = re.compile(r"""(?:\bfrom\s+|\bimport\s*(?:\(\s*)?)['"](\./[^'"]+\.js)['"]""")
-PUBLIC = re.compile(r'(?:index\.html|[a-z0-9_-]+\.(?:js|css|png|glb)|ridge-(?:grass|trail|granite)\.jpg|footsteps\.wav|'
+PUBLIC = re.compile(r'(?:index\.html|[a-z0-9_-]+\.(?:js|css|png|glb)|pick-finish-[a-z]+\.webp|'
+                    r'ridge-(?:grass|trail|granite)\.jpg|wardrobe-portraits\.jpg|(?:footsteps|blade-passes)\.wav|'
                     r'ambience-(?:highline|mercato|spillway)\.m4a)')
 EXCLUDE = re.compile(r'^(?:listen|review|test|fixture|debug|bench|sample|qa)(?:[._-]|$)', re.I)
 NOTICE = re.compile(r'[A-Za-z0-9][A-Za-z0-9 ._+-]*\.(?:txt|md)', re.I)
@@ -88,7 +89,8 @@ def source_files(source):
         if PUBLIC.fullmatch(item.name) and not EXCLUDE.match(item.name):
             key = 'public/' + item.name
             files[key] = file_at(source, key)
-    for key in ('public/index.html', 'public/client.js', 'public/build.js', 'public/footsteps.wav'):
+    for key in ('public/index.html', 'public/client.js', 'public/build.js', 'public/footsteps.wav',
+                'public/blade-passes.wav', 'public/wardrobe-portraits.jpg'):
         if key not in files:
             raise ValueError(f'Missing {key}')
 
@@ -197,6 +199,19 @@ Keep Play Breakline beside the Game folder.
 Tab closed? Keep the launcher running. Reopen the invite in the same
 browser profile within 60 seconds. The host can reopen Play Breakline.
 All players choose Ready up. Your match score stays intact.
+
+Before you ready up, try Locker. Pick a character, choose a finish for
+each gun and equip one blade per slot. For the chained pair, choose
+Blades > Undertow, save it and press 6 in the warmup. I inspects it.
+Each left click swings one blade. The next click uses the other hand.
+
+Play
+  WASD to move, Shift to walk, Space to jump. At a ladder, look up
+  and move forward. Back up to descend.
+  B for Loadout, then 1 to 7 and Enter. During the round, press 1 for
+  your primary, 2 for the Glock or 3 and 6 for your chosen blades.
+  V for quick melee. Aim at a window to clear boards or shatter glass.
+  N for the emote menu. G to perform the equipped move or stop it.
 
 For grenades, the host enables Grenades before the match. Press 4 or 5
 during play to equip one. Aim and left-click to throw, or Q to cancel.

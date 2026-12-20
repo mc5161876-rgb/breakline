@@ -150,7 +150,10 @@ test('primary and Cove timers run independently through knife and karambit switc
     assert.equal(p.knife, true)
     assert.equal(p.karambit, karambit)
     assert.equal(p.sidearm, false)
-    assert.ok(p.swing > 0)
+    // The second slot cancels an unlanded strike. Switching between
+    // blade families cannot bypass the cooldown or displace the sidearm.
+    assert.ok(karambit ? !p.swing : p.swing > 0)
+    assert.ok(g.bladeWait[0] > 0)
     assert.equal(p.shot, 2)
   }
   advance(g, duration - 3)

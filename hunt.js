@@ -23,14 +23,15 @@ function posts(map) {
   const origin = spawn(0, map)
   const startHead = headCenter(origin)
   const startTorso = torso(origin)
-  const points = new Set([graph(map).nearest(origin)])
+  const grid = graph(map)
   const groups = seats.map(() => [])
-  for (const n of points) {
-    for (const neighbor of n.edges) points.add(neighbor)
+  for (const n of grid.reachable) {
     const { x, y, z } = n
     if (
       (n.i % 5 && distance(n, origin) > 16) ||
-      n.edges.length < 2 ||
+      n.stair ||
+      (maps[map].sea && y < maps[map].sea.level) ||
+      n.edges.filter((e) => grid.walk(n, e)).length < 2 ||
       distance(n, origin) < 8 ||
       Math.abs(x) < 2 ||
       Math.abs(z) < 2 ||
@@ -56,6 +57,7 @@ function posts(map) {
 // never permits blind fire. Breaking line of sight resets reaction time.
 function sentry(p, origin, options, random) {
   const { reaction, interval, spread } = options
+  const grid = graph(p.map)
   let node = origin,
     previous,
     pause = Math.floor(random() * 52)
@@ -106,9 +108,14 @@ function sentry(p, origin, options, random) {
       return { yaw: p.yaw, pitch: p.pitch * 0.9, k: 0 }
     }
     if (distance(p, node) < 0.13 || ++travel > 50) {
-      if (travel > 50) node = graph(p.map).nearest(p)
+      if (travel > 50) {
+        node = grid.nearest(p, boards)
+        previous = undefined
+      }
       // Prefer straight runs to avoid jitter at each half-metre grid cell.
-      const choices = node.edges.filter((e) => e !== previous && distance(e, origin) < 5)
+      const choices = node.edges.filter(
+        (e) => e !== previous && distance(e, origin) < 5 && grid.walk(node, e, boards),
+      )
       const straight =
         previous &&
         choices.find((e) => e.x === 2 * node.x - previous.x && e.z === 2 * node.z - previous.z)
@@ -128,7 +135,10 @@ function sentry(p, origin, options, random) {
 
 export const validSeries = (n) => n === 1 || n === 3 || n === 5
 const totals = () => ({ kills: 0, total: 0, headshots: 0, shots: 0, hits: 0, ticks: 0 })
-const report = ({ ticks, ...stats }) => ({ ...stats, elapsed: Math.round((ticks * 100) / 60) / 100 })
+const report = ({ ticks, ...stats }) => ({
+  ...stats,
+  elapsed: Math.round((ticks * 100) / 60) / 100,
+})
 
 export class Hunt extends Game {
   summary = totals()
@@ -180,7 +190,11 @@ export class Hunt extends Game {
     }
   }
   input(i, m) {
-    if (i !== 0 || !['ready', 'appearance', 'move', 'reload'].includes(m.type)) return
+    if (
+      i !== 0 ||
+      !['ready', 'appearance', 'cosmetics', 'playerName', 'move', 'reload'].includes(m.type)
+    )
+      return
     super.input(i, m)
   }
   resolveShot(i, direction, hp) {

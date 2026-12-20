@@ -1,3 +1,4 @@
+import { ridgeDetails } from './ridgeline-art.js'
 import { pineTree } from './ridge-pines.js'
 import { boulder } from './ridge-rocks.js'
 import * as T from './three.js'
@@ -8,12 +9,8 @@ import { timberCrate } from './works-detail.js'
 const half = Math.PI / 2
 const bark = 0x5d4233,
   cedar = 0x935337,
-  pine = 0x385747,
-  dark = 0x273935,
-  roof = 0x264047
+  dark = 0x273935
 const sand = 0xd6b891,
-  ivory = 0xffedc5,
-  rust = 0xb74222,
   gold = 0xf7b238
 const sides = [-1, 1]
 
@@ -82,6 +79,7 @@ function mountainside({ add, rand }, map) {
     const x = (rand() - 0.5) * map.width,
       z = (rand() - 0.5) * map.depth
     const h = ridgeHeight(x, z)
+    if (Math.abs(Math.abs(z) - 18.55) < 3.57 && Math.abs(x + 2.42 * Math.sign(z)) < 5.04) continue
     if (Math.abs(x - Math.sin(z * 0.3) * 1.6) < 2 + rand() || (Math.abs(z) > 20 && Math.abs(x) < 6))
       continue
     const rough = Math.sin(x * 0.72 + z * 0.33) + Math.sin(z * 0.51 - x * 0.46)
@@ -142,58 +140,10 @@ function mountainside({ add, rand }, map) {
   }
 }
 
-function cabin(k, b) {
-  const { local, box, pipe, label } = k
-  const { x, z, w, h, d, material } = b
-  const tower = material === 'lookout'
-  const tint = tower ? rust : z > 0 ? pine : cedar
-  const top = h - 0.18
-  local(x, 0, z, 0, () => {
-    box(0, top / 2, 0, w, top, d, cedar, 'oak')
-    box(0, h - 0.09, 0, w + 0.26, 0.18, d + 0.26, roof, 'steel')
-    box(0, top - 0.05, 0, w + 0.19, 0.15, d + 0.19, gold, 'steel')
-    for (let n = 0; n < 4; n++)
-      local(0, 0, 0, half * n, () => {
-        const length = n % 2 ? d : w,
-          f = (n % 2 ? w : d) / 2
-        for (let i = 1; i <= 9; i++)
-          box(0, top - 0.16 - i * 0.31, f, length, 0.302, 0.066, tint, 'oak')
-        for (const s of sides)
-          box((s * (length - 0.16)) / 2, top - 1.63, f, 0.16, 3.26, 0.14, bark, 'oak')
-        const panes = Math.floor(length / 1.38)
-        for (let i = 0; i < panes; i++) {
-          const u = ((i + 0.5) / panes - 0.5) * (length - 0.26)
-          const bw = (length - 0.26) / panes
-          box(u, top - 0.84, f + 0.043, bw - 0.06, 1.08, 0.052, bark, 'oak')
-          box(u, top - 0.84, f + 0.075, bw - 0.18, 0.95, 0.023, 0x304f52, 'glass')
-          box(u, top - 0.52, f + 0.089, bw - 0.2, 0.06, 0.022, 0x7f9899)
-          box(u, top - 1.4, f + 0.067, bw - 0.03, 0.071, 0.174, ivory, 'oak')
-        }
-        if (length > 3) {
-          box(0, top - 2.08, f + 0.05, 2.56, 0.78, 0.079, dark, 'oak')
-          label(
-            0,
-            top - 2.08,
-            f + 0.098,
-            2.33,
-            0.48,
-            tower ? 'LOOKOUT' : z > 0 ? 'SOUTH' : 'NORTH',
-            ivory,
-          )
-        }
-      })
-    if (!tower) return
-    pipe([0, h, 0], [0, h + 4, 0], 0.065, dark)
-    for (const u of [1.2, 2, 3.3]) {
-      pipe([-0.92, h + u, 0], [0.92, h + u, 0], 0.045, ivory)
-      for (const s of sides)
-        pipe([s * 0.85, h + u - 0.21, 0], [s * 0.85, h + u + 0.32, 0], 0.032, dark)
-    }
-    box(0, h + 4, 0, 0.16, 0.3, 0.16, rust)
-  })
-}
-
-function timber({ box, pipe }, b) {
+// End grain and heartwood are thin decals on the log cap. Drawing each
+// ring as a complete second log would add 19,000 hidden triangles.
+const growthRing = new T.CircleGeometry(1, 8)
+function timber({ add, box, pipe }, b) {
   const { x, z, w, d, h } = b
   const count = Math.max(4, Math.round(w / 0.46)),
     rows = Math.round(h / 0.46)
@@ -206,16 +156,147 @@ function timber({ box, pipe }, b) {
       pipe([u, v, z - d / 2], [u, v, z + d / 2], r, cedar, 'oak')
       for (const s of sides) {
         const f = z + (s * d) / 2
-        pipe([u, v, f], [u, v, f + s * 0.024], r * 0.83, sand, 'oak')
-        pipe([u, v, f + s * 0.024], [u, v, f + s * 0.032], r * 0.43, 0xba8256, 'oak')
+        const yaw = s === 1 ? 0 : Math.PI
+        add(growthRing, u, v, f + s * 0.007, r * 0.83, r * 0.83, 1, sand, 'oak', yaw)
+        add(growthRing, u, v, f + s * 0.014, r * 0.43, r * 0.43, 1, 0xba8256, 'oak', yaw)
       }
     }
   for (const s of sides) box(x + s * w * 0.38, h / 2, z, 0.096, h + 0.04, d + 0.08, dark, 'steel')
 }
 
+// The face below the lip hugs the same vertical limit as player contact.
+// The upper shelves and treeline rise beyond it, on the inaccessible
+// side of the boundary. Each cut has its own fractures and mossy seams.
+function retainingCut(k, b) {
+  const { add, box, rand } = k
+  const { w, d, x, z, h } = b
+  const side = d > w,
+    span = Math.max(w, d)
+  const surface = (u) => (side ? ridgeHeight(x, Math.sign(x) * u) : 0)
+  const stone = new T.Color(0x767672),
+    lichen = new T.Color(0x6a784e)
+  const color = new T.Color()
+  const pos = [],
+    colors = [],
+    idx = []
+  const slices = Math.round(span * 1.67)
+  const crown = (u) => 0.663 + 1.541 * Math.sin(0.22 * u + x * 0.4) + 0.494 * Math.cos(0.61 * u + z)
+  for (let i = 0; i <= slices; i++) {
+    const u = span * (i / slices - 0.5)
+    const level = surface(u)
+    const joint = 0.552 + 0.076 * Math.cos(0.39 * u) + 0.081 * Math.sin(0.42 * u)
+    const crack = Math.max(0, Math.sin(0.718 * u + 0.33 * z) + 0.144 * rand())
+    const reach = h + 0.81 + crown(u) + rand() * 0.657
+    const rise = h - level
+    const a = 0.35 * rand() - 0.173
+    const bank = [
+      [0, -0.077, 0.3, 0.39],
+      [a, level + 0.73, 0.307, 0.57],
+      [a + 0.061, level + 0.92, 0.281, 0.83],
+      [a, level + rise * joint, 0.275, 0.79],
+      [a - 0.054, level + rise * joint + 0.117, 0.273 - 0.121 * crack, 0.78 - 0.302 * crack],
+      [a - 0.087, level + rise * joint + 0.19, 0.28, 1],
+      [-a, level + rise * 0.81, 0.305, 0.98],
+      [-a * 0.5, h - 0.15 - rand() * 0.21, 0.262, 0.85],
+      [a * 0.25, h, 0.235, 0.92],
+      [a, Math.max(h, reach), -0.496 - rand() * 0.816, 0.77],
+      [a, reach + 0.1 + rand() * 0.16, -2.727, 0.74],
+      [a, reach - 0.42, -5.61, 0.69],
+      [0, 0, -8.44, 0.5],
+    ]
+    for (const [j, [dx, y, v, light]] of bank.entries()) {
+      const east = i === 0 || i === slices ? 0 : dx
+      const s = pos.length / 3
+      pos.push(u + east, y, v - 0.066 * rand())
+      const moss =
+        j >= 8
+          ? 0.56 + 0.34 * rand()
+          : Math.max(0, 0.148 + 0.39 * Math.sin(u * 0.63 + y * 0.738) + 0.116 * Math.cos(1.31 * u))
+      color.copy(stone).lerp(lichen, moss)
+      color.multiplyScalar(light * (0.81 + rand() * 0.25 + 0.08 * Math.sin(0.73 * u + 0.67 * y)))
+      colors.push(color.r, color.g, color.b)
+      if (i && j) {
+        const p = s - bank.length
+        idx.push(p - 1, s - 1, p, s - 1, s, p)
+      }
+    }
+  }
+  const geometry = new T.BufferGeometry()
+  geometry.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  geometry.setIndex(idx)
+  geometry.computeVertexNormals()
+  add(geometry, 0, 0, 0, 1, 1, 1, 0xffffff, 'granite')
+
+  const rock = new T.DodecahedronGeometry(1, 0),
+    ledge = new T.IcosahedronGeometry(1, 1)
+  for (let u = -span / 2 + 1; u < span / 2; u += 2) {
+    const face = surface(u)
+    const rise = Math.max(h, h + 0.42 + crown(u))
+    if (rand() < 0.678) pineTree(k, u, -2.46 - rand() * 1.14, rise - 0.47, 6.2 + rand() * 8.4)
+    if (rand() < 0.216) pineTree(k, u + 0.44, -1.32, rise - 0.16, 3.8 + rand() * 3.1)
+    if (rand() < 0.433)
+      add(
+        ledge,
+        u,
+        rise - 1.22,
+        -2.43,
+        1.8 + rand() * 1.72,
+        1.41 + rand() * 2.341,
+        1.91,
+        0x747568,
+        'granite',
+        0,
+        rand() * 0.18,
+        rand() * 0.54 - 0.267,
+      )
+    // Short timber cribbing at the foot of the cut. Follow the grade
+    // using the measured ground at each end of the panel.
+    const up = surface(u + 1),
+      down = surface(u - 1)
+    const tilt = Math.atan2(up - down, 2)
+    const base = (up + down) * 0.5
+    const battens = 2 + Math.floor(2.34 * rand())
+    for (let j = 0; j < battens; j++) {
+      box(
+        u,
+        base + 0.331 * j + 0.131,
+        0.309,
+        2.061 / Math.cos(tilt),
+        0.311,
+        0.087,
+        j % 2 ? bark : cedar,
+        'oak',
+        0,
+        0,
+        tilt,
+      )
+    }
+    const height = 1.62 + rand() * 0.67
+    box(u - 1, down + 0.5 * height - 0.25, 0.356, 0.18, height, 0.135, dark, 'oak')
+    box(u - 1, down + height - 0.457, 0.37, 0.19, 0.102, 0.154, gold, 'steel')
+    box(u - 1, down + height - 0.391, 0.37, 0.19, 0.034, 0.154, sand)
+    if (face < 2)
+      for (let t = 0; t < 3; t++) {
+        const a = u - 0.72 + 0.57 * t
+        add(
+          rock,
+          a,
+          surface(a) - 0.083,
+          0.321,
+          0.236 + rand() * 0.51,
+          0.17 + rand() * 0.34,
+          0.11 + rand() * 0.073,
+          0x777654,
+          'granite',
+          rand() * 0.21,
+        )
+      }
+  }
+}
+
 export function ridgelineScenery(k, map) {
-  const { add, box, local, rand } = k
-  const rock = new T.DodecahedronGeometry(1, 0)
+  const { add, local, rand } = k
   mountainside(k, map)
   for (const s of sides)
     local(0, 0, 0, s === 1 ? 0 : Math.PI, () => {
@@ -230,34 +311,10 @@ export function ridgelineScenery(k, map) {
     if (m === 'pale') timberCrate(k, x, 0, z, w, h, d)
     else if (m === 'logs') timber(k, b)
     else if (m === 'rock') boulder(k, b)
-    else if (m === 'lodge' || m === 'lookout') cabin(k, b)
     else if (m === 'boundary') {
-      const side = d > w,
-        span = side ? d : w
-      local(x, 0, z, side ? -Math.sign(x) * half : z > 0 ? Math.PI : 0, () => {
-        box(0, h / 2, 0, span, h, 0.6, bark, 'oak')
-        for (let u = -span / 2 + 1; u < span / 2; u += 2) {
-          box(u, h / 2, 0.3, 0.19, h + 0.08, 0.13, dark, 'oak')
-          box(u, h - 0.26, 0.31, 1.85, 0.09, 0.052, gold)
-          const face = side ? ridgeHeight(x, Math.sign(x) * u) : 0
-          if (rand() < 0.62) pineTree(k, u, -1.8, face, 7 + rand() * 8)
-          if (rand() < 0.72)
-            add(
-              rock,
-              u,
-              face + 0.85,
-              -0.89,
-              1.36,
-              1.1 + rand() * 1.6,
-              1.24,
-              0x847d69,
-              'cast',
-              rand() * 0.33,
-            )
-          add(rock, u, face + 1, -2.8, 2.6, 3.3 + rand() * 3, 2.1, 0x7e786a, 'cast', rand())
-        }
-        for (let j = 0.35; j < h; j += 0.5) box(0, j, 0.304, span, 0.017, 0.024, cedar)
-      })
+      const angle = d > w ? -Math.sign(x) * half : z > 0 ? Math.PI : 0
+      local(x, 0, z, angle, () => retainingCut(k, b))
     }
   }
+  ridgeDetails(k)
 }

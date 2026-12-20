@@ -2,9 +2,11 @@ import { maps } from './maps.js'
 // Saved eye positions in world metres. Angles in radians, vertical FOV in degrees.
 export const views = [
   { name: 'South gate', x: -2, y: 1.62, z: 14.5, yaw: 0.08, pitch: -0.045 },
-  { name: 'West ascent', x: -9.05, y: 2.62, z: 8.5, yaw: -0.61, pitch: -0.07 },
+  { name: 'West ascent', x: -8.85, y: 3.62, z: 4.87, yaw: 0.48, pitch: 0.285 },
   { name: 'Spillway overlook', x: 9.05, y: 3.62, z: 1.0, yaw: 1.25, pitch: -0.22 },
-  { name: 'Center cut', x: 3.02, y: 1.62, z: -0.58, yaw: 0.13, pitch: -0.07 },
+  { name: 'Center cut', x: 3.43, y: 1.62, z: 1.54, yaw: 0.03, pitch: -0.24 },
+  { name: 'Crane cab', x: -11.74, y: 6.16, z: 1.38, yaw: -1.03, pitch: -0.08 },
+  { name: 'Tide gauge', x: 11.07, y: 6.16, z: -1.35, yaw: -1.77, pitch: -0.23 },
   { name: 'North return', x: 4.55, y: 1.62, z: -11.4, yaw: 2.86, pitch: -0.05 },
 ]
 export const fov = 72
@@ -12,52 +14,89 @@ export const fov = 72
 export function viewsFor(id) {
   if (id === 'spillway') return views
   const { deck, spawnX, spawnZ } = maps[id]
-  if (id === 'solstice' || id === 'freighter' || id === 'flare') {
-    const tower = id === 'flare'
+  if (id === 'canopy')
     return [
-      { name: 'Arrival', x: -spawnX, y: 1.62, z: spawnZ, yaw: -0.33, pitch: 0.07 },
-      { name: 'Left turn', x: tower ? -6.9 : -5.35, y: 1.62, z: 11, yaw: -0.42, pitch: 0.14 },
-      {
-        name: tower ? 'Derrick' : 'Center',
-        x: 0,
-        y: 1.62 + deck.top,
-        z: 0,
-        yaw: -1.18,
-        pitch: -0.09,
-      },
-      { name: 'Right turn', x: tower ? 6.9 : 5.35, y: 1.62, z: -11, yaw: 2.73, pitch: 0.06 },
-      { name: 'Return', x: spawnX, y: 1.62, z: -spawnZ, yaw: 2.68, pitch: 0.12 },
+      { name: 'Nursery', x: -3.68, y: 1.62, z: 13.2, yaw: -0.29, pitch: 0.16 },
+      { name: 'Orchids', x: 8.78, y: 1.62, z: 16.66, yaw: 0.015, pitch: 0.12 },
+      { name: 'Skywalk', x: -11.79, y: 4.27, z: 4.47, yaw: -1.64, pitch: 0.39 },
+      { name: 'Lookout', x: -3.53, y: 7.56, z: 7.14, yaw: 1.24, pitch: -0.14 },
+      { name: 'Garden court', x: -1.56, y: 1.62, z: 0.84, yaw: -0.86, pitch: -0.11 },
     ]
-  }
+  if (id === 'summit')
+    return [
+      { name: 'Ticket hall', x: -4, y: 1.62, z: 16.35, yaw: -0.33, pitch: 0.12 },
+      { name: 'Boarding gallery', x: -2.84, y: 5.22, z: 11.57, yaw: -0.76, pitch: 0.2 },
+      { name: 'Haul line', x: 1.85, y: 8.67, z: 5.82, yaw: 0.18, pitch: -0.07 },
+      { name: 'Cabin', x: 2.31, y: 8.67, z: 3.34, yaw: 0.63, pitch: -0.11 },
+      { name: 'Underpass', x: 0, y: 1.62, z: 0, yaw: 1.15, pitch: -0.075 },
+    ]
+  if (id === 'breakwater')
+    return [
+      { name: 'Customs', x: -13.21, y: 1.62, z: 26.45, yaw: -0.131, pitch: 0.107 },
+      { name: 'Inspection', x: -13.44, y: 1.62, z: 10.51, yaw: -2.629, pitch: -0.07 },
+      { name: 'Quay crane', x: 18.69, y: 4.72, z: 4, yaw: 3.125, pitch: 0.539 },
+      { name: 'Gantry', x: 19.4, y: 16.4, z: 10.74, yaw: 1.356, pitch: -0.103 },
+      { name: 'Control walk', x: -7.5, y: 16.4, z: 7.46, yaw: -0.055, pitch: -0.099 },
+    ]
+  if (id === 'solstice')
+    return [
+      { name: 'Pool stairs', x: -1.15, y: 1.62, z: 24.8, yaw: -0.09, pitch: 0.084 },
+      { name: 'Spa', x: -3.3, y: 1.62, z: 16.4, yaw: -0.818, pitch: -0.031 },
+      { name: 'Atrium', x: 0, y: 1.62, z: 3.23, yaw: 0.095, pitch: 0.159 },
+      { name: 'Sky lounge', x: 3.31, y: 5.14, z: 8.1, yaw: 0.234, pitch: -0.037 },
+      { name: 'Helm', x: 3.59, y: 5.14, z: -10.98, yaw: 0.718, pitch: -0.044 },
+    ]
+  if (id === 'freighter')
+    return [
+      { name: 'Wheelhouse', x: -7.92, y: 6.86, z: 31.35, yaw: -1.175, pitch: -0.031 },
+      { name: 'Crane base', x: 10.86, y: 1.62, z: 16.15, yaw: -0.317, pitch: 0.456 },
+      { name: 'Jib', x: 12.7, y: 11.12, z: 10.15, yaw: 1.502, pitch: -0.221 },
+      { name: 'Reefer', x: 7.25, y: 1.62, z: 12.13, yaw: 0.002, pitch: -0.028 },
+      { name: 'Crossing', x: 9.46, y: 6.86, z: 21.8, yaw: 0.328, pitch: -0.012 },
+    ]
+  if (id === 'flare')
+    return [
+      { name: 'Pipe rack', x: -13.78, y: 1.62, z: 7.63, yaw: -0.999, pitch: 0.404 },
+      { name: 'Pump room', x: 12.33, y: 1.62, z: 10.75, yaw: 1.61, pitch: -0.06 },
+      { name: 'East gantry', x: 11.92, y: 7.17, z: 7.47, yaw: 1.043, pitch: 0.11 },
+      { name: 'Generator roof', x: -10.69, y: 7.17, z: -12.16, yaw: -2.31, pitch: 0.014 },
+      { name: 'Control room', x: 2.7, y: 10.72, z: 0.11, yaw: 1.578, pitch: -0.09 },
+      { name: 'Crown', x: -1.975, y: 15.62, z: 1.318, yaw: 0.61, pitch: -0.752 },
+    ]
+  if (id === 'oilrig')
+    return [
+      { name: 'Rescue launch', x: 21, y: -12.04, z: 5.94, yaw: 0.53, pitch: -0.04 },
+      { name: 'Tank gallery', x: 10.72, y: -4.98, z: 10.23, yaw: 1.451, pitch: -0.052 },
+      { name: 'Process deck', x: 7.37, y: 9.44, z: 14.26, yaw: 0.156, pitch: -0.022 },
+      { name: 'Helipad', x: -27.64, y: 12.74, z: -11.6, yaw: -2.024, pitch: -0.074 },
+      { name: 'Crane cab', x: 11.53, y: 14.1, z: -13.38, yaw: 1.89, pitch: -0.13 },
+      { name: 'Crane arm', x: 17.78, y: 18.147, z: -12.42, yaw: 1.971, pitch: -0.269 },
+      { name: 'Flare boom', x: 3.56, y: 10.925, z: 22.24, yaw: Math.PI, pitch: 0.165 },
+    ]
   if (id === 'noel')
     return [
-      { name: 'South square', x: -spawnX, y: 1.62, z: spawnZ, yaw: -0.47, pitch: 0.06 },
-      { name: 'West street', x: -14.5, y: 1.62, z: 9.4, yaw: -0.77, pitch: 0.06 },
+      { name: 'South square', x: -spawnX, y: 1.62, z: spawnZ, yaw: -0.076, pitch: 0.11 },
+      { name: 'Parcel steps', x: -14.52, y: 1.62, z: -0.38, yaw: -2.51, pitch: 0.353 },
       { name: 'Tree', x: -2.4, y: 1.62, z: 3.65, yaw: -1.1, pitch: 0.35 },
-      { name: 'East street', x: 14.5, y: 1.62, z: -8, yaw: 2.35, pitch: 0.04 },
-      { name: 'North square', x: spawnX, y: 1.62, z: -spawnZ, yaw: 2.68, pitch: 0.12 },
+      { name: 'Noël Express', x: -9.53, y: 6.28, z: 2.67, yaw: -0.693, pitch: -0.17 },
+      { name: 'North square', x: 4.46, y: 1.62, z: -18.84, yaw: 3.121, pitch: 0.153 },
     ]
-  if (id === 'hollow' || id === 'blackout') {
-    const home = id === 'hollow'
+  if (id === 'hollow')
     return [
-      { name: 'South entrance', x: -spawnX, y: 1.62, z: spawnZ, yaw: -0.42, pitch: 0 },
-      home
-        ? { name: 'West gallery', x: -8, y: 3.37, z: -0.9, yaw: -1.72, pitch: -0.18 }
-        : { name: 'Operating room', x: -15, y: 1.62, z: 3, yaw: -0.6, pitch: -0.08 },
-      {
-        name: home ? 'Ballroom' : 'Ward',
-        x: 0,
-        y: 1.62,
-        z: 0,
-        yaw: home ? Math.PI : -1.5,
-        pitch: 0.09,
-      },
-      home
-        ? { name: 'East gallery', x: 8, y: 3.37, z: 0.9, yaw: 1.42, pitch: -0.18 }
-        : { name: 'Cold storage', x: 13, y: 1.62, z: -4.6, yaw: -2.53, pitch: 0.02 },
-      { name: 'North entrance', x: spawnX, y: 1.62, z: -spawnZ, yaw: 2.75, pitch: 0 },
+      { name: 'South entrance', x: -spawnX, y: 1.62, z: spawnZ, yaw: -0.167, pitch: 0.116 },
+      { name: 'West gallery', x: -7.62, y: 3.37, z: 1.55, yaw: -1.53, pitch: -0.18 },
+      { name: 'Ballroom', x: 0, y: 1.62, z: 0, yaw: Math.PI, pitch: 0.09 },
+      { name: 'Organ loft', x: -4.74, y: 5.78, z: -4.84, yaw: -1.599, pitch: -0.105 },
+      { name: 'North entrance', x: -4.28, y: 1.62, z: -14.9, yaw: -2.91, pitch: 0.06 },
     ]
-  }
+  if (id === 'blackout')
+    return [
+      { name: 'South entrance', x: -spawnX, y: 1.62, z: spawnZ, yaw: -0.16, pitch: 0.054 },
+      { name: 'Operating room', x: -14.91, y: 1.62, z: 3.51, yaw: -1.04, pitch: 0.24 },
+      { name: 'Observation', x: -7.6, y: 4.15, z: 8.57, yaw: -0.07, pitch: -0.12 },
+      { name: 'Cold storage', x: 13, y: 1.62, z: -4.6, yaw: -2.53, pitch: 0.02 },
+      { name: 'North entrance', x: -12.59, y: 1.62, z: -17.4, yaw: -2.73, pitch: 0.062 },
+    ]
   if (id === 'vault' || id === 'ridgeline') {
     const points =
       id === 'vault'
@@ -69,11 +108,11 @@ export function viewsFor(id) {
             ['North vestibule', spawnX, -spawnZ, 0, 2.84],
           ]
         : [
-            ['South trail', -spawnX, spawnZ, 0, 0.4],
-            ['West summit', -15.5, -2, 8.4, -1.87, -0.25],
-            ['Saddle', 0, 0, 0, 1.42, 0.36],
-            ['East ridge', 14, 5.4, 5.6, 1.31, 0.1],
-            ['North trail', spawnX, -spawnZ, 0, 2.49],
+            ['Rescue station', -spawnX, spawnZ, 0, -0.166, 0.156],
+            ['Trail maps', 1.31, 20.8, 0.042, 1, -0.02],
+            ['Rope bridge', 14.17, -1.82, 8.4, 1.585, 0.055],
+            ['Fire watch', -13.71, -0.87, 11.98, 0.985, -0.014],
+            ['Weather station', -13.19, 1.09, 15.47, -1.856, -0.544],
           ]
     return points.map(([name, x, z, h, yaw, pitch = 0]) => ({
       name,
@@ -92,6 +131,14 @@ export function viewsFor(id) {
       { name: 'Arcade', x: -4.3, y: 1.62, z: 0.12, yaw: -1.53, pitch: -0.065 },
       { name: 'Flower alley', x: 11.22, y: 1.62, z: -11.5, yaw: 2.91, pitch: 0.05 },
     ]
+  if (id === 'highline')
+    return [
+      { name: 'Terminal yard', x: -spawnX, y: 1.62, z: spawnZ, yaw: -0.137, pitch: 0.113 },
+      { name: 'Boxcar', x: -2.1, y: 2.19, z: 7.94, yaw: 0.212, pitch: 0.009 },
+      { name: 'West track', x: -6.49, y: 1.62, z: 6.6, yaw: -0.035, pitch: 0.231 },
+      { name: 'Switch house roof', x: 11.54, y: 6.95, z: 0.11, yaw: 1.681, pitch: -0.067 },
+      { name: 'Signal bridge', x: -3.74, y: 6.95, z: 1.18, yaw: -1.332, pitch: -0.042 },
+    ]
   const x = deck.inner + 1
   return [
     { name: 'South entrance', x: -spawnX, z: spawnZ, y: 1.62, yaw: 0.05, pitch: -0.04 },
@@ -105,10 +152,7 @@ export function viewsFor(id) {
     },
     { name: 'East platform', x, y: 1.62 + deck.top, z: 0.2, yaw: 1.28, pitch: -0.2 },
     {
-      name:
-        { summit: 'Underpass', breakwater: 'Berth', flare: 'Pipe gallery', canopy: 'Garden court' }[
-          id
-        ] ?? 'Tracks',
+      name: 'Tracks',
       x: 0,
       y: 1.62,
       z: 0,
@@ -120,19 +164,20 @@ export function viewsFor(id) {
 }
 
 const plazas = {
-  solstice: { x: 15, y: 8.5, z: 30, yaw: 0.56, pitch: -0.14, fov: 57 },
-  freighter: { x: -13.9, y: 9, z: -8, yaw: -2.55, pitch: -0.23, fov: 66 },
-  noel: { x: -2.7, y: 3.3, z: 8.4, yaw: -0.61, pitch: 0.1, fov: 63 },
-  hollow: { x: 0, y: 2.22, z: -0.65, yaw: Math.PI, pitch: 0.29, fov: 60 },
-  blackout: { x: -0.57, y: 1.72, z: 15.82, yaw: -0.15, pitch: 0.045, fov: 60 },
+  oilrig: { x: 47, y: 55, z: 53, yaw: 0.76, pitch: -0.611, fov: 40 },
+  solstice: { x: 15.7, y: 8.4, z: 28.99, yaw: 0.672, pitch: -0.177, fov: 52 },
+  freighter: { x: -19.24, y: 15.55, z: -24.07, yaw: -2.47, pitch: -0.312, fov: 55 },
+  noel: { x: 13.42, y: 5.53, z: -5.79, yaw: 2.3, pitch: 0.055, fov: 61 },
+  hollow: { x: -0.21, y: 1.89, z: -1.27, yaw: -3.103, pitch: 0.252, fov: 60 },
+  blackout: { x: 1.75, y: 1.8, z: 16.71, yaw: 0.32, pitch: 0.046, fov: 56 },
   vault: { x: -3, y: 2.3, z: -1, yaw: -1.62, pitch: 0.04, fov: 56 },
-  ridgeline: { x: 16, y: 11, z: 18, yaw: 0.78, pitch: -0.25, fov: 55 },
-  flare: { x: -8.91, y: 2.3, z: 10, yaw: -0.68, pitch: 0.422, fov: 70 },
-  canopy: { x: -12, y: 6.6, z: 14.5, yaw: -0.57, pitch: -0.19, fov: 53 },
-  spillway: { x: -10, y: 4.8, z: 4, yaw: -1.07, pitch: -0.065, fov: 54 },
+  ridgeline: { x: 9.84, y: 9.32, z: 5.18, yaw: 1.195, pitch: -0.048, fov: 54 },
+  flare: { x: -19, y: 11, z: 16, yaw: -0.87, pitch: -0.13, fov: 55 },
+  canopy: { x: -11.8, y: 8.8, z: 13.4, yaw: -0.72, pitch: -0.15, fov: 56 },
+  spillway: { x: 11.32, y: 8.1, z: 11.58, yaw: 0.942, pitch: -0.156, fov: 57 },
   mercato: { x: -6.7, y: 4.8, z: -12, yaw: -2.61, pitch: -0.055, fov: 59 },
-  summit: { x: -14, y: 10, z: 22, yaw: -0.48, pitch: -0.23, fov: 50 },
-  breakwater: { x: -12.3, y: 7.4, z: 17.8, yaw: -0.58, pitch: -0.2, fov: 54 },
+  summit: { x: -11.4, y: 9.95, z: 9.3, yaw: -0.87, pitch: -0.15, fov: 54 },
+  breakwater: { x: -7.14, y: 19.47, z: 25.67, yaw: -0.393, pitch: -0.296, fov: 62 },
   highline: { x: 7.5, y: 6, z: 14, yaw: 0.44, pitch: -0.09, fov: 58 },
 }
 export function overview(id, seconds = 0) {

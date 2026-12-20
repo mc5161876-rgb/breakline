@@ -1,6 +1,7 @@
 import { spatial, movementSounds } from './contacts.js'
 export { spatial, movementSounds } from './contacts.js'
 import { roundEndSound } from './death-sound.js'
+import { swingStyle } from './blade-pass.js'
 import { createSound } from './sound.js'
 import { cycleTicks, equipped, spasCycleTicks, spasShellTicks } from './duel.js'
 import { maps } from './maps.js'
@@ -22,7 +23,7 @@ export function acousticSpace(map, listener) {
   return map
 }
 
-const impactRange = { stone: 15, steel: 16, wood: 14, tile: 15, gravel: 12, snow: 9 }
+const impactRange = { stone: 15, steel: 16, wood: 14, glass: 21, tile: 15, gravel: 12, snow: 9 }
 // A surface contact comes from the object itself. Trace to that exact
 // point rather than hearing it at the player who created the event.
 export function playImpact(play, map, listener, material, point, at = 0) {
@@ -45,7 +46,7 @@ export function playImpact(play, map, listener, material, point, at = 0) {
   const falloff = 1 - ease(0.22, 1, d / (reach * (blocked ? 0.71 : 1)))
   if (falloff <= 0) return
   play(
-    'impact-' + material,
+    material === 'glass' ? 'shatter' : 'impact-' + material,
     {
       space: acousticSpace(map, listener),
       pan: location.pan,
@@ -54,6 +55,31 @@ export function playImpact(play, map, listener, material, point, at = 0) {
       cutoff: blocked ? 1850 : Infinity,
     },
     at,
+  )
+}
+
+// The same change drives local, remote and replay audio. One sound per
+// pane, even when a shotgun or both players break it on the same tick.
+export function glassSounds(play, map, listener, boards, previous, at = 0) {
+  const panels = maps[map]?.panels
+  if (!panels || !boards || !previous || boards === previous || at < 0) return
+  for (let i = 0; i < panels.length; i++) {
+    const panel = panels[i]
+    if (!panel.glass || !previous[i * 6] || boards[i * 6] !== 0) continue
+    playImpact(
+      play,
+      map,
+      listener,
+      'glass',
+      { x: panel.x, y: panel.y + panel.h / 2, z: panel.z },
+      at,
+    )
+  }
+}
+
+export function timberBreach(map, player, previous) {
+  return (
+    player.breaches > (previous.breaches ?? 0) && !maps[map]?.boards?.[player.lastBreach]?.glass
   )
 }
 
@@ -91,8 +117,7 @@ export function weaponHandling(play, p, prev, location, at = 0) {
       if (p[name] > 0 && elapsed >= start && (restarted || ticks - prev[name] < start))
         play(name, { ...location, offset: (elapsed - start) * dt }, at)
     }
-    if (p.reload)
-      contact('reload', spasShellTicks, !prev.reload || p.ammo > prev.ammo)
+    if (p.reload) contact('reload', spasShellTicks, !prev.reload || p.ammo > prev.ammo)
     else contact('cycle', spasCycleTicks, !prev.cycle || p.shot !== prev.shot)
     return
   }
@@ -173,7 +198,9 @@ export function matchSound() {
     space = acousticSpace(m.map, listener)
     const infected = m.mode === 'infected'
     const playingMap =
-      m.phase === 'live' || m.phase === 'warmup' || (infected && m.phase === 'countdown') ? space : null
+      m.phase === 'live' || m.phase === 'warmup' || (infected && m.phase === 'countdown')
+        ? space
+        : null
     const selected = m.appearance?.[me],
       prior = old?.appearance?.[me]
     if (
@@ -191,6 +218,7 @@ export function matchSound() {
       movement.reset()
       return
     }
+    glassSounds(sound.play, m.map, listener, m.boards, old.boards)
     if (infected && m.phase === 'live' && m.infection.radar && !old.infection?.radar)
       sound.play('start', { rate: 1.65, gain: 0.35 })
     for (const field of activations(m.effects, old.effects))
@@ -200,9 +228,10 @@ export function matchSound() {
       if (!m.online[i]) continue
       // Respawning restarts the weapon counters, not the room epoch. Skip
       // comparisons to the old life but keep a real first shot or reload.
-      const prev = p.life === old.players[i].life
-        ? equipped(old.players[i], p.sidearm)
-        : { ...p, shot: 0, cycle: 0, swing: 0, reload: 0 }
+      const prev =
+        p.life === old.players[i].life
+          ? equipped(old.players[i], p.sidearm)
+          : { ...p, shot: 0, cycle: 0, swing: 0, reload: 0 }
       const local = i === me
       const appearance = m.appearance?.[i]
       const location = {
@@ -219,12 +248,21 @@ export function matchSound() {
         })
         if (local && p.impact?.hit) sound.play(p.impact.headshot ? 'headshot' : 'hit')
       }
+      if (timberBreach(m.map, p, prev)) sound.play('breach', location)
+      if (local && p.bladeHits > (prev.bladeHits ?? 0)) sound.play('hit')
       weaponHandling(sound.play, p, prev, location)
       if (local && (p.hp < prev.hp || p.armor < prev.armor)) sound.play('hurt')
       if (local && p.armor > prev.armor) sound.play('armor')
       const thrown = infected && p.toss && !prev.toss
-      if (thrown) sound.play('swing', { ...location, rate: 1.32 })
-      else if (!local && p.swing > prev.swing) sound.play('swing', location)
+      if (thrown)
+        sound.play('swing', {
+          ...location,
+          rate: 1.32,
+          offset: 0.205,
+          style: swingStyle(p, appearance),
+        })
+      else if (!local && p.swing > prev.swing)
+        sound.play('swing', { ...location, style: swingStyle(p, appearance) })
       if (infected && local) {
         if (p.insert && !prev.insert) sound.play('equip', { gain: 0.78 })
         if (p.infected && !prev.infected && !p.hp) sound.play('knife', { rate: 0.72 })
@@ -236,7 +274,8 @@ export function matchSound() {
     }
     if (
       m.phase !== old.phase ||
-      ((m.teamSize > 1 || m.mode === 'flag' || m.mode === 'infected') && m.players.some((p, i) => !p.hp && old.players[i].hp))
+      ((m.teamSize > 1 || m.mode === 'flag' || m.mode === 'infected') &&
+        m.players.some((p, i) => !p.hp && old.players[i].hp))
     ) {
       if (m.phase === 'live' && old.phase !== 'live') sound.play('start')
       roundEndSound(sound, m, old, me, space)

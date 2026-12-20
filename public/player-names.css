@@ -1,0 +1,121 @@
+#menu nav .tools #match-name {
+  flex: none;
+  white-space: nowrap;
+}
+#match-name span {
+  overflow: hidden;
+  max-width: 10ch;
+  text-overflow: ellipsis;
+}
+#match-name b {
+  display: none;
+  font-weight: inherit;
+}
+@media (max-width: 1220px) {
+  #match-name span {
+    display: none;
+  }
+  #match-name b {
+    display: inline;
+  }
+}
+@media (min-width: 751px) and (max-width: 980px),
+  (max-height: 440px) and (min-width: 540px) and (max-width: 750px) {
+  #menu nav .tools #match-name {
+    min-width: 32px;
+    justify-content: center;
+  }
+  #menu nav .tools #match-name svg {
+    display: block;
+  }
+  #match-name b {
+    display: none;
+  }
+}
+#match-name-dialog {
+  width: min(384px, 95vw);
+  max-height: 94dvh;
+  padding: clamp(16px, 4vw, 26px);
+  background: #0d1c25;
+  color: var(--paper);
+  border: 1px solid #d5e4ee45;
+  border-radius: 8px;
+}
+#match-name-dialog::backdrop {
+  background: #020c15b8;
+}
+#match-name-dialog header,
+#match-name-dialog footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+#match-name-dialog h2 {
+  font:
+    italic 800 36px/1 Barlow,
+    sans-serif;
+  text-transform: uppercase;
+  margin: 0;
+}
+#match-name-dialog [data-close] {
+  font-size: 24px;
+  line-height: 1;
+  padding: 5px 10px;
+}
+#match-name-dialog p,
+#match-name-dialog small,
+#match-name-issue {
+  font: 500 13px/1.45 system-ui;
+  color: #c7d5de;
+}
+#match-name-dialog small {
+  letter-spacing: normal;
+  text-transform: none;
+}
+#match-name-dialog label {
+  font-size: 14px;
+  font-weight: 650;
+}
+#match-name-dialog input {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  margin: 7px 0;
+  background: #061117;
+  border: 1px solid #dae8f061;
+  border-radius: 4px;
+  font: 600 16px system-ui;
+}
+#match-name-dialog input:focus {
+  outline: 2px solid var(--bright);
+}
+#match-name-issue:not(:empty) {
+  color: #ffcc98;
+  margin-top: 8px;
+}
+#match-name-dialog footer {
+  margin-top: 19px;
+}
+#match-name-dialog footer button {
+  padding: 11px 15px;
+}
+#match-name-dialog [type='submit'] {
+  background: var(--bright);
+  color: var(--base);
+}
+@media (max-height: 394px) and (min-width: 480px) {
+  #match-name-dialog {
+    width: min(510px, 96vw);
+    padding: 12px 18px;
+  }
+  #match-name-dialog p {
+    margin-block: 8px;
+  }
+  #match-name-dialog input {
+    margin-block: 5px;
+  }
+  #match-name-dialog footer {
+    margin-top: 10px;
+  }
+}

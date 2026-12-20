@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { readFile, readdir } from 'node:fs/promises'
 import { createServer } from 'node:http'
@@ -29,9 +29,12 @@ async function gameFiles(hosted) {
     if (!file.isFile() || name.startsWith('listen')) continue
     if (
       /^[a-z0-9-]+\.(js|css|glb|png)$/.test(name) ||
+      /^pick-finish-[a-z]+\.webp$/.test(name) ||
       /^ridge-(grass|trail|granite)\.jpg$/.test(name) ||
       /^ambience-(mercato|spillway|highline)\.m4a$/.test(name) ||
-      name === 'footsteps.wav'
+      name === 'footsteps.wav' ||
+      name === 'blade-passes.wav' ||
+      name === 'wardrobe-portraits.jpg'
     )
       source.set('/' + name, 'public/' + name)
   }
@@ -78,14 +81,34 @@ async function gameFiles(hosted) {
       })
     }),
   )
-  return resources
+  // Only public game files share this directory. HTML, account settings
+  // and the WebSocket stay on the lobby URL. Derive the directory from
+  // the actual shipped bytes so a changed file always gets a fresh URL.
+  let assetPath = ''
+  if (hosted) {
+    const revision = createHash('sha256')
+    for (const path of [...resources.keys()].sort()) {
+      if (path === '/') continue
+      const asset = resources.get(path)
+      const hash = createHash('sha256').update(asset.bytes).digest('base64url')
+      asset.etag = 'W/"' + hash + '"'
+      revision.update(JSON.stringify([path, asset.type, hash]))
+    }
+    assetPath = '/assets-' + revision.digest('base64url').slice(0, 22)
+    const page = resources.get('/')
+    page.bytes = Buffer.from(
+      page.bytes.toString().replace('<head>', '<head><base href=".' + assetPath + '/" />'),
+    )
+    page.compressed = await zip(page.bytes, { level: 5 })
+  }
+  return { resources, assetPath }
 }
 
 // The tunnel connects only to this independent loopback server. A new
 // random route and an empty set of rooms are created on every launch.
 export async function startOnlineGame({ hosted = false, port = 0, host = '127.0.0.1' } = {}) {
   const prefix = hosted ? '/friends/lobby' : '/friends/' + randomBytes(21).toString('base64url')
-  const resources = await gameFiles(hosted)
+  const { resources, assetPath } = await gameFiles(hosted)
   const server = createServer((req, res) => {
     const path = req.url.split('?')[0]
     const method = req.method
@@ -104,23 +127,37 @@ export async function startOnlineGame({ hosted = false, port = 0, host = '127.0.
       return res.end()
     }
     const relative = path.startsWith(prefix + '/') ? path.slice(prefix.length) : null
-    const file = resources.get(relative)
+    const versioned = hosted && relative?.startsWith(assetPath + '/')
+    const key = versioned ? relative.slice(assetPath.length) : relative
+    const file = versioned && key === '/' ? null : resources.get(key)
     if (!file || !(method === 'GET' || method === 'HEAD')) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' })
       return res.end('This invitation is unavailable. Open the full link from your host.')
     }
-    const compressed = file.compressed && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '')
-    const data = compressed ? file.compressed : file.bytes
-    if (relative !== '/')
+    res.setHeader('Vary', 'Accept-Encoding')
+    if (versioned) res.setHeader('Cache-Control', 'private, max-age=604800, immutable')
+    else if (relative !== '/')
       res.setHeader(
         'Cache-Control',
         hosted ? 'private, no-cache' : 'private, max-age=3600, immutable',
       )
+    if (file.etag) {
+      res.setHeader('ETag', file.etag)
+      const matches = req.headers['if-none-match']?.split(',').some((value) => {
+        const tag = value.trim()
+        return tag === '*' || tag === file.etag || tag === file.etag.slice(2)
+      })
+      if (matches) {
+        res.writeHead(304)
+        return res.end()
+      }
+    }
+    const compressed = file.compressed && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '')
+    const data = compressed ? file.compressed : file.bytes
     if (compressed) res.setHeader('Content-Encoding', 'gzip')
     res.writeHead(200, {
       'Content-Type': file.type,
       'Content-Length': data.length,
-      Vary: 'Accept-Encoding',
     })
     res.end(method === 'HEAD' ? undefined : data)
   })

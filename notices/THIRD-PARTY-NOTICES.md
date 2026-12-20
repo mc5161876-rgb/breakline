@@ -32,15 +32,37 @@ The following source assets are credited under [CC0 1.0 Universal](CC0-1.0.txt).
 
 ### Characters
 
-Breakline adapts two rigged models by [Grab3D](https://grab3d.com/license/). Harbor uses [Soldier](https://grab3d.com/models/characters/soldier/?anim=walk) and Flint uses [Hiker](https://grab3d.com/models/characters/hiker/). The game versions have reduced meshes, revised skeletons, poses and materials, and Breakline gloves.
+Breakline adapts rigged models by [Grab3D](https://grab3d.com/license/). Harbor uses [Soldier](https://grab3d.com/models/characters/soldier/?anim=walk) and Flint uses [Hiker](https://grab3d.com/models/characters/hiker/). The game versions have reduced meshes, revised skeletons, poses and materials, and Breakline gloves.
+
+The Locker also uses the [CC0 character collection](https://grab3d.com/license/). The fitted models share the game skeletons. Clothing details, accessories and optional face paint are drawn by the game.
+
+| Outfits | Base models |
+|---|---|
+| Infantry and Commando | [Female Soldier](https://grab3d.com/models/characters/female-soldier/), [Soldier](https://grab3d.com/models/characters/soldier/) |
+| Football and Rapper | [Man in T-Shirt and Jeans](https://grab3d.com/models/characters/man-in-t-shirt/), [Female Athlete](https://grab3d.com/models/characters/female-athlete/), [Casual Man](https://grab3d.com/models/characters/man/), [Casual Woman](https://grab3d.com/models/characters/woman/) |
+| Swimmer and Tribe Member | [Woman Base Mesh](https://grab3d.com/models/characters/woman-base-character/), [Boxer](https://grab3d.com/models/characters/boxer/), [Man Base Mesh](https://grab3d.com/models/characters/man-base-character/) |
+| Samurai and Ninja | [Samurai](https://grab3d.com/models/characters/samurai/), [Female Knight](https://grab3d.com/models/characters/female-knight/), [Ninja](https://grab3d.com/models/characters/ninja/), [Kunoichi](https://grab3d.com/models/characters/kunoichi/) |
+| Executive and Farmer | [Businessman](https://grab3d.com/models/characters/businessman/), [Business Woman](https://grab3d.com/models/characters/business-woman/), [Farmer](https://grab3d.com/models/characters/farmer/), [Farmer Woman](https://grab3d.com/models/characters/farmer-woman/) |
+| Elf and Elf Toymaker | [Leather Armor Warrior](https://grab3d.com/models/characters/leather-armor-warrior/), [Elf](https://grab3d.com/models/characters/elf/), [Elf Toymaker](https://grab3d.com/models/characters/elf-toymaker/), [Female Mechanic](https://grab3d.com/models/characters/female-mechanic/) |
+| Santa, Mrs. Claus and Christmas Elf | [Santa Claus](https://grab3d.com/models/characters/santa-claus/), [Mrs. Claus](https://grab3d.com/models/characters/mrs-claus/), [Christmas Elf](https://grab3d.com/models/characters/christmas-elf/), [Christmas Elf Girl](https://grab3d.com/models/characters/christmas-elf-girl/) |
+| Guests | [Cyberpunk Character](https://grab3d.com/models/characters/cyberpunk-character/), [Man Base Mesh](https://grab3d.com/models/characters/man-base-character/) |
 
 ### Outdoor ambience
 
 The game uses edited and filtered stereo excerpts.
 
-- Spillway — RandomMind, [Sea and river wave sounds](https://opengameart.org/content/sea-and-river-wave-sounds), 21–97 seconds.
+- Spillway, Oil Rig and other coastal arenas — RandomMind, [Sea and river wave sounds](https://opengameart.org/content/sea-and-river-wave-sounds), 21–97 seconds.
 - Mercato — teadrinker, [wind_forest_08_strong_l_01.wav](https://freesound.org/people/teadrinker/sounds/403051/), 3–77 seconds.
 - Highline — bruno.auzet, [silent windy pine forest.wav](https://freesound.org/people/bruno.auzet/sounds/670307/), 198–276 seconds.
+
+### Blade passes, chain, water and horn
+
+Breakline layers trimmed and filtered excerpts from ten [CC0 recordings](CC0-1.0.txt) by Joseph Sardin at BigSoundBank in **blade-passes.wav**. The game mixes these with locally generated air movement.
+
+- [Sword Through the Air](https://bigsoundbank.com/sword-through-the-air-s0128.html), [Whoosh 4](https://bigsoundbank.com/whoosh-4-s1796.html), [Whoosh 10](https://bigsoundbank.com/whoosh-10-s1798.html), [Whoosh 6](https://bigsoundbank.com/whoosh-6-s1799.html), [Whoosh 7](https://bigsoundbank.com/whoosh-7-s1800.html), [Whoosh 8](https://bigsoundbank.com/whoosh-8-s1801.html)
+- [Medium chain 2](https://bigsoundbank.com/medium-chain-2-s0361.html), [Splash, small 3](https://bigsoundbank.com/splash-small-3-s1531.html), [Splash, big 1](https://bigsoundbank.com/splash-big-1-s1519.html)
+
+- [Trumpet horn for bike 1](https://bigsoundbank.com/trumpet-horn-for-bike-1-s0972.html) for the two match-end squeezes
 
 ### Movement, clothing and surface sounds
 

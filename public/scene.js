@@ -1,8 +1,15 @@
+import { eye } from './arena.js'
+import { practiceScreen } from './practice-screen.js'
+import { isEmote } from './emotes.js'
+import { followDancer, visibleToDancer } from './emote-camera.js'
 import { vaultFX } from './vault-fx.js'
 import { infectedFX } from './infected-fx.js'
 import { squad } from './squad.js'
+import { rigIndex } from './wardrobe.js'
+import { tempestMuzzle } from './tempest.js'
 import { muzzle } from './deagle.js'
 import { botVision } from './bot-vision.js'
+import { finaleStage } from './finale-stage.js'
 import { champion } from './champion.js'
 import { impactFX } from './impact-fx.js'
 import { utilityFX } from './utility-fx.js'
@@ -163,12 +170,15 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
     releasePrevious = clearMap?.(true)
     mapId = id
     shutters?.dispose()
-    shutters = id === 'vault' ? vaultFX(scene) : null
+    shutters = maps[id].boards ? vaultFX(scene, maps[id].boards, id, keep) : null
     clearMap = buildLandscape(terrain, maps[id], pilot, sun, hemi, keep)
     renderer.shadowMap.needsUpdate = true
   }
   setMap(mapId)
-  const fronts = new Map([['Deagle', muzzle.z]])
+  const fronts = new Map([
+    ['Deagle', muzzle.z],
+    ['Tempest', tempestMuzzle.z],
+  ])
   for (const name of preview?.looks ? [...preview.looks, 'Cove'] : []) {
     const body = preview.assets.props.getObjectByName(name + '_Body')
     if (body) fronts.set(name, new T.Box3().setFromObject(body).min.z)
@@ -198,7 +208,15 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
     const prop = group?.getObjectByName('RivalLooks')?.getObjectByName(name)
     if (!prop || !fronts.has(name)) return
     const gold = name === 'Deagle'
-    prop.localToWorld(glint.position.set(0, gold ? muzzle.y : 0.04, fronts.get(name) - 0.16))
+    const tempest = name === 'Tempest'
+    glint.material.color.set(tempest ? 0x84eaff : 0xffdd92)
+    prop.localToWorld(
+      glint.position.set(
+        0,
+        gold ? muzzle.y : tempest ? tempestMuzzle.y : 0.04,
+        fronts.get(name) - 0.16,
+      ),
+    )
     prop.getWorldQuaternion(glint.quaternion)
     glint.scale
       .set(0.065, 0.058, 0.13)
@@ -210,6 +228,7 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
   const markArmor = armorMarker(scene)
   let markFlag, drawInfection
   const bot = preview ? preview.assets.flint : new T.Group()
+  const maskTarget = practiceScreen(renderer)
   const opponent = preview ? preview.actor(scene, preview.assets) : avatar(scene, bot)
   function member(group, seat) {
     const draw = preview
@@ -267,11 +286,19 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
     renderer.shadowMap.needsUpdate = true
   })
   addEventListener('resize', resize)
+  let stage, self
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   let last,
     crowned = false
   return {
     view,
     setMap,
+    drawFinale:
+      preview &&
+      ((cast, pose) => {
+        stage ??= finaleStage(renderer, preview.assets)
+        stage(cast, pose)
+      }),
     surface: (player) => drawImpacts.surface(player, mapId),
     stats: () => ({ ...renderer.info.render, textures: renderer.info.memory.textures }),
     pose: () => ({ ...last, map: mapId, fov: camera.fov, aspect: camera.aspect }),
@@ -281,9 +308,22 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
       last = { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch }
       camera.position.set(p.x, p.y, p.z)
       camera.rotation.set(p.pitch, p.yaw, p.roll ?? 0, 'YXZ')
+      const dancing = !home && preview && p.hp > 0 && isEmote(p.emote)
+      let thirdPerson = false
+      if (dancing) {
+        const dancer = { ...p, y: p.y - eye, map: mapId }
+        thirdPerson = followDancer(camera, dancer, match?.boards, reduced.matches)
+        if (thirdPerson) {
+          self ??= preview.actor(scene, preview.assets, p.seat)
+          self(dancer, now)
+          other = visibleToDancer(dancer, other, match?.boards)
+          renderer.shadowMap.needsUpdate = true
+        }
+      }
+      if (!thirdPerson && self?.(null, now)) renderer.shadowMap.needsUpdate = true
       const zoom = p.zoom ?? 1
       const lens = home ? (p.fov ?? 54) : verticalField(zoom)
-      if (camera.fov !== lens) {
+      if (!thirdPerson && camera.fov !== lens) {
         camera.fov = lens
         camera.updateProjectionMatrix()
       }
@@ -303,11 +343,27 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
         inTeams = teams
       }
       if (teams) {
-        if (drawSquad(other, p, camera, now, match?.effects ?? [], match?.mode === 'infected', match?.boards))
+        if (
+          drawSquad(
+            other,
+            p,
+            camera,
+            now,
+            match?.effects ?? [],
+            match?.mode === 'infected',
+            match?.boards,
+          )
+        )
           renderer.shadowMap.needsUpdate = true
       } else {
         if (opponent(kicked(other), now)) renderer.shadowMap.needsUpdate = true
-        flash(other, other?.seat ? preview?.assets.flint : preview?.assets.rival, glint)
+        flash(
+          other,
+          rigIndex(other?.appearance?.wardrobe, other?.seat)
+            ? preview?.assets.flint
+            : preview?.assets.rival,
+          glint,
+        )
       }
       if (match?.mode === 'infected') drawInfection ??= infectedFX(scene)
       drawInfection?.(match, now)
@@ -322,17 +378,43 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
         p.seat ?? 0,
         elapsed,
         view?.releasing?.(now),
+        match?.boards,
       )
       drawImpacts(match, elapsed, p.seat ?? 0)
       renderer.clear()
-      renderer.render(match?.rangeScene ?? scene, camera)
+      const restoreTarget =
+        !home && !thirdPerson && match?.practice && !teams && other
+          ? maskTarget(
+              preview ? (other.seat ? preview.assets.flint : preview.assets.rival) : bot,
+              p,
+              other,
+            )
+          : undefined
+      // Keep the walking haze beyond the build during an aerial tour.
+      // Restore the map lighting before drawing a weapon or another view.
+      const fog = home && p.aerial ? scene.fog : null
+      const near = fog?.near,
+        far = fog?.far
+      try {
+        if (fog) {
+          fog.near = p.aerial * 0.66
+          fog.far = p.aerial * 2.3 + 21
+        }
+        renderer.render(match?.rangeScene ?? scene, camera)
+      } finally {
+        if (fog) {
+          fog.near = near
+          fog.far = far
+        }
+        restoreTarget?.()
+      }
       if (!home && match?.challenge && p.seat === 0 && other?.seat === 1 && other.hp > 0) {
         outline ??= botVision()
         outline(renderer, scene, camera, bot)
       }
       releasePrevious?.()
       releasePrevious = undefined
-      if (!home && zoom < magnification && !(p.lower >= 1)) {
+      if (!home && !dancing && zoom < magnification && !(p.lower >= 1)) {
         const lower = p.lower ?? 0
         handcam.rotation.set(lower * 0.83, 0, (p.handSide ?? 0) * lower * 0.56)
         handcam.position.y = ((p.scopeZoom ?? zoom) - 1) * 2.6

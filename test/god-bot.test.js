@@ -4,7 +4,7 @@ import { Game } from '../game.js'
 import { challenger, GodDuel } from '../god-bot.js'
 import { trace } from '../public/arena.js'
 import { challengeSummary } from '../public/challenge.js'
-import { deagleCapacity, deagleCadence, reloadTicks } from '../public/duel.js'
+import { tempestCapacity, shotTicks, reloadTicks } from '../public/duel.js'
 import { gearName, primaryChoices } from '../public/gear-names.js'
 import { damageFor } from '../public/balance.js'
 import { maps } from '../public/maps.js'
@@ -158,40 +158,44 @@ for (const map of Object.keys(maps)) {
   })
 }
 
-test('only the server can issue a Gold Deagle and its first magazine has seven rounds', () => {
+test('only the server can issue Tempest and its first magazine has 24 rounds', () => {
   const g = room()
-  assert.equal(gearName(g.appearance[1].style), 'Gold Deagle')
-  assert(!primaryChoices.includes('Deagle'))
-  g.input(0, { type: 'appearance', style: 'Deagle' })
+  assert.equal(gearName(g.appearance[1].style), 'Tempest')
+  assert(!primaryChoices.includes('Tempest'))
+  g.input(0, { type: 'appearance', style: 'Tempest' })
   assert.equal(g.appearance[0], null)
   live(g)
-  assert.equal(g.players[1].ammo, 7)
+  assert.equal(g.players[1].ammo, 24)
   assert.equal(g.players[0].ammo, g.config.capacity)
-  assert.equal(damageFor('Deagle'), 58)
-  assert.equal(damageFor('Deagle', 34, 0, false, true), 41)
+  assert.equal(damageFor('Tempest'), 37)
+  assert.equal(damageFor('Tempest', 34, 0, false, true), 28)
   g.brain = () => ({ ...still(), pitch: -1.2, fire: true })
   ticks(g, 40)
-  assert.equal(g.players[1].shot, 1)
-  assert.equal(g.players[1].lastStyle, 'Deagle')
+  assert.equal(g.players[1].shot, 10)
+  assert.equal(g.players[1].lastStyle, 'Tempest')
 })
 
-test('repeated trigger taps respect the Deagle cadence and reload', () => {
+test('a held trigger respects the alternating Tempest rails and reload', () => {
   const g = room()
   live(g)
   // Face the floor so the simulation outlasts a full counter and refill.
-  const command = (p) => ({ ...still(), pitch: -1.2, fire: p.seq % 2 === 0 })
+  const command = () => ({ ...still(), pitch: -1.2, fire: true })
   g.brain = command
-  const last = 1 + (deagleCapacity - 1) * deagleCadence
+  assert.deepEqual(
+    [0, 1, 2, 3].map((n) => shotTicks(g.config, 'Tempest', n)),
+    [3, 6, 3, 6],
+  )
+  const last = 1 + 11 * 9 + 3
   assert.ok(compare(g, command, last))
-  assert.equal(g.players[1].shot, deagleCapacity)
+  assert.equal(g.players[1].shot, tempestCapacity)
   assert.equal(g.players[1].ammo, 0)
-  const delay = reloadTicks(g.config, 'Deagle')
+  const delay = reloadTicks(g.config, 'Tempest')
   assert.equal(g.players[1].reload, delay)
   ticks(g, delay - 1)
   assert.equal(g.players[1].ammo, 0)
   ticks(g, 1)
-  assert.equal(g.players[1].shot, deagleCapacity + 1)
-  assert.equal(g.players[1].ammo, deagleCapacity - 1)
+  assert.equal(g.players[1].shot, tempestCapacity + 1)
+  assert.equal(g.players[1].ammo, tempestCapacity - 1)
   assert.equal(g.players[0].hp, 100)
 })
 

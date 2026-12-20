@@ -29,6 +29,10 @@ function contact(p, foot) {
   }
 }
 
+// Keep painted metals (including spruce green) distinct from the wood
+// finishes in land-structures. Wrapped parcels have timber boxes inside.
+const planks = new Set(['timber', 'walnut', 'pine', 'larch'])
+
 // Only a top supporting the player's feet can override the floor. Match the
 // collision cylinder at the lip of a crate, even if one boot overhangs it.
 function boxTop(map, p) {
@@ -37,10 +41,20 @@ function boxTop(map, p) {
     const dx = Math.max(0, Math.abs(p.x - b.x) - b.w / 2)
     const dz = Math.max(0, Math.abs(p.z - b.z) - b.d / 2)
     if (dx * dx + dz * dz >= radius * radius) continue
+    if (b.detail) {
+      if (b.parcel || b.ribbon || planks.has(b.material)) return 'wood'
+      if (b.walkable && b.material === 'porcelain') return 'tile'
+      if (b.walkable && b.material === 'sand') return 'concrete'
+    }
     // Mercato's wood ceiling is under a tiled bridge. Its produce bins
     // and stalls have timber frames. Highline uses plank cargo crates.
-    if (map.terrain) return ['lodge','logs','lookout','pale'].includes(b.material) ? 'wood' : 'gravel'
-    if (map.interior) return ['archive','desk','pale'].includes(b.material) ? 'wood' : 'metal'
+    if (map.terrain) {
+      if (['steel', 'iron', 'oxide', 'spruce', 'zinc'].includes(b.material)) return 'metal'
+      return b.material === 'logs' || b.material === 'pale' || planks.has(b.material)
+        ? 'wood'
+        : 'gravel'
+    }
+    if (map.interior) return ['archive', 'desk', 'pale'].includes(b.material) ? 'wood' : 'metal'
     if (map.id === 'mercato') {
       if (['pale', 'clay', 'blue'].includes(b.material)) return 'wood'
       return b.material === 'stone' ? 'concrete' : 'tile'
@@ -70,12 +84,7 @@ function station(x, z) {
   if (along >= 1.05 && along <= 23.99 && Math.abs(offset - siding.halfGauge) <= 0.0625)
     return 'metal'
   const row = Math.round((along - 9.19) / 0.63)
-  if (
-    row >= 0 &&
-    row < 24 &&
-    offset <= 2.23 / 2 &&
-    Math.abs(along - (9.19 + row * 0.63)) <= 0.083
-  )
+  if (row >= 0 && row < 24 && offset <= 2.23 / 2 && Math.abs(along - (9.19 + row * 0.63)) <= 0.083)
     return 'wood'
   return 'concrete'
 }
@@ -92,8 +101,8 @@ export function footing(mapId, p, foot) {
   const map = maps[mapId]
   if (map?.terrain) return boxTop(map, p) ?? 'gravel'
   if (mapId === 'solstice') return 'wood'
-  if (mapId === 'freighter') return boxTop(map, p) ?? 'metal'
-  if (mapId === 'flare') return boxTop(map, p) ?? (p.y>0 ? 'metal' : 'gravel')
+  if (mapId === 'freighter' || mapId === 'oilrig') return boxTop(map, p) ?? 'metal'
+  if (mapId === 'flare') return boxTop(map, p) ?? (p.y > 0 ? 'metal' : 'gravel')
   if (mapId === 'noel') return boxTop(map, p) ?? 'snow'
   if (mapId === 'hollow') return 'wood'
   if (map?.interior) return boxTop(map, p) ?? 'tile'

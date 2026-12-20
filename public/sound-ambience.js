@@ -1,7 +1,15 @@
+import { rigPhrases } from './sound-rig.js'
+
 // A shared stereo noise bed, shaped differently by each place. Slow
 // independent swells run past the loop boundary without a repeating beat.
 // Each band holds frequency, resonance, level, swell rate and depth.
 const bands = {
+  // Deep water against the pilings and a lighter wash of sea spray.
+  oilrig: [
+    [118, 0.73, 0.0093, 0.077, 0.61],
+    [424, 0.78, 0.0031, 0.139, 0.72],
+    [1895, 1.07, 0.0027, 0.118, 0.85],
+  ],
   noel: [
     [190, 1.2, 0.018, 0.075, 0.52],
     [648, 3.6, 0.013, 0.145, 0.39],
@@ -97,7 +105,7 @@ function ambienceSource(space) {
   if (space === 'canopy') return 'mercato'
   if (space === 'flare' || space === 'gallery') return 'highline'
   if (space === 'summit' || space === 'underpass') return 'highline'
-  if (space === 'freighter' || space === 'solstice') return 'spillway'
+  if (space === 'freighter' || space === 'oilrig' || space === 'solstice') return 'spillway'
   if (space === 'breakwater') return 'spillway'
   return space === 'arcade' ? 'mercato' : space
 }
@@ -119,6 +127,7 @@ function wind(context, clip, map, trim, nodes) {
   const source = context.createBufferSource()
   source.buffer = clip
   source.loop = true
+  if (map === 'oilrig') source.playbackRate.value = 0.817
   nodes.add(source)
   for (const [center, q, level, speed, depth] of bands[map]) {
     const filter = context.createBiquadFilter()
@@ -149,6 +158,13 @@ function wind(context, clip, map, trim, nodes) {
 // Close pitches beat against each other, with independent slow swells.
 // No directional cues or transients that could be mistaken for a player.
 const resonances = {
+  // A slow, uneven pump motor and the whine through the surrounding steel.
+  oilrig: [
+    [45.58, 0.00112, 0.0721, 0.24],
+    [91.66, 0.00093, 0.0833, 0.23],
+    [137.05, 0.00042, 0.179, 0.35],
+    [225.92, 0.00024, 0.069, 0.44],
+  ],
   ship: [
     [48.6, 0.00153, 0.093, 0.23],
     [97.4, 0.00104, 0.059, 0.34],
@@ -328,11 +344,13 @@ function* details(context, map) {
 
 export function ambience(context, mix) {
   let clip, playing, lastDetail
-  // A single 2.8MB stereo bed is reusable across rounds. Slice initial live
+  // A single ~2.8MB detail layer is reusable across rounds. Slice initial live
   // synthesis into short tasks. A mute or a map change cancels pending work.
   function accents(active) {
-    const { map, nodes, fade } = active
-    const work = details(context, map)
+    const { space: map, nodes, fade } = active
+    const rig = map === 'oilrig'
+    const offset = rig ? cursor : 0
+    const work = rig ? rigPhrases(context) : details(context, map)
     function render() {
       if (playing !== active || context.state === 'closed') return
       if (lastDetail?.map !== map) {
@@ -351,12 +369,16 @@ export function ambience(context, mix) {
       const source = context.createBufferSource()
       source.buffer = lastDetail.buffer
       source.loop = true
+      if (rig) source.playbackRate.value = 0.981 + 0.034 * offset
       const gain = context.createGain()
       gain.gain.value = 0
       gain.gain.setTargetAtTime(1, context.currentTime, 0.12)
       source.connect(gain).connect(fade)
       nodes.add(source)
-      source.start(0, context.currentTime % source.buffer.duration)
+      source.start(
+        0,
+        (context.currentTime + offset * source.buffer.duration) % source.buffer.duration,
+      )
     }
     render()
   }
@@ -367,9 +389,13 @@ export function ambience(context, mix) {
     if (playing?.space === space) return
     const map = ambienceSource(space)
     const now = context.currentTime
-    const level = space === 'gallery' || space === 'arcade' || space === 'underpass' ? 0.4 : 1
-    const ship = space === 'solstice' || space === 'freighter'
-    if (playing && playing.map === map && playing.ship === ship) {
+    const covered = space === 'gallery' || space === 'arcade' || space === 'underpass'
+    const level = covered ? 0.4 : space === 'oilrig' ? 0.73 : 1
+    // Sharing a recording does not imply sharing an acoustic environment.
+    // Leaving the rig must retire its birds and motors, even for another ship.
+    const profile =
+      space === 'solstice' || space === 'freighter' ? 'ship' : space === 'oilrig' ? space : map
+    if (playing && playing.map === map && playing.profile === profile) {
       playing.space = space
       playing.fade.gain.setTargetAtTime(level, now, 0.16)
       return
@@ -387,10 +413,11 @@ export function ambience(context, mix) {
     fade.gain.setTargetAtTime(level, now, 0.37)
     fade.connect(mix)
     const nodes = new Set()
-    const active = (playing = { space, map, nodes, fade, ship })
-    if (Object.hasOwn(resonances, map)) roomTones(context, map, fade, nodes)
-    if (ship) roomTones(context, 'ship', fade, nodes)
-    if (map === 'hollow' || map === 'blackout' || map === 'noel') accents(active)
+    const active = (playing = { space, map, nodes, fade, profile })
+    if (Object.hasOwn(resonances, profile)) roomTones(context, profile, fade, nodes)
+    if (profile === 'oilrig') wind(context, (clip ??= air(context)), profile, fade, nodes)
+    if (profile === 'oilrig' || map === 'hollow' || map === 'blackout' || map === 'noel')
+      accents(active)
     const ready = cached?.map === map && cached.recording
     const windNodes = new Set()
     let fallback

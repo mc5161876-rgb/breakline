@@ -14,8 +14,8 @@ const down = [0, -1, 0]
 function cast(map, x, y, z, dir, boards) {
   return trace({ map, x, y: y - eye, z }, null, dir, boards).point
 }
-export function floorBelow(map, x, y, z) {
-  return cast(map, x, y, z, down)[1]
+export function floorBelow(map, x, y, z, boards) {
+  return cast(map, x, y, z, down, boards)[1]
 }
 export function visibleFrom(e, height, x, y, z, boards) {
   const dx = x - e.x,
@@ -28,11 +28,11 @@ export function visibleFrom(e, height, x, y, z, boards) {
 }
 
 // A patch follows shallow ramps but cannot pass through a wall or between levels.
-export function onPatch(e, x, y, z) {
+export function onPatch(e, x, y, z, boards) {
   return (
     Math.abs(y - e.y) < 0.8 &&
     Math.hypot(x - e.x, z - e.z) <= e.radius &&
-    visibleFrom(e, 0.18, x, y + 0.18, z)
+    visibleFrom(e, 0.18, x, y + 0.18, z, boards)
   )
 }
 
@@ -103,10 +103,19 @@ function fly(game, e) {
     e.z = z
   }
   const contact = edge || limit <= speed * dt + 0.01
+  const sea = maps[e.map].sea
+  if (sea && e.y <= sea.level + 0.012 && e.kind === 'molotov') {
+    // Burning fuel is lost to the sea. Keep its lifetime finite and never
+    // leave an invisible patch above the moving ocean.
+    e.active = true
+    e.radius = 0
+    e.life = e.age
+    return
+  }
   if (e.kind === 'flash') {
     if (contact || e.age >= ticks(0.55)) activate(game, e)
   } else if (contact) {
-    const floor = floorBelow(e.map, e.x, e.y, e.z)
+    const floor = floorBelow(e.map, e.x, e.y, e.z, game.boards)
     if (e.y - floor <= 0.04) {
       e.y = floor
       activate(game, e)
@@ -121,11 +130,15 @@ export function advanceUtility(game, damage) {
   for (let i = game.effects.length - 1; i >= 0; i--) {
     const e = game.effects[i]
     e.age++
-    if (!e.active) fly(game, e)
-    else if (e.age >= e.life) game.effects.splice(i, 1)
+    if (!e.active) {
+      fly(game, e)
+      if (e.active && !e.radius) game.effects.splice(i, 1)
+    } else if (e.age >= e.life) game.effects.splice(i, 1)
     else if (e.kind === 'molotov' && e.age % ticks(0.25) === 0) {
       const visit = (p, seat) => {
-        if (!teammate(e, seat) && p.hp > 0 && onPatch(e, p.x, p.y, p.z)) damage(seat, 6, e.owner)
+        const friendly = game.infection ? !p.infected && seat !== e.owner : teammate(e, seat)
+        if (!friendly && p.hp > 0 && onPatch(e, p.x, p.y, p.z, game.boards))
+          damage(seat, 6, e.owner)
       }
       if (game.phase === 'live') game.players.forEach(visit)
       else if (game.practice && !game.practice.respawn) visit(game.practice.target, 'dummy')

@@ -1,0 +1,137 @@
+import * as T from './three.js'
+import { pairedBlade } from './blade-catalog.js'
+import { strikeTick, swingTicks } from './duel.js'
+
+const vector = () => new T.Vector3()
+const rotation = () => new T.Quaternion()
+const smooth = T.MathUtils.smoothstep
+
+// The exported skeleton joins each glove to the forearm. Use its real
+// grip line as the roll reference and solve the elbow on a circle around
+// the shoulder-to-grip vector. Both outfits keep their own bone lengths.
+function grip(upper, forearm, socket, side) {
+  const palm = side > 0 ? vector().set(0.009, -0.116, 0.043) : vector().set(-0.048, -0.016, -0.205)
+  palm.add(socket)
+  const a = forearm.position.length(),
+    b = palm.length()
+  const sleeve = forearm.position.clone().normalize()
+  const rail = side > 0 ? vector().set(0.056, -0.968, 0.242) : vector().set(0.225, 0.176, 0.959)
+  const x = vector(),
+    y = vector(),
+    z = vector()
+  const frame = new T.Matrix4()
+  function basis(arm, edge, out) {
+    z.copy(arm).normalize()
+    x.crossVectors(edge, z).normalize()
+    y.crossVectors(z, x)
+    return out.setFromRotationMatrix(frame.makeBasis(x, y, z))
+  }
+  const bind = basis(palm, rail, rotation()).invert()
+  const goal = vector(),
+    elbow = vector(),
+    axis = vector(),
+    turn = rotation(),
+    edge = vector()
+  const ahead = vector().set(0, 0, -1),
+    aim = rotation()
+  return (px, py, pz, dx, dy, roll = 0) => {
+    goal.set(px, py, pz).sub(upper.position)
+    const d = T.MathUtils.clamp(goal.length(), Math.abs(a - b) + 0.005, a + b - 0.032)
+    goal.setLength(d)
+    const along = (a * a - b * b + d * d) / (2 * d)
+    // Outward in the horizontal plane of the reach, not in camera
+    // space. A cross-body grip brings the elbow in front of the vest.
+    elbow.set(-side * goal.z, 0, side * goal.x).normalize()
+    elbow.y = -0.56
+    elbow.addScaledVector(goal, -goal.dot(elbow) / (d * d))
+    elbow.setLength(Math.sqrt(Math.max(0, a * a - along * along))).addScaledVector(goal, along / d)
+    axis.subVectors(goal, elbow).normalize()
+    upper.quaternion.setFromUnitVectors(sleeve, elbow.normalize())
+    // Transport the guide into the plane of the palm. Projecting a
+    // fixed blade direction could flip the wrist when the two align.
+    aim.setFromUnitVectors(ahead, axis)
+    edge
+      .set(dx, dy, 0)
+      .applyAxisAngle(ahead, side * roll)
+      .applyQuaternion(aim)
+    basis(axis, edge, forearm.quaternion)
+    forearm.quaternion.multiply(bind).premultiply(turn.copy(upper.quaternion).invert())
+  }
+}
+
+// Palm relative to the torso, then a guide for the outside edge. Each
+// paired weapon stays attached to its own forearm through both cuts.
+// prettier-ignore
+const keys=[
+  [0,.237,.233,-.425,.83,-.41],
+  [.127,.386,.421,-.329,.72,-.56],
+  [.243,.496,.649,-.202,.31,-.99],
+  [.33,.45,.673,-.307,-.32,-.83],
+  [strikeTick/swingTicks,.141,.492,-.574,-.82,-.43],
+  [.607,-.072,.316,-.494,-.84,-.47],
+  [.712,-.121,.227,-.427,-.65,-.62],
+  [.829,.007,.157,-.388,.22,-.78],
+  [.946,.189,.195,-.418,.74,-.51],
+  [1,.237,.233,-.425,.83,-.41],
+]
+// Wind the backhand across the chest with the grip in front of the vest.
+// prettier-ignore
+const returnKeys=[
+  [.237,.233,-.425,.83,-.41],
+  [.037,.459,-.454,.24,-.78],
+  [-.056,.639,-.406,-.31,-.99],
+  [-.042,.67,-.478,.32,-.83],
+  [.092,.477,-.604,.82,-.43],
+  [.268,.335,-.526,.84,-.47],
+  [.352,.234,-.427,.65,-.62],
+  [.334,.167,-.377,.41,-.76],
+  [.252,.204,-.402,.74,-.51],
+  [.237,.233,-.425,.83,-.41],
+]
+const keyTimes = keys.map((k) => k[0])
+const returnPath = new T.CubicInterpolant(keyTimes, returnKeys.flat(), 5)
+const track = new T.CubicInterpolant(
+  keyTimes,
+  keys.flatMap((k) => k.slice(1)),
+  5,
+)
+export function bladeArms(left, leftLower, right, rightLower, sockets) {
+  const first = grip(right, rightLower, sockets.get(rightLower), 1)
+  const other = grip(left, leftLower, sockets.get(leftLower), -1)
+  return (name, ring, t, reverse, walk) => {
+    const dual = pairedBlade(name),
+      chain = name === 'Undertow'
+    const high = name === 'Crescent',
+      long = name === 'Sabre' || name === 'Machete'
+    const [px, py, pz, dx, dy] = (reverse && !dual ? returnPath : track).evaluate(t)
+    const weight = smooth(t, 0, 0.219) - smooth(t, 0.753, 1)
+    const power = smooth(t, 0.148, 0.341) - smooth(t, 0.694, 0.95)
+    const lift = high ? 0.064 : long ? 0.023 : 0
+    // Roll the long reverse-grip tips outboard as the elbow closes.
+    // Orbit needs the opposite roll to clear its spinning return.
+    const guide = dual ? -1.22 : name === 'Orbit' ? (reverse ? 0.54 : 1.78) : 0
+    const roll = guide * (smooth(t, 0.414, 0.651) - smooth(t, 0.832, 0.99))
+    function arm(solve, side, moving) {
+      const swing = 0.051 * side * walk
+      if (!moving) {
+        solve(
+          side * (0.237 + 0.103 * power),
+          0.233 - 0.117 * power + swing,
+          -0.425 + 0.064 * power,
+          side * 0.83,
+          -0.41 - 0.12 * power,
+        )
+        return
+      }
+      const seat = side * (0.237 + (px - 0.237) * (chain ? 0.95 : 1))
+      const low = 0.233 + (py - 0.233) * (chain ? 0.94 : 1) + swing * (1 - weight)
+      solve(seat, low + lift * weight, pz, (ring ? 1 : -1) * side * dx, dy * (ring ? 1 : -1), roll)
+    }
+    arm(first, 1, !dual || !reverse)
+    if (dual) arm(other, -1, reverse)
+    else {
+      left.rotation.x -= 0.31 * weight
+      leftLower.rotation.z += 0.36 * weight
+    }
+  }
+}

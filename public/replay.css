@@ -31,8 +31,10 @@
 }
 #replay-view header {
   align-items: flex-start;
+  gap: 8px;
 }
 .replay-title {
+  min-width: 0;
   text-shadow: 0 2px 6px #041019;
 }
 .replay-title .eyebrow {
@@ -92,6 +94,7 @@
   z-index: 1;
 }
 #replay-close {
+  flex: none;
   background: #081924dc;
   border-color: #faffff66;
 }
@@ -114,8 +117,8 @@
   pointer-events: none;
 }
 #replay-view footer {
-  width: min(100%, 784px);
-  margin-inline: auto;
+  /* Leave the lower right clear for the charge gauge on the bot's rifle. */
+  width: min(100%, clamp(540px, 54vw, 784px));
 }
 #replay-status {
   text-align: right;
@@ -235,7 +238,7 @@
     display: none;
   }
   #replay-view #replay-close {
-    padding-inline: 10px;
+    padding-inline: 8px;
   }
   #menu #record span {
     width: 100%;
@@ -263,6 +266,11 @@
     display: block;
   }
 }
+@media (max-width: 350px) {
+  #replay-perspective button {
+    padding-inline: 6px;
+  }
+}
 @media (max-height: 425px) {
   #replay-view {
     padding: 10px 13px;
@@ -284,6 +292,48 @@
   }
   #replay-view #replay-play {
     flex-basis: 38px;
+  }
+}
+/* The gauge moves towards the centre on a phone. Dock below the POV
+   selector in portrait, keeping status messages off the seek track. */
+@media (min-height: 530px) and (max-width: 959px), (min-height: 530px) and (max-aspect-ratio: 6/5) {
+  #replay-view {
+    justify-content: flex-start;
+    gap: 12px;
+  }
+  #replay-view footer {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 6px;
+  }
+  #replay-status {
+    text-align: left;
+  }
+}
+@media (max-height: 529px) and (min-width: 481px) and (max-width: 959px) {
+  #replay-view footer {
+    width: max(342px, 55vw);
+  }
+  .replay-controls {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  #replay-state,
+  #replay-save svg {
+    display: none;
+  }
+  #replay-clock {
+    margin-inline: auto;
+    font-size: 11px;
+  }
+  #replay-view #replay-speed {
+    min-width: 48px;
+    padding-inline: 6px;
+  }
+  #replay-view #replay-save {
+    min-width: 116px;
+    font-size: 13px;
+    padding-inline: 6px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -1,4 +1,5 @@
 import * as T from './three.js'
+import { part } from './firearm-parts.js'
 
 // In glove-rig units, negative Z points along the shot. The barrel and
 // sight rib stay fixed while the cutaway slide travels around the chamber.
@@ -10,71 +11,6 @@ const gold = 0xffba45,
 const black = 0x0d0f14,
   steel = 0x2b2c34,
   blue = 0xf0e1a3
-
-// Bake each rigid part into one draw. Replays and the other player's rig
-// share these buffers, but keep their own pose while switching cameras.
-function part(name, material, design) {
-  const positions = [],
-    colors = [],
-    normals = []
-  const color = new T.Color()
-  function add(shape, tint, x, y, z) {
-    const g = shape.index ? shape.toNonIndexed() : shape
-    const { position, normal } = g.attributes
-    color.setHex(tint)
-    for (let i = 0; i < position.count; i++) {
-      positions.push(position.getX(i) + x, position.getY(i) + y, position.getZ(i) + z)
-      normals.push(normal.getX(i), normal.getY(i), normal.getZ(i))
-      // Soft edge falloff and fine brushed variation on the broad flats.
-      const v = position.getY(i) + y
-      const tintScale = 0.85 + 0.13 * Math.cos((v - 0.15) * 10)
-      colors.push(color.r * tintScale, color.g * tintScale, color.b * tintScale)
-    }
-  }
-  const box = (tint, x, y, z, w, h, d, tilt = 0) =>
-    add(new T.BoxGeometry(w, h, d).rotateX(tilt), tint, x, y, z)
-  const pin = (tint, x, y, z, r, h, side = false) =>
-    add(
-      new T.CylinderGeometry(r, r, h, 24).rotateX(Math.PI / 2).rotateY(side ? Math.PI / 2 : 0),
-      tint,
-      x,
-      y,
-      z,
-    )
-  function profile(tint, x, width, points, bevel = 0.009) {
-    const outline = new T.Shape(points.map(([z, y]) => new T.Vector2(-z, y)))
-    const g = new T.ExtrudeGeometry(outline, {
-      depth: width - 2 * bevel,
-      bevelSize: bevel,
-      bevelThickness: bevel,
-      bevelSegments: 2,
-      bevelEnabled: !!bevel,
-    })
-    g.translate(0, 0, bevel - width / 2).rotateY(Math.PI / 2)
-    add(g, tint, x, 0, 0)
-  }
-  function section(tint, front, back, outline, bevel = 0.009) {
-    const g = new T.ExtrudeGeometry(new T.Shape(outline.map(([x, y]) => new T.Vector2(x, y))), {
-      depth: back - front - 2 * bevel,
-      bevelSize: bevel,
-      bevelThickness: bevel,
-      bevelSegments: 2,
-    })
-    add(g, tint, 0, 0, front + bevel)
-  }
-  design(box, pin, profile, section)
-  const g = new T.BufferGeometry()
-  for (const [key, values] of [
-    ['position', positions],
-    ['color', colors],
-    ['normal', normals],
-  ])
-    g.setAttribute(key, new T.Float32BufferAttribute(values, 3))
-  const mesh = new T.Mesh(g, material)
-  mesh.name = name
-  mesh.castShadow = mesh.receiveShadow = true
-  return mesh
-}
 
 export function goldPistol(environment) {
   const polished = new T.MeshStandardMaterial({
@@ -468,14 +404,61 @@ export function goldPistol(environment) {
   return root
 }
 
-export function pistolAction(root, kick, ammo, dip) {
-  // The slide locks back on empty and returns when the magazine seats.
-  const open =
-    ammo === 0
-      ? 1
-      : T.MathUtils.smoothstep(kick, 0.27, 0.72) * T.MathUtils.smoothstep(1.04 - kick, 0, 0.21)
-  root.getObjectByName('Deagle_Slide').position.z = 0.415 * open
-  root.getObjectByName('Deagle_Mag').position.set(0, -1.58 * dip, 0.37 * dip)
+export function pistolAction(root, kick, ammo, dip, progress = 1) {
+  // The upper assembly travels over a fixed barrel. Release an empty
+  // slide after insertion and keep the floor plate in the support hand.
+  const heavy = root.name === 'Deagle'
+  const smooth = T.MathUtils.smoothstep
+  const locked = progress < 1 ? 1 - smooth(progress, 0.734, 0.812) : 1
+  const open = ammo === 0 ? locked : smooth(kick, 0.27, 0.72) * smooth(1.04 - kick, 0, 0.21)
+  root.getObjectByName(root.name + '_Slide').position.z = (heavy ? 0.415 : 0.323) * open
+  const mag = root.getObjectByName(root.name + '_Mag')
+  // Sweep towards the belt only once the magazine clears the grip.
+  const sweep = smooth(progress, 0.418, 0.479) - smooth(progress, 0.49, 0.544)
+  return mag.position.set(
+    -0.37 * sweep,
+    (heavy ? -1.58 : -1.24) * dip - 0.91 * sweep,
+    (heavy ? 0.37 : 0.246) * dip + 0.53 * sweep,
+  )
+}
+
+// In third person the support hand is skinned to the forearm. Keep its
+// palm cupped under the plate while preserving both original bone lengths.
+export function pistolSupport(upper, lower, socket) {
+  const palm = new T.Vector3(-0.048, -0.016, -0.205).add(socket)
+  const a = lower.position.length(),
+    b = palm.length()
+  const target = new T.Vector3(),
+    elbow = new T.Vector3(),
+    wrist = new T.Vector3()
+  const pole = new T.Vector3(),
+    axis = new T.Vector3()
+  const turn = new T.Quaternion()
+  return (plate, heavy, amount) => {
+    if (!amount || !plate) return
+    target.set(0, heavy ? -1.91 : -1.55, heavy ? 0.76 : 0.7)
+    // Evaluate in torso space before this frame's world matrix update.
+    for (let part = plate; part !== upper.parent; part = part.parent)
+      target.multiply(part.scale).applyQuaternion(part.quaternion).add(part.position)
+    target.sub(upper.position)
+    elbow.copy(lower.position).applyQuaternion(upper.quaternion)
+    wrist.copy(palm).applyQuaternion(lower.quaternion)
+    axis.copy(wrist).applyQuaternion(upper.quaternion).add(elbow).lerp(target, amount)
+    const distance = T.MathUtils.clamp(axis.length(), Math.abs(a - b) + 0.001, a + b - 0.001)
+    axis.normalize()
+    const along = (a * a - b * b + distance * distance) / (2 * distance)
+    pole
+      .copy(elbow)
+      .addScaledVector(axis, -elbow.dot(axis))
+      .setLength(Math.sqrt(Math.max(0, a * a - along * along)))
+      .addScaledVector(axis, along)
+    upper.quaternion.premultiply(turn.setFromUnitVectors(elbow.normalize(), pole.normalize()))
+    axis
+      .multiplyScalar(distance)
+      .addScaledVector(pole, -a)
+      .applyQuaternion(turn.copy(upper.quaternion).invert())
+    lower.quaternion.premultiply(turn.setFromUnitVectors(wrist.normalize(), axis.normalize()))
+  }
 }
 
 export function pistolKick(pulse) {

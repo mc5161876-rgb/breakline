@@ -1,6 +1,7 @@
 import * as T from './three.js'
 import { canvas, texture, seeded } from './land-surface.js'
 import { damask, furnishings } from './hollow-finish.js'
+import { clockwork } from './hollow-clocks.js'
 import { timberCrate } from './works-detail.js'
 
 const half = Math.PI / 2,
@@ -336,13 +337,13 @@ function stairs({ box, add }, deck, finish) {
 }
 
 function volumes({ box, rand }, b, finish) {
-  const { x, z, w, d, h } = b
-  box(x, h / 2, z, w, h, d, black, 'oak')
+  const { x, z, w, d, h, y: base } = b
+  box(x, base + h / 2, z, w, h, d, black, 'oak')
   const wide = w > d,
     n = Math.floor(h / 0.48),
     span = (wide ? w : d) - 0.14
   for (let i = 0; i <= n; i++)
-    box(x, 0.07 + ((h - 0.14) * i) / n, z, w + 0.06, 0.092, d + 0.06, oak, 'oak')
+    box(x, base + 0.07 + ((h - 0.14) * i) / n, z, w + 0.06, 0.092, d + 0.06, oak, 'oak')
   const colors = [0x903a32, 0x36504d, 0x966733, 0x332a36, 0x674938, 0xb59268]
   for (let i = 0; i < n; i++) {
     let u = -span / 2
@@ -350,7 +351,7 @@ function volumes({ box, rand }, b, finish) {
       const size = 0.105 + rand() * 0.115,
         high = 0.24 + rand() * 0.105
       const v = u + size / 2,
-        y = 0.115 + ((h - 0.14) * i) / n
+        y = base + 0.115 + ((h - 0.14) * i) / n
       const bx = wide ? x + v : x,
         bz = wide ? z : z + v,
         bw = wide ? size - 0.008 : w + 0.034,
@@ -379,17 +380,21 @@ function candle({ add }, x, y, z) {
 function mantle(k, p, side) {
   const { box, add, local, rand } = k
   const angle = side > 0 ? Math.PI : 0
-  p.panel(p.portrait, 0, 4.1, side * 6.635, 2.52, 2.95, angle)
+  // The north portrait sits between the two ranks of pipes. Keep the
+  // painted eye holes and the lights behind them in the same local frame.
+  const center = side < 0 ? 5.46 : 4.1,
+    scale = side < 0 ? 0.73 : 1
+  p.panel(p.portrait, 0, center, side * 6.635, 2.52 * scale, 2.95 * scale, angle)
   local(0, 0, side * 6.7, angle, () => {
     // Light catches two tiny vitreous beads behind the painted sockets.
     // Their depth creates real parallax as the viewer moves across the room.
-    box(0, 4.302, 0.015, 0.96, 0.41, 0.01, 0x010104)
+    box(0, center + 0.202 * scale, 0.015, 0.96 * scale, 0.41 * scale, 0.01, 0x010104)
     for (const s of sides) {
       if (side < 0)
         add(
           gem,
-          (s * 44 * 2.52) / 512,
-          4.302,
+          (s * 44 * 2.52 * scale) / 512,
+          center + 0.202 * scale,
           0.031,
           0.028,
           0.032,
@@ -409,8 +414,26 @@ function mantle(k, p, side) {
         [0.126, brass],
         [0.205, black],
       ]) {
-        box(s * (1.26 + m), 4.1, 0.08, 0.125, 3.12 + 2 * m, 0.095, color, 'oak')
-        box(0, 4.1 + s * (1.475 + m), 0.08, 2.52 + 2 * m, 0.125, 0.095, color, 'oak')
+        box(
+          s * (1.26 + m) * scale,
+          center,
+          0.08,
+          0.125 * scale,
+          (3.12 + 2 * m) * scale,
+          0.095,
+          color,
+          'oak',
+        )
+        box(
+          0,
+          center + s * (1.475 + m) * scale,
+          0.08,
+          (2.52 + 2 * m) * scale,
+          0.125 * scale,
+          0.095,
+          color,
+          'oak',
+        )
       }
       for (let i = 0; i < 4; i++) candle(k, s * (1.12 + i * 0.19), 2.155, 0.207)
     }
@@ -436,6 +459,87 @@ function mantle(k, p, side) {
     }
     for (let i = 0; i < 10; i++) box(i * 0.226 - 1.02, 0.18, 0.245, 0.029, 0.36, 0.027, black)
   })
+}
+
+function pipeOrgan(k, side) {
+  const { box, local, add } = k
+  local(side * 2.53, 4.16, -6.28, 0, () => {
+    box(0, 1.5, 0.013, 1.6, 1.5, 0.037, black, 'oak')
+    for (const t of sides) {
+      box(t * 0.81, 1.14, 0.05, 0.081, 2.28, 0.11, brass, 'steel')
+      box(t * 0.69, 0.41, 0.337, 0.087, 0.78, 0.104, oak, 'oak')
+      candle(k, t * 0.666, 0.818, 0.214)
+    }
+    // Each flue has its own speaking length and slotted lip. A pale key
+    // fronts every note, with groups of two and three sharps above.
+    for (let i = -5; i <= 5; i++) {
+      const x = i * 0.136
+      const h = 0.98 - 0.084 * Math.abs(i) + 0.21 * Math.cos(i * 1.3) ** 2
+      const finish = i % 3 === 0 ? 0xcabdb1 : brass
+      add(disk, x, 0.939 + h / 2, 0.066, 0.057, h, 0.057, finish, 'steel')
+      box(x, 1.074, 0.119, 0.065, 0.038, 0.012, black)
+      box(x, 1.113, 0.125, 0.083, 0.017, 0.014, cream)
+      add(disk, x, 0.929 + h, 0.066, 0.066, 0.044, 0.066, finish, 'steel')
+    }
+    for (let i = 0; i < 28; i++) {
+      const x = (i - 13.5) * 0.043
+      box(x, 0.812, 0.262, 0.04, 0.032, 0.205, i % 6 ? cream : 0xd8b58e)
+      if (![2, 6].includes(i % 7)) box(x + 0.0215, 0.85, 0.212, 0.029, 0.05, 0.122, black)
+    }
+    box(0, 0.64, 0.333, 1.21, 0.139, 0.034, black, 'oak')
+    for (let i = 0; i < 13; i++) box((i - 6) * 0.081, 0.64, 0.362, 0.029, 0.049, 0.031, brass)
+    for (const h of [0.935, 2.26]) box(0, h, 0.082, 1.73, 0.046, 0.126, brass, 'steel')
+  })
+}
+
+function organLoft(k) {
+  const { box, add, local } = k
+  const velvet = 0x702733
+  box(0, 4.168, -5.13, 11.61, 0.013, 1.42, velvet, 'cast')
+  for (const s of sides) {
+    pipeOrgan(k, s)
+    candle(k, s * 0.86, 5.132, -4.202)
+    box(0, 4.177, -5.13 + 0.582 * s, 11.55, 0.006, 0.021, brass)
+    box(s * 4.78, 4.167, -2.65, 1.42, 0.012, 3.55, velvet, 'cast')
+    // The low screen above the gallery stairs is also cover from the
+    // other team's vestibule. On both faces its velvet hangs below the rail.
+    local(s * 4.73, 3.865, 7.4, 0, () => {
+      for (const face of sides) {
+        for (let n = -8; n <= 8; n++) {
+          const bottom = 0.11 * Math.cos(n * 0.71)
+          box(
+            n * 0.139,
+            bottom * 0.5,
+            face * 0.39,
+            0.145,
+            1.39 - bottom,
+            0.082,
+            n % 2 ? velvet : 0x591b26,
+            'cast',
+          )
+          box(n * 0.139, bottom - 0.71, face * 0.414, 0.145, 0.036, 0.06, brass, 'steel')
+        }
+        box(0, 0.706, face * 0.42, 2.41, 0.126, 0.121, oak, 'oak')
+        box(0, 0.64, face * 0.452, 2.43, 0.025, 0.078, brass)
+      }
+    })
+  }
+  for (const [x, z, w, h] of [
+    [0, -4.14, 2.1, 0.94],
+    [-4.78, -0.58, 2.36, 0.88],
+    [4.78, -0.58, 2.36, 0.88],
+  ]) {
+    local(x, 4.16, z, 0, () => {
+      box(0, h + 0.009, -0.1, w + 0.045, 0.042, 0.28, brass, 'steel')
+      box(0, 0.122, 0.03, w, 0.083, 0.073, oak, 'oak')
+      for (let i = -2; i <= 2; i++) {
+        const a = (i * w) / 5
+        box(a, h * 0.53, 0.024, w * 0.168, h - 0.315, 0.044, black, 'oak')
+        box(a, h * 0.53, 0.048, w * 0.14, h - 0.37, 0.035, velvet, 'cast')
+        add(gem, a, h * 0.53, 0.071, 0.086, 0.171, 0.052, brass, 'steel')
+      }
+    })
+  }
 }
 
 function fixture(k) {
@@ -532,30 +636,31 @@ function vestibule(k, s) {
     add(chain, 0, 3.06, 0.143, 1.15, 1.15, 1.15, brass, 'steel')
     // A star fracture runs from the edge of the dial past the hands.
     const split = (a, b) => pipe([a[0] * s, a[1], 0.137], [b[0] * s, b[1], 0.137], 0.009, black)
-    for (const branch of [
-      [
-        [-0.86, 2.31],
-        [-0.55, 2.64],
-        [-0.26, 2.57],
-        [0.27, 2.92],
-        [0.14, 3.07],
-        [0.33, 3.35],
-        [0.41, 3.92],
-        [0.52, 4.06],
-      ],
-      [
-        [0.27, 2.92],
-        [0.36, 2.76],
-        [0.64, 2.72],
-        [0.71, 2.18],
-      ],
-      [
-        [-0.55, 2.64],
-        [-0.44, 2.96],
-        [-0.89, 3.44],
-      ],
-    ])
-      for (let i = 1; i < branch.length; i++) split(branch[i - 1], branch[i])
+    if (s > 0)
+      for (const branch of [
+        [
+          [-0.86, 2.31],
+          [-0.55, 2.64],
+          [-0.26, 2.57],
+          [0.27, 2.92],
+          [0.14, 3.07],
+          [0.33, 3.35],
+          [0.41, 3.92],
+          [0.52, 4.06],
+        ],
+        [
+          [0.27, 2.92],
+          [0.36, 2.76],
+          [0.64, 2.72],
+          [0.71, 2.18],
+        ],
+        [
+          [-0.55, 2.64],
+          [-0.44, 2.96],
+          [-0.89, 3.44],
+        ],
+      ])
+        for (let i = 1; i < branch.length; i++) split(branch[i - 1], branch[i])
     // Narrow, ragged scratches bite through the wallpaper beside the clock.
     for (let j = 0; j < 4; j++) {
       let x = s * (1.77 + j * 0.166),
@@ -570,8 +675,10 @@ function vestibule(k, s) {
         y += dy
       }
     }
-    pipe([0, 3.06, 0.161], [s * 0.58, 3.56, 0.161], 0.036, black)
-    pipe([0, 3.06, 0.17], [-s * 0.47, 3.18, 0.17], 0.044, black)
+    if (s > 0) {
+      pipe([0, 3.06, 0.161], [s * 0.58, 3.56, 0.161], 0.036, black)
+      pipe([0, 3.06, 0.17], [-s * 0.47, 3.18, 0.17], 0.044, black)
+    }
     for (const t of sides) {
       box(t * 1.4, 3.53, 0.072, 0.162, 7, 0.153, oak, 'oak')
       box(t * 1.32, 3.53, 0.13, 0.036, 7, 0.05, brass)
@@ -593,7 +700,7 @@ export function hollowScenery(k, map, scene) {
   for (const s of sides) {
     for (const x of [2, 2.13]) box(s * x, 0.01, 0, 0.045, 0.004, 13.4, brass)
     finish.rug(0, 0.008, s * 11.95, 4.5, 7.7, 0, s < 0)
-    finish.dial(s)
+    if (s > 0) finish.dial(s)
     for (const z of [0, 10.6, -10.6]) windowBay(k, p, 12 * s, z, -s * half)
     mantle(k, p, s)
     vestibule(k, s)
@@ -603,12 +710,14 @@ export function hollowScenery(k, map, scene) {
     for (const x of [2, 2.13]) box(s * x, 0.01, -11.95, 0.045, 0.004, 7.7, brass)
   }
   spill(scene)
+  clockwork(k, finish)
   fixture(k)
+  organLoft(k)
   stairs(k, map.deck, finish)
   for (const b of map.boxes) {
     const { x, z, w, d, h, material: m } = b
     if (m === 'ceiling') continue
-    if (m === 'books') {
+    if (m === 'books' || (m === 'lintel' && w < d)) {
       volumes(k, b, finish)
       continue
     }

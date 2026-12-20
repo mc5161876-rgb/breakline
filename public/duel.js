@@ -1,8 +1,20 @@
-import { direction, dt, move } from './arena.js'
+import { direction, dt, ladderAt, move } from './arena.js'
 import { spasSpread } from './balance.js'
+import {
+  emotes,
+  travelFraction,
+  griddy,
+  griddyDistance,
+  griddyGait,
+  stepEmote,
+  stopEmote,
+} from './emotes.js'
 import { advanceStride, walkScale, walkBit } from './gait.js'
+import { maps } from './maps.js'
 
 export const snapshotTicks = 2
+// One client frame may catch up only as far as the room's command queue.
+export const inputLimit = 8
 export const duelDefaults = {
   delay: 100,
   knifeBoost: 20,
@@ -31,6 +43,7 @@ export const sniperCapacity = 5
 export const handgunCapacity = 12
 export const deagleCapacity = 7
 export const deagleCadence = 18
+export const tempestCapacity = 24
 
 // The server keeps both timers running. Render only the equipped slot.
 export function equipped(p, sidearm = p.sidearm) {
@@ -51,7 +64,10 @@ export const cycleTicks = ticks(1000)
 export const burstSize = 3
 export const burstRecoveryTicks = 16
 // Rooms choose Ember's interval. Delta is one simulation step quicker.
-export function shotTicks(config, style = 'Delta') {
+export function shotTicks(config, style = 'Delta', fired = 0) {
+  // The rails discharge in quick succession, then recharge together.
+  // The server still checks the trigger, aim and obstruction on every shot.
+  if (style === 'Tempest') return fired % 2 ? 6 : 3
   if (style === 'Surge' || style === 'Swift') return 4
   if (style === 'Spas') return spasCycleTicks
   if (style === 'Deagle') return deagleCadence
@@ -59,18 +75,33 @@ export function shotTicks(config, style = 'Delta') {
   if (isSniper(style)) return cycleTicks
   return Math.max(1, ticks(config.delay) - (style === 'Delta' ? 1 : 0))
 }
-export const swingTicks = ticks(400)
+// Slow the arc through a complete windup, cut, follow-through and recovery.
+// Sample contact on the same frame for every cosmetic variant.
+export const swingTicks = 38
+export const strikeTick = 18
+export const bladeReach = 1.8
 export const finishMs = (style) => (isSniper(style) ? 400 : 0)
 export function reloadTicks(config, style) {
+  if (style === 'Tempest') return ticks(1640)
   if (style === 'Spas') return spasShellTicks
   return style === 'Deagle' ? ticks(1900) : ticks(config.reloadMs + finishMs(style))
 }
-export const finishFraction = (config, total) => (total ? Math.max(0, 1 - reloadTicks(config) / total) : 0)
+export const finishFraction = (config, total) =>
+  total ? Math.max(0, 1 - reloadTicks(config) / total) : 0
 export const spreadRadius = (degrees) => Math.tan((degrees * Math.PI) / 180)
 
 // Run this same step for local prediction, replay and the authoritative match.
 // Measure actual motion after collisions. Pushing into a wall isn't a sprint.
-export function stepPlayer(p, keys, config, knife = p.knife) {
+export function stepPlayer(p, keys, config, knife = p.knife, boards, command) {
+  if (p.emote || command?.emote) {
+    stepEmote(p, keys, knife, command)
+    const sea = maps[p.map]?.sea
+    if ((sea && p.y < sea.level) || ladderAt(p)) stopEmote(p)
+  }
+  if (command) {
+    p.sidearm = !!command.sidearm
+    p.karambit = !!command.karambit
+  }
   const multiplier = knife ? 1 + config.knifeBoost / 100 : 1
   // Lose the extra horizontal speed on the same tick as the switch, even in midair.
   if (p.knife && !knife) {
@@ -79,10 +110,33 @@ export function stepPlayer(p, keys, config, knife = p.knife) {
     p.vz *= scale
   }
   p.knife = knife
-  const { x, z } = p
-  p.walk = !!(keys & walkBit)
-  move(p, keys, config.speed * multiplier * (p.walk ? walkScale : 1))
+  const { x, z, gait } = p
+  p.walk = !p.emote && !!(keys & walkBit)
+  if (p.emote) {
+    // Drive the usual collision solver at the choreographed speed, with
+    // no boost from knives or room settings and no momentum when stopped.
+    const moveDef = emotes[p.emote]
+    const advance =
+      moveDef === griddy
+        ? 0
+        : travelFraction(moveDef, p.emoteTick) - travelFraction(moveDef, p.emoteTick - 1)
+    const forward =
+      moveDef === griddy
+        ? griddyDistance(p.emoteTick) - griddyDistance(p.emoteTick - 1)
+        : advance * moveDef.travel
+    const across = advance ? advance * moveDef.sideTravel : 0
+    const distance = across ? Math.hypot(forward, across) : Math.abs(forward)
+    const facing = p.yaw
+    if (across || forward < 0) p.yaw -= Math.atan2(across, forward)
+    const speed = distance / dt
+    p.vx = -Math.sin(p.yaw) * speed
+    p.vz = -Math.cos(p.yaw) * speed
+    move(p, 1, speed, boards)
+    p.yaw = facing
+    if (!p.on || Math.hypot(p.x - x, p.z - z) < distance - 1e-6) stopEmote(p)
+  } else move(p, keys, config.speed * multiplier * (p.walk ? walkScale : 1), boards)
   advanceStride(p, x, z)
+  if (p.emote === griddy.id) p.gait = griddyGait(gait, p.emoteTick)
   const speed = Math.hypot(p.vx, p.vz) / config.speed
   const fraction = p.on ? Math.min(1, Math.max(0, (speed - 0.12) / 0.66)) : 1.5
   const remaining = Math.min(p.bloom, 1.5 * config.bloom) - config.bloom / ticks(config.settle)

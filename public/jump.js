@@ -30,6 +30,7 @@ const motionFields = [
   'air',
   'clearance',
   'landingLoad',
+  'emoteTick',
 ]
 export function interpolateBody(out, a, b, t) {
   const spin = b.yaw - a.yaw
@@ -51,6 +52,7 @@ const ease = (start, end, value) => {
 export function jumpMotion() {
   const pose = { blend: 0, tuck: 0, landing: 0 }
   let airborne = false,
+    climbed = false,
     last,
     seat,
     gait,
@@ -78,16 +80,20 @@ export function jumpMotion() {
     if (visible && p.on === false) {
       const vy = p.vy ?? 0
       if (!airborne) {
+        climbed = false
         takeoff = reset ? -Infinity : now
         velocity = vy
       } else velocity += (vy - velocity) * (1 - Math.exp(-dt / 34))
+      if (p.climbing) climbed = true
       // Stop cycling the legs on ascent. Reach down first, then resume the stride.
       const rise = ease(0, 135, now - takeoff)
       // On a raised landing, give the leading foot time to reach the
       // support even when the descent is too short to build much speed.
       const reach = vy < 0 && p.clearance > 0 ? ease(0, 0.116, p.clearance) : 1
       pose.blend = rise * (1 - 0.52 * ease(1.6, 5, -velocity))
-      pose.tuck = rise * (1 - ease(0.55, 5.25, Math.abs(velocity))) * (0.32 + 0.68 * reach)
+      pose.tuck = p.climbing
+        ? 0
+        : rise * (1 - ease(0.55, 5.25, Math.abs(velocity))) * (0.32 + 0.68 * reach)
       pose.landing = 0
       airborne = true
     } else {
@@ -96,7 +102,12 @@ export function jumpMotion() {
         release = pose.blend
         // On a raised step the knees may still be tucked at contact.
         residual = Math.max(0, pose.tuck - 0.16)
-        impact = Math.max(ease(0.9, 4.8, -velocity), 0.86 * (p.landingLoad ?? 0))
+        // Descent on a rung is supported motion. A real fall after
+        // detaching still has the impact recorded by the movement step.
+        impact =
+          climbed && !p.landingLoad
+            ? 0
+            : Math.max(ease(0.9, 4.8, -velocity), 0.86 * (p.landingLoad ?? 0))
       }
       const elapsed = now - landed
       pose.blend = release * (1 - ease(0, 105, elapsed))

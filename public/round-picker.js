@@ -1,6 +1,14 @@
 import { gearName, primaryChoices } from './gear-names.js'
+import { paintFor } from './wardrobe.js'
 import { damageFor, quietRange, smgRange } from './balance.js'
-import { burstSize, duelDefaults, isSniper, sniperCapacity, spasCapacity, spasPellets } from './duel.js'
+import {
+  burstSize,
+  duelDefaults,
+  isSniper,
+  sniperCapacity,
+  spasCapacity,
+  spasPellets,
+} from './duel.js'
 
 const hitReference = 'Body hits assume 100 HP and no armor.'
 const categories = { Spas: 'Shotgun', Swift: 'SMG', Surge: burstSize + '-shot burst' }
@@ -29,7 +37,11 @@ function card(name) {
   return `
     <button type="button" data-pick="${name}" aria-describedby="pick-hit-reference">
       <span class="pick-type">
-        <kbd data-key="${key}"></kbd> ${category}
+        <kbd data-key="${key}"></kbd>
+        <span class="pick-labels">
+          <span>${category}</span>
+          <span class="pick-finish" hidden></span>
+        </span>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L19 7"/></svg>
       </span>
       <span class="pick-art">
@@ -39,6 +51,69 @@ function card(name) {
       <strong>${gearName(name)}</strong>
       <span class="pick-stats"><span></span><span title="${hitReference}"></span></span>
     </button>`
+}
+
+// Keep the standard images underneath until the matching print is available.
+// A slow or missing sheet must never delay the pick clock or leave an empty
+// card. Each sheet contains two primaries per row, normal then silenced.
+function finishCards(cards) {
+  const sheets = new Map()
+  function draw(button, index) {
+    const art = button.querySelector('.pick-art')
+    const { finish, quiet } = button.dataset
+    const sheet = sheets.get(finish)
+    if (!sheet?.naturalWidth) {
+      art.removeAttribute('data-painted')
+      return
+    }
+    const w = sheet.naturalWidth / 4
+    const h = sheet.naturalHeight / Math.ceil(cards.length / 2)
+    let canvas = art.querySelector('canvas')
+    if (!canvas) {
+      canvas = document.createElement('canvas')
+      canvas.width = w
+      canvas.height = h
+      canvas.setAttribute('aria-hidden', 'true')
+      art.append(canvas)
+    }
+    const column = 2 * (index % 2) + Number(quiet !== undefined)
+    const context = canvas.getContext('2d')
+    context.clearRect(0, 0, w, h)
+    context.drawImage(sheet, column * w, Math.floor(index / 2) * h, w, h, 0, 0, w, h)
+    art.setAttribute('data-painted', '')
+  }
+  return (wardrobe, style, suppressed) => {
+    for (const [index, button] of cards.entries()) {
+      const name = button.dataset.pick
+      const finish = paintFor(wardrobe, name)
+      const quiet = name !== 'Spas' && name === style && suppressed
+      if (
+        finish === (button.dataset.finish ?? 'Standard') &&
+        quiet === button.hasAttribute('data-quiet') &&
+        (finish === 'Standard' || sheets.has(finish))
+      )
+        continue
+      const label = button.querySelector('.pick-finish')
+      label.hidden = finish === 'Standard'
+      label.textContent = label.hidden ? '' : finish
+      button.toggleAttribute('data-quiet', quiet)
+      if (label.hidden) delete button.dataset.finish
+      else {
+        button.dataset.finish = finish
+        if (!sheets.has(finish)) {
+          const image = new Image()
+          sheets.set(finish, image)
+          image.onload = () => {
+            for (const [i, card] of cards.entries())
+              if (card.dataset.finish === finish) draw(card, i)
+          }
+          image.onerror = () => sheets.delete(finish)
+          image.src = './pick-finish-' + finish.toLowerCase() + '.webp'
+        }
+      }
+      draw(button, index)
+    }
+  }
 }
 
 const utilityIcons = {
@@ -124,6 +199,7 @@ export function roundPicker({ choose, toggle, confirm, hint, utility }) {
   const silencer = find('#pick-silencer')
   const use = find('#pick-confirm')
   const cards = [...root.querySelectorAll('[data-pick]')]
+  const updateFinishes = finishCards(cards)
   const slots = [...root.querySelectorAll('[data-utility-slot]')]
   for (const button of cards) button.onclick = () => choose(button.dataset.pick)
   for (const [index, slot] of slots.entries()) {
@@ -139,6 +215,7 @@ export function roundPicker({ choose, toggle, confirm, hint, utility }) {
   let last = {}
   function update({
     style,
+    wardrobe,
     suppressed = false,
     seconds,
     duration = 5,
@@ -177,6 +254,8 @@ export function roundPicker({ choose, toggle, confirm, hint, utility }) {
       silencer.setAttribute('aria-pressed', !!suppressed)
       find('.pick-state').textContent = suppressed ? 'On' : 'Off'
     }
+    if (last.wardrobe !== wardrobe || last.suppressed !== suppressed || last.style !== style)
+      updateFinishes(wardrobe, style, suppressed)
     if (last.grenades !== grenades) {
       find('.pick-utilities').hidden = !grenades
       for (const key of root.querySelectorAll('[data-key]')) {
@@ -199,9 +278,10 @@ export function roundPicker({ choose, toggle, confirm, hint, utility }) {
       last.style !== style
     ) {
       silencer.hidden = style === 'Spas'
-      find('#pick-hit-reference').textContent = style === 'Spas'
-        ? 'Reload one shell at a time. Fire to interrupt.'
-        : hitReference
+      find('#pick-hit-reference').textContent =
+        style === 'Spas'
+          ? 'Best inside 5 m. Load one shell at a time. Fire to interrupt.'
+          : hitReference
       for (const button of cards) {
         const name = button.dataset.pick
         const [count, body] = button.querySelector('.pick-stats').children
@@ -223,10 +303,11 @@ export function roundPicker({ choose, toggle, confirm, hint, utility }) {
         body.textContent = info.hits + (info.varies ? ' hits' : label)
         button.title = body.title = [hitReference, info.range].filter(Boolean).join(' ')
         if (style === 'Spas') button.removeAttribute('aria-describedby')
-        else button.setAttribute(
-          'aria-describedby',
-          'pick-hit-reference' + (name === style && info.range ? ' pick-range-reference' : ''),
-        )
+        else
+          button.setAttribute(
+            'aria-describedby',
+            'pick-hit-reference' + (name === style && info.range ? ' pick-range-reference' : ''),
+          )
         if (name !== style) continue
         const other = bodyStats(name, damage, !suppressed)
         const difference =
@@ -239,7 +320,19 @@ export function roundPicker({ choose, toggle, confirm, hint, utility }) {
         range.hidden = !info.range
       }
     }
-    last = { style, suppressed, tick, duration, mode, capacity, damage, mapName, grenades, roundSummary }
+    last = {
+      style,
+      suppressed,
+      wardrobe,
+      tick,
+      duration,
+      mode,
+      capacity,
+      damage,
+      mapName,
+      grenades,
+      roundSummary,
+    }
   }
 
   return {

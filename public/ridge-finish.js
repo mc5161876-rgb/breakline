@@ -1,6 +1,24 @@
 import * as T from './three.js'
 import { canvas, texture } from './land-surface.js'
 
+// Live play can draw the fallback surface immediately. A still capture
+// gets a single frame, so let it wait for the actual image upload first.
+const loading = new Set()
+export function ridgeImagesReady() {
+  return Promise.all(
+    Array.from(
+      loading,
+      (img) =>
+        new Promise((resolve, reject) => {
+          img.addEventListener('load', resolve, { once: true })
+          img.addEventListener('error', () => reject(new Error('Missing ' + img.src)), {
+            once: true,
+          })
+        }),
+    ),
+  )
+}
+
 // Keep a valid texture while the local photo decodes, including offline,
 // reduced-motion and test renderers. No external requests during play.
 export function ridgeMap(type) {
@@ -11,11 +29,18 @@ export function ridgeMap(type) {
   tex.name = 'ridge-' + type
   if (typeof Image !== 'undefined') {
     const img = new Image()
+    loading.add(img)
     img.decoding = 'async'
     img.onload = () => {
+      // WebGL2 allocated immutable 4 × 4 storage if play began before
+      // decoding finished. Reallocate on the next upload while keeping
+      // the same texture referenced by all shared materials.
+      tex.dispose()
       tex.image = img
       tex.needsUpdate = true
+      loading.delete(img)
     }
+    img.onerror = () => loading.delete(img)
     img.src = './' + tex.name + '.jpg'
   }
   return tex

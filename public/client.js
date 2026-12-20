@@ -1,9 +1,12 @@
+import { actionHint, drawHint } from './context-hint.js'
 import { infectionHUD } from './infection-hud.js'
 import { infectionLobby, infectionMenu } from './infection-lobby.js'
 import { flagUI } from './flag-ui.js'
 import { version as currentVersion, protocol, localPort, previousPreview } from './build.js'
 import { fallDirection, roundEnd } from './round-end.js'
 import { walkBit } from './gait.js'
+import { emotes, isEmote } from './emotes.js'
+import { danceMenu } from './dance-menu.js'
 import { interpolateBody, viewPosition } from './jump.js'
 import { squadView, occupied, alive, side, tag } from './team-view.js'
 import { remoteMotion } from './remote-motion.js'
@@ -24,6 +27,7 @@ import {
   equipped,
   handgunCapacity,
   snapshotTicks,
+  inputLimit,
   roomDefaults,
   finishFraction,
   isSniper,
@@ -32,12 +36,19 @@ import {
   swingTicks,
 } from './duel.js'
 import { matchSound } from './match-sound.js'
+import { arenaTour } from './arena-tour.js'
 import { viewsFor, overview } from './views.js'
 import { maps } from './maps.js'
 import { shotBloom, shotPulse } from './balance.js'
 import { pickSummary, roundUI, setReport } from './rounds.js'
 import { roundPicker } from './round-picker.js'
 import { primaryChoices } from './gear-names.js'
+import { cosmetics, cosmeticsKey, readCosmetics, applyCosmetics } from './cosmetics.js'
+import { finaleSeconds } from './finale.js'
+import { matchCast, finaleUI } from './finale-ui.js'
+import { installPlayerNames } from './player-names.js'
+import { bladeInput } from './blade-input.js'
+import { bladeCue } from './blade-catalog.js'
 import { characterPreview } from './watch.js'
 import { challengeReplay } from './replay.js'
 import { touchControls } from './touch.js'
@@ -48,9 +59,20 @@ const online = location.pathname.startsWith('/friends/')
 const launch = online && query.has('host-room')
 const quickStart =
   launch &&
-  !['training', 'practice', 'challenge', 'watch', 'look', 'loadout', 'crosshair', 'mouse', 'keybinds'].some(
-    (mode) => query.has(mode),
-  )
+  ![
+    'training',
+    'practice',
+    'challenge',
+    'emotes',
+    'watch',
+    'customize',
+    'look',
+    'loadout',
+    'tour',
+    'crosshair',
+    'mouse',
+    'keybinds',
+  ].some((mode) => query.has(mode))
 if (launch) {
   // Consume this launch request before opening a socket. Reloads must join
   // the reserved seat, and leaving must return to the ordinary lobby.
@@ -241,12 +263,13 @@ let dragMode = false,
 const remote = remoteMotion()
 const squad = squadView()
 let teamSize = 1
-for (const b of $('team-size').children) b.onclick = () => {
-  const size = Number(b.dataset.size)
-  if (state) send({ type: 'teamSize', teamSize: size, epoch: state.epoch })
-  else teamSize = size
-  display()
-}
+for (const b of $('team-size').children)
+  b.onclick = () => {
+    const size = Number(b.dataset.size)
+    if (state) send({ type: 'teamSize', teamSize: size, epoch: state.epoch })
+    else teamSize = size
+    display()
+  }
 const arrows = new Set()
 const held = new Set()
 // A direction can be held across the server acknowledgement for practice or a round.
@@ -259,7 +282,11 @@ let viewRecoil = 0,
   rivalKickAt = -500
 let keys = 0,
   pressed = 0,
+  emotePressed = null,
   swingPressed = false,
+  quickStrike = null,
+  breachedAt = -1000,
+  bladeHitAt = -1000,
   throwBlade = false,
   placeInsert = false,
   down = false,
@@ -279,18 +306,25 @@ let lastFrame = performance.now(),
 const send = (m) => {
   if (socket?.readyState === 1) socket.send(JSON.stringify(m))
 }
+const playerNames = installPlayerNames(send)
 const flags = flagUI(send, display)
 const outbreak = infectionLobby(query, send, display)
 const infection = infectionHUD()
-const canMove = s => s.phase === 'live' ||
-  (s.mode === 'infected' ? s.phase === 'countdown' : s.phase === 'warmup')
-const respawns = s => s?.mode === 'flag' || s?.mode === 'infected'
+const canMove = (s) =>
+  s.phase === 'live' || (s.mode === 'infected' ? s.phase === 'countdown' : s.phase === 'warmup')
+const respawns = (s) => s?.mode === 'flag' || s?.mode === 'infected'
 const rounds = roundUI(roomDefaults.goal, (goal) => {
   if (state && connected && !me) send({ type: 'settings', values: { goal } })
   else display()
 })
 const trainer = training({
-  world, scene, prefs, ctx, sound, controls, freeCursor,
+  world,
+  scene,
+  prefs,
+  ctx,
+  sound,
+  controls,
+  freeCursor,
   showHome() {
     dirty = true
     display()
@@ -311,7 +345,17 @@ const independentLives = (s) => s?.teamSize > 1 || respawns(s)
 const text = (id, v) => {
   if ($(id).textContent !== String(v)) $(id).textContent = v
 }
+const melee = bladeInput((now) => {
+  if (!scene.view?.knife || !scene.view.swing(now)) return false
+  swingPressed = true
+  sound.play('swing', { style: world.dataset.look, reverse: scene.view.swingReverse })
+  return true
+})
+// A start can still be in flight when the player moves, fires or exits.
+const emoteSent = () => state?.players[me]?.emote || pending.some((cmd) => isEmote(cmd.emote))
 const clear = () => {
+  melee.cancel()
+  endQuickStrike()
   touch.reset()
   sound.cancelInspect()
   scope.close(true)
@@ -321,11 +365,13 @@ const clear = () => {
   keys = pressed = 0
   arrows.clear()
   down = tap = swingPressed = reloadPressed = throwBlade = placeInsert = false
-  // Clear the held item for the other player before the menu or another
-  // tab takes focus and movement ticks stop.
-  if (grenade && !grenade.until && connected && state)
+  emotePressed = null
+  // Movement ticks stop in the menu. Release held gear and any emote
+  // before another tab takes focus, even if the start is still in flight.
+  if (connected && state && ((grenade && !grenade.until) || emoteSent()))
     send({
       type: 'move',
+      emote: 'stop',
       epoch: state.epoch,
       life: state.players[me].life,
       seq: ++seq,
@@ -357,7 +403,78 @@ const touch = touchControls({
     display()
   },
 })
-const watch = characterPreview({ scene, sound, close: closeWatch })
+let outfit = readCosmetics()
+if (scene.view) applyCosmetics(scene.view, outfit)
+const dances = danceMenu({
+  view: scene.view,
+  shortcut: () => hint('emote'),
+  costume: () => outfit.wardrobe,
+  close(resume, use) {
+    dirty = true
+    showLook(false)
+    display()
+    if (resume && connected && ['warmup', 'live'].includes(state?.phase)) {
+      enter()
+      // Opening the chooser already sent a stop. A fast selection can
+      // precede its acknowledgement, so a fresh selection is never a toggle.
+      if (active && use && state.players[me].hp) beginEmote()
+    } else $('open-emotes').focus({ preventScroll: true })
+  },
+})
+function beginEmote() {
+  // An accepted cut still owns the hand until recovery. Check both
+  // clocks so an in-flight command or delayed snapshot cannot hide it.
+  if (state.players[me].swing || !scene.view.beginEmote(performance.now())) return
+  melee.cancel()
+  scope.close(true)
+  sound.cancelInspect()
+  emotePressed = dances.selected.id
+}
+function openEmotes() {
+  if (
+    !scene.view ||
+    camera ||
+    picking ||
+    watch.active ||
+    replay.active ||
+    trainer.active ||
+    document.querySelector('dialog[open]') ||
+    (state && (!state.players[me].hp || !['warmup', 'live'].includes(state.phase)))
+  )
+    return
+  const resume = active
+  unlock(true)
+  display()
+  dances.open(resume)
+}
+$('open-emotes').onclick = openEmotes
+let previewButton = 'watch'
+let saveNotice = ''
+let saveTimer
+const watch = characterPreview({
+  scene,
+  sound,
+  close: closeWatch,
+  equip(value, kitsSaved) {
+    outfit = cosmetics(value)
+    clearTimeout(saveTimer)
+    saveNotice = kitsSaved ? '' : 'Couldn’t save kits. They’ll last in this tab.'
+    try {
+      localStorage.setItem(cosmeticsKey, JSON.stringify(outfit))
+    } catch {
+      saveNotice = 'Couldn’t save. Changes last in this tab only.'
+    }
+    if (saveNotice)
+      saveTimer = setTimeout(() => {
+        saveNotice = ''
+        if (!menu.hidden && $('local').hasAttribute('data-notice')) display()
+      }, 5500)
+    applyCosmetics(scene.view, outfit)
+    if (connected) send({ type: 'cosmetics', ...outfit })
+    showLook(false)
+    dirty = true
+  },
+})
 const replay = challengeReplay({ scene, world, close: closeReplay })
 function closeReplay() {
   replay.hide()
@@ -373,13 +490,30 @@ function closeWatch() {
   watch.hide()
   dirty = true
   display()
-  $('watch').focus({ preventScroll: true })
+  $(previewButton).focus({ preventScroll: true })
 }
-$('watch').onclick = () => {
-  if (!scene.view || (state && state.phase !== 'warmup')) return
-  unlock()
-  watch.open(mapId, scene.view.status().style)
-  display()
+function canPreview(button) {
+  if (!canChoose() || picking) return false
+  if (!state || state.phase === 'warmup') return true
+  // After our vote the last teammate can start the countdown at any time.
+  // Don't open a draft that could be discarded before Equip.
+  return (
+    button === 'customize' &&
+    state.phase === 'ready' &&
+    !state.challenge &&
+    !state.hunt &&
+    readyAt === null &&
+    !state.ready[me]
+  )
+}
+for (const button of ['watch', 'customize']) {
+  $(button).onclick = () => {
+    if (!canPreview(button) || document.querySelector('dialog[open]')) return
+    unlock()
+    previewButton = button
+    watch.open(mapId, scene.view.status().style, button === 'customize')
+    display()
+  }
 }
 function setMap(id) {
   if (id !== mapId) {
@@ -396,7 +530,37 @@ function setMap(id) {
   text('map-name', name)
   text('map-number', 'Map  /  ' + String(1 + Object.keys(maps).indexOf(id)).padStart(2, '0'))
   for (const b of $('maps').children) b.setAttribute('aria-pressed', b.dataset.map === id)
+  filterArenas()
   bookmarks()
+}
+
+const tour = arenaTour(scene, () => {
+  dirty = true
+  $('open-tour').focus({ preventScroll: true })
+})
+function openTour(start) {
+  if (state || socket || room || !menu.hasAttribute('data-home')) return
+  tour.open(maps[mapId], $('maps').querySelector('[aria-pressed="true"]').dataset.suggest, start)
+}
+$('open-tour').onclick = () => openTour()
+
+// Browsing suggestions never changes a room, team size or selected arena.
+function filterArenas() {
+  const size = $('arena-filter').value
+  let outside = false
+  for (const b of $('maps').children) {
+    b.hidden = !!size && b.dataset.suggest !== size
+    if (b.dataset.map === mapId) outside = b.hidden
+  }
+  $('arena-reset').hidden = !size
+  text('arena-summary', outside ? 'Selected · ' + maps[mapId].name : 'Any team size works')
+  $('arena-guide').toggleAttribute('data-filtered', !!size)
+}
+$('arena-filter').onchange = filterArenas
+$('arena-reset').onclick = () => {
+  $('arena-filter').value = ''
+  filterArenas()
+  $('arena-filter').focus()
 }
 for (const b of $('maps').children)
   b.onclick = () => {
@@ -430,6 +594,7 @@ const picker = roundPicker({
 function pickerModel() {
   return {
     ...scene.view.status(),
+    wardrobe: outfit.wardrobe,
     round: state?.round,
     roundSummary: pickSummary(state, me),
     seconds: state?.phase === 'countdown' ? state.left : null,
@@ -468,6 +633,7 @@ function openPicker() {
     dragMode = true
     clickToLook = false
     scope.close(true)
+    melee.cancel()
     down = tap = swingPressed = reloadPressed = throwBlade = placeInsert = false
     if (document.pointerLockElement) document.exitPointerLock()
   }
@@ -500,6 +666,10 @@ function toggleSilencer() {
 }
 $('open-loadout').onclick = openPicker
 function unlock(keepVote = false) {
+  if (dances.active) {
+    dances.dismiss()
+    dirty = true
+  }
   replay.hide()
   picking = false
   picker.hide()
@@ -521,6 +691,13 @@ function unlock(keepVote = false) {
 let ending = null
 let dummyFall = null
 let revealResults
+function finishRecap() {
+  clearTimeout(revealResults)
+  if (ending) ending.show = false
+  curtain.hide()
+  display()
+}
+const curtain = finaleUI(scene, sound, finishRecap)
 function display() {
   if (trainer.active) return
   const s = state,
@@ -529,13 +706,20 @@ function display() {
   const headshot = s?.mode !== 'flag' && s?.players.some((p) => p.fatal?.zone === 'head')
   const showing =
     !!ending?.show && (active || phase === 'match') && connected && !watch.active && !replay.active
+  if (!showing) curtain.hide()
   const inLobby = phase === 'ready' || phase === 'match'
   const voted = inLobby && s.ready[me]
-  const playing = showing || (!!s && (active || camera) && connected && !inLobby && phase !== 'paused')
+  const playing =
+    showing || (!!s && (active || camera) && connected && !inLobby && phase !== 'paused')
   menu.hidden = playing || watch.active || replay.active || picking
   $('maps').hidden = !((!state && !socket && !room && !dead) || (connected && waiting && me === 0))
-  $('kit-actions').hidden = !canChoose()
-  $('watch').hidden = !!s && !waiting
+  const canDance =
+    scene.view && (!s || (s.players[me].hp && ['warmup', 'live'].includes(phase))) && !dead
+  $('kit-actions').hidden = !canChoose() && !canDance
+  $('open-loadout').hidden = !canChoose()
+  $('open-emotes').hidden = !canDance
+  $('watch').hidden = !canPreview('watch')
+  $('customize').hidden = !canPreview('customize')
   const onStart = !s && !socket && !room && !dead
   const teams = s?.teamSize > 1
   const team = me % 2
@@ -550,7 +734,8 @@ function display() {
   rounds.update(s, me, chooseGoal)
   $('team-size').hidden = !chooseGoal
   if (!$('team-size').hidden)
-    for (const b of $('team-size').children) b.setAttribute('aria-pressed', Number(b.dataset.size) === teamSize)
+    for (const b of $('team-size').children)
+      b.setAttribute('aria-pressed', Number(b.dataset.size) === teamSize)
   if (teams && !hostAlone) $('maps').hidden = true
   $('training').hidden = !onStart
   $('training-tab').hidden = !(hostAlone && connected && !s.practice)
@@ -559,7 +744,9 @@ function display() {
   $('record').hidden = !s?.challenge || phase !== 'match'
   $('open-replay').hidden = !connected || !finishedFrame || !replay.available
   $('utility-rule').hidden = $('kit-actions').hidden || phase === 'countdown' || !!s?.challenge
-  $('arena-label').hidden = infected || $('maps').hidden
+  $('open-tour').hidden = !onStart
+  $('arena-guide').hidden = $('maps').hidden
+  $('arena-label').hidden = !chooseGoal || $('maps').hidden
   $('arena-heading').hidden = $('maps').hidden && $('utility-rule').hidden
   menu.toggleAttribute('data-home', onStart)
   menu.toggleAttribute('data-bot', !!s?.challenge)
@@ -584,9 +771,16 @@ function display() {
   $('hud').toggleAttribute('data-out', !!out)
   if (out) {
     $('aim').hidden = true
-    text('spectating', squad.watching == null ? 'Eliminated' : 'Spectating  ·  ' + tag(squad.watching))
+    text(
+      'spectating',
+      squad.watching == null ? 'Eliminated' : 'Spectating  ·  ' + tag(squad.watching),
+    )
   }
-  touch.show(!$('hud').hidden && !showing && !out, !!camera, s?.practice)
+  touch.show(
+    !$('hud').hidden && !showing && !out,
+    !!camera,
+    s?.players[me]?.emote ? null : s?.practice,
+  )
   menu.classList.toggle('room', !!s || !!room)
   $('extras').hidden = !s || !connected || !!s.challenge
   $('leave').hidden = !s || !connected
@@ -599,10 +793,18 @@ function display() {
     type = (online ? 'Online ' : 'Private ') + sizeName,
     sub = 'Choose an arena and invite a friend, or practice solo.',
     button = 'Create room'
-  const canPractice = !infected && !dead && !teams && (s?.mode ?? flags.mode(mapId)) !== 'flag' &&
+  const canPractice =
+    !infected &&
+    !dead &&
+    !teams &&
+    (s?.mode ?? flags.mode(mapId)) !== 'flag' &&
     ((!socket && !room) || (waiting && connected))
   $('practice').hidden = !canPractice
-  $('practice').lastElementChild.textContent = s?.practice ? 'End practice' : onStart ? 'Free practice' : 'Practice solo'
+  $('practice').lastElementChild.textContent = s?.practice
+    ? 'End practice'
+    : onStart
+      ? 'Free practice'
+      : 'Practice solo'
   const practiceKey = $('practice').querySelector('kbd')
   let localText =
     (practiceKey.hidden
@@ -723,23 +925,56 @@ function display() {
       const count = occupied(s)
       const total = s.players.length
       const votes = s.ready.filter(Boolean).length
-      type = sizeName + '  /  ' + tag(me) + '  /  ' + maps[mapId].name +
+      type =
+        sizeName +
+        '  /  ' +
+        tag(me) +
+        '  /  ' +
+        maps[mapId].name +
         (chooseGoal ? '' : '  /  First to ' + s.config.goal)
       if (waiting) {
         title = 'Room open'
-        sub = count + ' of ' + total + ' connected. ' + (local ? 'This invite works on this computer only.' : 'Share this link with the other players.')
+        sub =
+          count +
+          ' of ' +
+          total +
+          ' connected. ' +
+          (local
+            ? 'This invite works on this computer only.'
+            : 'Share this link with the other players.')
         localText = warning || 'Players alternate between Alpha and Bravo as they join.'
       }
       if (phase === 'ready' || phase === 'match') {
         const final = phase === 'match'
         const full = count === total
         const score = s.scores[team] + ' – ' + s.scores[1 - team]
-        title = final ? (s.winner === team ? 'Team victory' : 'Team defeat') : voted ? 'You’re ready' : total + ' connected'
-        sub = (final ? 'Final score  ' + score : 'First to ' + s.config.goal) +
-          '  ·  ' + votes + ' of ' + total + (final ? ' voted for rematch' : ' ready')
-        button = !full ? 'Player offline' : voted ? 'Waiting for team' : final ? 'Rematch' : 'Ready up'
+        title = final
+          ? s.winner === team
+            ? 'Team victory'
+            : 'Team defeat'
+          : voted
+            ? 'You’re ready'
+            : total + ' connected'
+        sub =
+          (final ? 'Final score  ' + score : 'First to ' + s.config.goal) +
+          '  ·  ' +
+          votes +
+          ' of ' +
+          total +
+          (final ? ' voted for rematch' : ' ready')
+        button = !full
+          ? 'Player offline'
+          : voted
+            ? 'Waiting for team'
+            : final
+              ? 'Rematch'
+              : 'Ready up'
         $('action').disabled = voted || !full
-        localText = warning || (full ? 'You’re ' + tag(me) + '. Teammates have numbered markers.' : 'Disconnected seats are reserved for 60 seconds.')
+        localText =
+          warning ||
+          (full
+            ? 'You’re ' + tag(me) + '. Teammates have numbered markers.'
+            : 'Disconnected seats are reserved for 60 seconds.')
       }
     } else if (phase === 'ready') {
       title = voted ? 'You’re ready' : 'Two connected'
@@ -786,8 +1021,6 @@ function display() {
       ' reload'
     type = 'Visual preview  /  ' + gearName(scene.view.status().style)
   }
-  if (!baseline && !query.has('classic') && !preview)
-    localText = 'Visual preview unavailable. Using the original models.'
   if (s?.challenge && connected) {
     type = maps[mapId].name + '   /   God Bot'
     $('invite').hidden = true
@@ -795,7 +1028,7 @@ function display() {
     localText = ''
     if (phase === 'ready') {
       title = 'God Bot'
-      sub = 'One life. 45 seconds. No grenades. Stripes show where cover blocks your shots.'
+      sub = 'One life. 45 seconds. No grenades. Break sight between Tempest volleys.'
       button = 'Start challenge'
     } else if (phase === 'match') {
       const report = challengeSummary(s)
@@ -808,7 +1041,8 @@ function display() {
       sub = 'The challenge starts in ' + s.left + ' seconds.'
     } else {
       title = 'God Bot'
-      sub = 'The clock keeps running while the menu is open. Stripes show where cover blocks your shots.'
+      sub =
+        'The clock keeps running while the menu is open. Stripes show where cover blocks your shots.'
     }
   }
   if (s?.hunt && connected) {
@@ -831,7 +1065,7 @@ function display() {
   }
   if (infected && onStart) {
     title = 'Infected'
-    type = (online ? 'Online' : 'Private') + '  /  ' + (2 * outbreak.size) + ' players'
+    type = (online ? 'Online' : 'Private') + '  /  ' + 2 * outbreak.size + ' players'
     localText = ''
     button = 'Create infected room'
   } else if (s?.infection && connected) {
@@ -840,11 +1074,18 @@ function display() {
     $('action').disabled = !!menuState.disabled
   }
   $('sub').hidden = onStart
-  $('local').hidden = !localText || (onStart && !!preview)
+  const notice =
+    onStart || (connected && (waiting || phase === 'ready') && !voted)
+      ? !baseline && !query.has('classic') && !preview
+        ? 'Using original models. Locker unavailable.'
+        : saveNotice
+      : ''
+  $('local').hidden = !notice && (!localText || (onStart && !!preview))
+  $('local').toggleAttribute('data-notice', !!notice)
   text('match-kind', type)
   text('title', title)
   text('sub', sub)
-  text('local', localText)
+  text('local', notice || localText)
   $('action').firstElementChild.textContent = button
   $('action').lastElementChild.hidden = $('action').disabled
   const updateFlags = () => {
@@ -854,7 +1095,16 @@ function display() {
   if (!playing) return updateFlags()
   const practice = s.practice && !camera ? s.practice : null
   text('mine-label', practice ? 'Hits' : teams ? side(team) + ' · ' + alive(s, team) : 'You')
-  text('other-label', practice ? 'Downs' : teams ? side(1 - team) + ' · ' + alive(s, 1 - team) : s.challenge ? 'God Bot' : 'Rival')
+  text(
+    'other-label',
+    practice
+      ? 'Downs'
+      : teams
+        ? side(1 - team) + ' · ' + alive(s, 1 - team)
+        : s.challenge
+          ? 'God Bot'
+          : 'Rival',
+  )
   text('mine', practice ? practice.hits : s.scores[team])
   text('theirs', practice ? practice.downs : s.scores[1 - team])
   text('round', teams ? tag(me) : waiting ? 'Solo' : s.challenge ? 'One life' : 'Round ' + s.round)
@@ -989,7 +1239,9 @@ function protectMatch(s) {
 }
 function forgetSeat() {
   if (!room) return
-  try { sessionStorage.removeItem(room) } catch {}
+  try {
+    sessionStorage.removeItem(room)
+  } catch {}
   const entry = { ...history.state }
   delete entry.seat
   history.replaceState(entry, '', location.href)
@@ -1004,7 +1256,12 @@ function home() {
   socket?.close()
   if (state?.hunt)
     return location.replace(
-      location.pathname + '?map=' + mapId + '&training=' + state.hunt.mode + (freeCursor.checked ? '&free' : ''),
+      location.pathname +
+        '?map=' +
+        mapId +
+        '&training=' +
+        state.hunt.mode +
+        (freeCursor.checked ? '&free' : ''),
     )
   if (state?.challenge)
     return location.replace(
@@ -1026,9 +1283,19 @@ function connect(create = false) {
       create
         ? {
             type: 'create',
-            teamSize: challengeRequested || startPractice ? 1 : outbreak.selected ? outbreak.size : teamSize,
+            teamSize:
+              challengeRequested || startPractice
+                ? 1
+                : outbreak.selected
+                  ? outbreak.size
+                  : teamSize,
             map: mapId,
-            mode: challengeRequested || startPractice || huntRequested ? undefined : outbreak.selected ? 'infected' : flags.mode(mapId),
+            mode:
+              challengeRequested || startPractice || huntRequested
+                ? undefined
+                : outbreak.selected
+                  ? 'infected'
+                  : flags.mode(mapId),
             challenge: challengeRequested,
             goal: huntRequested || challengeRequested || startPractice ? undefined : rounds.goal,
             ...huntRequested,
@@ -1044,11 +1311,18 @@ function connect(create = false) {
       room = m.id
       me = m.i
       connected = true
-      if (create && !outbreak.selected && !challengeRequested && !huntRequested && grenadeRule.checked)
+      if (
+        create &&
+        !outbreak.selected &&
+        !challengeRequested &&
+        !huntRequested &&
+        grenadeRule.checked
+      )
         send({ type: 'settings', values: { grenades: true } })
       pending = []
       if (scene.view) {
         scene.view.setSeat(me)
+        send({ type: 'cosmetics', ...outfit })
         showLook()
       }
       retrySeatUntil = 0
@@ -1119,8 +1393,19 @@ function update(m, firstSnapshot) {
     arrived = performance.now()
   const watching = squad.watching
   const newLife = respawns(m) && old?.epoch === m.epoch && old.players[me].life !== p.life
-  if (independentLives(m))
-    squad.observe(m, me, arrived, firstSnapshot, yaw, pitch)
+  // Hand the screen back to the match before deciding whether to show a
+  // kill, a team spectator or the next picker. Never save the hovered move
+  // or request pointer lock without a fresh user gesture.
+  if (dances.active && (!p.hp || newLife || !['warmup', 'live'].includes(m.phase))) {
+    if (dances.dismiss()) {
+      dragMode = active = true
+      clickToLook = !touch.enabled && !freeCursor.checked
+      world.focus({ preventScroll: true })
+    }
+    dirty = true
+  }
+  if (!p.hp || newLife || old?.phase !== m.phase || old?.epoch !== m.epoch) emotePressed = null
+  if (independentLives(m)) squad.observe(m, me, arrived, firstSnapshot, yaw, pitch)
   replay.observe(m)
   sound.update(m, firstSnapshot ? null : old, me)
   if (m.practice?.target.hp === 0) {
@@ -1150,19 +1435,18 @@ function update(m, firstSnapshot) {
       const won = m.winner === me % 2
       const stage = m.phase === 'match' ? 'Match' : 'Round'
       ending.report.title = m.winner < 0 ? 'Draw' : stage + (won ? ' won' : ' lost')
-      ending.report.detail = m.winner < 0 ? 'Time up · Equal health' : 'Time up · Most health remaining'
+      ending.report.detail =
+        m.winner < 0 ? 'Time up · Equal health' : 'Time up · Most health remaining'
     } else if (m.teamSize > 1 && !respawns(m)) {
       ending.report.title = m.winner < 0 ? 'Draw' : side(m.winner) + ' wins'
-      ending.report.detail = m.scores[me % 2] + ' – ' + m.scores[1 - me % 2] + '  ·  ' + tag(me)
+      ending.report.detail = m.scores[me % 2] + ' – ' + m.scores[1 - (me % 2)] + '  ·  ' + tag(me)
     }
     ending.show = true
     pending = []
     previousStep = null
     if (m.phase === 'match') {
-      revealResults = setTimeout(() => {
-        if (ending) ending.show = false
-        display()
-      }, 2150)
+      if (scene.drawFinale) ending.cast = matchCast(m, old, me)
+      revealResults = setTimeout(finishRecap, ending.cast ? 1000 * finaleSeconds : 2150)
     }
   } else if (ending && !m.hunt && !m.online.every(Boolean)) {
     ending.show = false
@@ -1180,7 +1464,9 @@ function update(m, firstSnapshot) {
     scope.close(true)
     viewRecoil = viewRecoilYaw = 0
     rivalKickAt = -500
-    kickAt = hurtAt = hitAt = -500
+    kickAt = hurtAt = hitAt = breachedAt = bladeHitAt = -1000
+    melee.cancel(true)
+    endQuickStrike()
     scene.view?.cancelGesture()
     // A refreshed solo browser can return to a seat with hours of acknowledged input.
     seq = p.seq
@@ -1203,7 +1489,25 @@ function update(m, firstSnapshot) {
     previousStep = null
     // A practice reset can happen while exploring. Keep the current cursor
     // and held directions, including any pressed before the room opened.
-    if (!newLife && m.phase !== 'countdown' && !(startPractice && m.phase === 'warmup')) unlock()
+    // A friend filling the room needn't throw away the host's unfinished
+    // Locker draft. A departure, reconnect or mode change still closes it.
+    const keepLocker =
+      watch.active &&
+      previewButton === 'customize' &&
+      !firstSnapshot &&
+      old?.phase === 'warmup' &&
+      m.phase === 'ready' &&
+      !m.ready[me] &&
+      !m.infection &&
+      !m.hunt &&
+      !m.challenge
+    if (
+      !newLife &&
+      !keepLocker &&
+      m.phase !== 'countdown' &&
+      !(startPractice && m.phase === 'warmup')
+    )
+      unlock()
     warning = ''
   } else {
     // A confirmed pulse may already be one simulation tick old by the
@@ -1213,6 +1517,8 @@ function update(m, firstSnapshot) {
       rivalKickAt = arrived - (rival.shotAge ?? 0) * dt * 1000
     prior = old.practice?.target ?? old.players[me ^ 1]
     if (p.hp < old.players[me].hp || p.armor < old.players[me].armor) hurtAt = performance.now()
+    if (p.bladeHits > (old.players[me].bladeHits ?? 0)) hitAt = bladeHitAt = arrived
+    if (p.breaches > (old.players[me].breaches ?? 0)) breachedAt = arrived
     if (p.shot > old.players[me].shot && p.impact) {
       kickAt = arrived - (p.shotAge ?? 0) * dt * 1000
       point = p.impact.point
@@ -1244,6 +1550,7 @@ function update(m, firstSnapshot) {
     scope.close(true)
   }
   state = m
+  playerNames.update(m, me)
   if (scene.view && m.infection) {
     const changed = old?.epoch !== m.epoch || old?.players[me]?.infected !== p.infected
     if (changed || newLife || firstSnapshot) {
@@ -1252,8 +1559,11 @@ function update(m, firstSnapshot) {
       scene.view.select(m.appearance[me].style, false)
       equipSlot(p.infected ? 2 : 0, false)
       showLook(false)
-    } else if (p.throwKnife !== old.players[me].throwKnife ||
-               !!p.insert !== !!old.players[me].insert || p.insertUsed !== old.players[me].insertUsed) {
+    } else if (
+      p.throwKnife !== old.players[me].throwKnife ||
+      !!p.insert !== !!old.players[me].insert ||
+      p.insertUsed !== old.players[me].insertUsed
+    ) {
       showLook(false)
     }
   } else if (scene.view && old?.infection) {
@@ -1318,14 +1628,20 @@ function update(m, firstSnapshot) {
     down = tap = swingPressed = reloadPressed = throwBlade = placeInsert = false
     enter()
   }
-  if (scene.view && (old?.phase !== m.phase || m.config.knifeBoost !== old?.config.knifeBoost))
+  if (
+    scene.view &&
+    (old?.phase !== m.phase ||
+      m.config.knifeBoost !== old?.config.knifeBoost ||
+      old?.players[me]?.emote !== p.emote)
+  )
     showLook(false)
   seq = Math.max(seq, p.seq)
   pending = pending.filter((cmd) => cmd.seq > p.seq)
   pose = { ...p }
   for (const cmd of pending) {
     pose.yaw = cmd.yaw
-    stepPlayer(pose, cmd.k, m.config, cmd.knife)
+    pose.pitch = cmd.pitch
+    stepPlayer(pose, cmd.k, m.config, cmd.knife, m.boards, cmd)
   }
   if (
     // Reconnecting to a completed challenge can return the exact same snapshot.
@@ -1336,13 +1652,17 @@ function update(m, firstSnapshot) {
     old?.phase !== m.phase ||
     old?.left !== m.left ||
     old?.players[me].hp !== p.hp ||
-    (m.infection && m.players.some((v, i) =>
-      v.infected !== old?.players[i]?.infected || v.points !== old?.players[i]?.points)) ||
+    (m.infection &&
+      m.players.some(
+        (v, i) => v.infected !== old?.players[i]?.infected || v.points !== old?.players[i]?.points,
+      )) ||
     old?.mode !== m.mode ||
     newLife ||
     old?.scores[0] !== m.scores[0] ||
     old?.scores[1] !== m.scores[1] ||
-    (m.teamSize > 1 && (watching !== squad.watching || m.players.some((v,i) => !!v.hp !== !!old?.players[i]?.hp))) ||
+    (m.teamSize > 1 &&
+      (watching !== squad.watching ||
+        m.players.some((v, i) => !!v.hp !== !!old?.players[i]?.hp))) ||
     old?.ready.join() !== m.ready.join() ||
     m.next.grenades !== old?.next.grenades ||
     m.config.goal !== old?.config.goal ||
@@ -1356,6 +1676,7 @@ function enter() {
   // Keep the menu and cursor available until the server confirms both votes.
   if (state.phase === 'ready' || state.phase === 'match') {
     readyAt = performance.now()
+    $('customize').hidden = true
     send({ type: 'ready', epoch: state.epoch })
     return
   }
@@ -1557,6 +1878,7 @@ function slot() {
   return scene.view.knife ? 2 : scene.view.sidearm ? 1 : 0
 }
 function clearTrigger() {
+  melee.cancel()
   down = tap = swingPressed = reloadPressed = throwBlade = placeInsert = false
   for (const code of controls.slots('fire')) held.delete(code)
   held.delete('Touch:fire')
@@ -1592,7 +1914,14 @@ function equipUtility(index) {
   sound.play('equip')
   utilityChanged()
 }
+function endQuickStrike() {
+  if (!quickStrike) return
+  const { back } = quickStrike
+  quickStrike = null
+  if (scene.view?.knife) equipSlot(back)
+}
 function equipSlot(next, curved = scene.view.karambit) {
+  quickStrike = null
   if (grenade?.until) return
   cancelUtility()
   const prev = slot()
@@ -1602,11 +1931,12 @@ function equipSlot(next, curved = scene.view.karambit) {
   else if (next === 1) scene.view.setSidearm(true)
   else if (prev === 2) scene.view.setKnife(false, performance.now(), curved)
   else scene.view.setSidearm(false)
-  if (active || camera) sound.play(next === 2 ? 'knife' : 'equip')
   showLook(false)
+  if (active || camera) sound.play(next === 2 ? 'knife' : 'equip', { style: world.dataset.look })
 }
 function showLook(sync = true) {
-  const { style, suppressed, character, knife, karambit, sidearm } = scene.view.status()
+  const { style, suppressed, character, knife, karambit, sidearm, blade, ring } =
+    scene.view.status()
   world.dataset.character = character
   if (sync && !state?.infection) {
     if (connected) send({ type: 'appearance', style, suppressed })
@@ -1614,37 +1944,54 @@ function showLook(sync = true) {
   }
   text('current-pick', gearName(style) + (suppressed ? ' · Silenced' : ''))
   if (picking) picker.update(pickerModel())
-  world.dataset.look = knife ? (karambit ? 'Karambit' : 'Knife') : sidearm ? 'Cove' : style
+  world.dataset.look = knife ? (karambit ? ring : blade) : sidearm ? 'Cove' : style
   world.dataset.primary = style
   world.dataset.end = String(+(suppressed && !knife))
+  const dancing = isEmote(state?.players[me]?.emote)
+  const currentEmote = dancing ? emotes[state.players[me].emote] : dances.selected
+  const canEmote = state?.phase === 'warmup' || state?.phase === 'live'
+  // The extra rows below the clock would cover the dancer on short screens.
+  $('input-help').hidden = dancing
+  $('notice').hidden = dancing && !state?.hunt
   if (touch.enabled)
     touch.gear(
       gearName(world.dataset.look),
       knife,
       !sidearm && !knife && isSniper(style),
-      knife ? (karambit ? 'primary' : 'karambit') : sidearm ? state?.infection ? 'primary' : 'knife' : 'handgun',
+      knife
+        ? karambit
+          ? 'primary'
+          : 'karambit'
+        : sidearm
+          ? state?.infection
+            ? 'primary'
+            : 'knife'
+          : 'handgun',
       grenade,
       !!state?.players[me]?.infected,
+      canEmote && { name: currentEmote.name, active: dancing },
     )
   const heading = knife
     ? world.dataset.look + '   /   +' + state.config.knifeBoost + '% run speed'
     : style === 'Spas'
-      ? sidearm ? gearName('Cove') + '  /  Handgun' : 'SPAS-12  /  Pump action'
+      ? sidearm
+        ? gearName('Cove') + '  /  Handgun'
+        : 'SPAS-12  /  Pump action'
       : gearName(world.dataset.look) +
-      '  /  ' +
-      (sidearm
-        ? 'Handgun'
-        : isSniper(style)
-          ? 'Bolt action'
-          : style === 'Surge'
-            ? '3-shot burst'
-            : style === 'Swift'
-              ? 'SMG'
-              : 'Auto') +
-      '  ·  ' +
-      hint('suppressor') +
-      ' Silencer ' +
-      (suppressed ? 'on' : 'off')
+        '  /  ' +
+        (sidearm
+          ? 'Handgun'
+          : isSniper(style)
+            ? 'Bolt action'
+            : style === 'Surge'
+              ? '3-shot burst'
+              : style === 'Swift'
+                ? 'SMG'
+                : 'Auto') +
+        '  ·  ' +
+        hint('suppressor') +
+        ' Silencer ' +
+        (suppressed ? 'on' : 'off')
   const action = knife
     ? hint('swap') +
       ' ' +
@@ -1652,24 +1999,62 @@ function showLook(sync = true) {
       '   ·   ' +
       hint('fire') +
       ' Swing  ·  ' +
-      hint('karambit') +
-      ' Karambit'
+      hint(karambit ? 'knife' : 'karambit') +
+      ' ' +
+      (karambit ? blade : ring)
     : hint('reload') +
       (style === 'Spas' && !sidearm ? ' Load shells' : ' Reload') +
       (!sidearm && isSniper(style) ? '   ·   ' + controls.hints('zoom') + ' 3× zoom' : '')
   const tools =
-    hint('primary') + ' Primary   ' + hint('handgun') + ' Glock   ' + hint('knife') + ' Knife'
+    hint('primary') + ' Primary   ' + hint('handgun') + ' Glock   ' + hint('knife') + ' ' + blade
   const pickHint = canChoose() ? '   ·   ' + hint('loadout') + ' Loadout' : ''
-  if (state?.players[me]?.infected) {
+  const emoteHint =
+    canEmote && hint('emote') !== '—'
+      ? '  ·  ' +
+        hint('emote') +
+        ' ' +
+        currentEmote.name +
+        (hint('emoteMenu') !== '—' ? '  ·  ' + hint('emoteMenu') + ' Emotes' : '')
+      : ''
+  if (dancing) {
+    text('look', currentEmote.name + '\n' + hint('emote') + ' Stop  ·  Look to steer')
+  } else if (state?.players[me]?.infected) {
     const p = state.players[me]
     const blade = p.throwKnife ? hint('utility1') + ' Throw knife' : 'Knife thrown'
-    const insert = p.insert ? 'Beacon placed' : p.insertUsed ? 'Beacon lost' : hint('utility2') + ' Set respawn'
-    text('look', 'Infected  /  +' + state.config.knifeBoost + '% speed\n' +
-      hint('fire') + ' Strike  ·  ' + blade + '\n' + insert)
+    const insert = p.insert
+      ? 'Beacon placed'
+      : p.insertUsed
+        ? 'Beacon lost'
+        : hint('utility2') + ' Set respawn'
+    text(
+      'look',
+      'Infected  /  +' +
+        state.config.knifeBoost +
+        '% speed\n' +
+        hint('fire') +
+        ' Strike  ·  ' +
+        blade +
+        '\n' +
+        insert +
+        emoteHint,
+    )
   } else if (state?.infection && !grenade) {
-    text('look', gearName(world.dataset.look) + '  /  ' + hint('reload') + ' Reload\n' +
-      hint('primary') + ' Primary  ·  ' + hint('handgun') + ' Glock\n' +
-      hint('utility1') + ' Smoke  ·  ' + hint('utility2') + ' Flash')
+    text(
+      'look',
+      gearName(world.dataset.look) +
+        '  /  ' +
+        hint('reload') +
+        ' Reload\n' +
+        hint('primary') +
+        ' Primary  ·  ' +
+        hint('handgun') +
+        ' Glock\n' +
+        hint('utility1') +
+        ' Smoke  ·  ' +
+        hint('utility2') +
+        ' Flash' +
+        emoteHint,
+    )
   } else if (grenade) {
     const name = grenade.kind[0].toUpperCase() + grenade.kind.slice(1)
     const prompt = grenade.until
@@ -1682,7 +2067,16 @@ function showLook(sync = true) {
   } else
     text(
       'look',
-      heading + '\n' + tools + '\n' + action + '  ·  ' + hint('inspect') + ' Inspect' + pickHint,
+      heading +
+        '\n' +
+        tools +
+        emoteHint +
+        '\n' +
+        action +
+        '  ·  ' +
+        hint('inspect') +
+        ' Inspect' +
+        pickHint,
     )
   $('look').hidden = false
   if (active && dragMode) display()
@@ -1721,7 +2115,7 @@ function refreshHints() {
   display()
 }
 refreshHints()
-function primary() {
+function primary(repeat = false) {
   sound.cancelInspect()
   if (!active || !['warmup', 'live'].includes(state.phase)) return
   if (grenade) {
@@ -1735,10 +2129,7 @@ function primary() {
     return
   }
   if (scene.view?.knife) {
-    if (scene.view.swing(performance.now())) {
-      swingPressed = true
-      sound.play('swing')
-    }
+    melee.press(performance.now(), repeat)
     return
   }
   scene.view?.cancelGesture()
@@ -1751,6 +2142,7 @@ const menus = { crosshair: 'settings', sensitivity: 'mouse', bindings: 'bindings
 
 function press(code, id = controls.action(code)) {
   if (!id) return
+  if (id === 'emoteMenu') return openEmotes()
   if (id === 'loadout') return openPicker()
   if (id === 'practice' && !$('practice').hidden) return practice()
   if (menus[id]) return show(menus[id])
@@ -1765,9 +2157,53 @@ function press(code, id = controls.action(code)) {
     }
     return
   }
+  if (id === 'emote') {
+    if (
+      !active ||
+      !scene.view ||
+      grenade ||
+      quickStrike ||
+      !state.players[me].hp ||
+      !['warmup', 'live'].includes(state.phase)
+    )
+      return
+    if (isEmote(emotePressed) || emoteSent()) emotePressed = 'stop'
+    else {
+      if ((keys | pressed) & ~walkBit || down || tap || swingPressed || reloadPressed) return
+      beginEmote()
+    }
+    return
+  }
+  if (
+    active &&
+    !id.startsWith('look') &&
+    id !== 'walk' &&
+    id !== 'target' &&
+    (isEmote(emotePressed) || emoteSent())
+  )
+    emotePressed = 'stop'
+  if (
+    active &&
+    id === 'melee' &&
+    scene.view &&
+    !grenade &&
+    !quickStrike &&
+    ['warmup', 'live'].includes(state.phase)
+  ) {
+    if (scene.view.knife) return primary()
+    if (state.infection) return
+    // A quick strike uses the same selected blade, wind-up and interrupt
+    // rules as ordinary play, then restores the gun that was in hand.
+    const back = slot()
+    equipSlot(2, false)
+    quickStrike = { back, ticks: 0 }
+    return
+  }
+  if (quickStrike && ['fire', 'reload', 'inspect', 'zoom', 'utility1', 'utility2'].includes(id))
+    return
   if (active && (keyBits[id] || id.startsWith('look') || id === 'fire')) {
     held.add(code)
-    if (id === 'fire') return primary()
+    if (id === 'fire') return primary(true)
     if (id.startsWith('look')) {
       if (!arrows.size) turning = 0
       arrows.add(id)
@@ -1829,12 +2265,12 @@ function press(code, id = controls.action(code)) {
     if (scene.view.inspect(performance.now()))
       sound.play(
         knife
-          ? scene.view.karambit
-            ? 'inspectSpin'
-            : 'inspectKnife'
+          ? bladeCue(world.dataset.look)
           : scene.view.sidearm
             ? 'inspectHandgun'
-            : 'inspectGun',
+            : world.dataset.look === 'Tempest'
+              ? 'inspectTempest'
+              : 'inspectGun',
       )
   } else if (!knife && id === 'suppressor') {
     toggleSilencer()
@@ -1845,7 +2281,10 @@ function release(code, id = controls.action(code)) {
   if (!held.delete(code)) return
   // Releasing one binding must not stop an alternate that is still held.
   if (held.has('Touch:' + id) || controls.slots(id).some((other) => held.has(other))) return
-  if (id === 'fire') down = false
+  if (id === 'fire') {
+    down = false
+    melee.release()
+  }
   arrows.delete(id)
   keys &= ~keyBits[id]
 }
@@ -1856,17 +2295,18 @@ addEventListener('keydown', (e) => {
   if (ending?.show && state.phase === 'match') {
     if (e.key === 'Escape' || e.key === 'Enter') {
       e.preventDefault()
-      clearTimeout(revealResults)
-      ending.show = false
-      display()
+      finishRecap()
     }
     return
   }
   if (watch.active) {
-    if (e.key === 'Escape') closeWatch()
+    if (e.key === 'Escape') watch.back()
     return
   }
-  if (!active && e.target.matches?.('select, input:not([type=checkbox]), textarea, [contenteditable]'))
+  if (
+    !active &&
+    e.target.matches?.('select, input:not([type=checkbox]), textarea, [contenteditable]')
+  )
     return
   const code = keyboardCode(e)
   const id = controls.action(code)
@@ -2034,7 +2474,7 @@ addEventListener(
     if (!action) return
     if (picking && action !== 'suppressor') return
     e.preventDefault()
-    if (['nextSlot', 'prevSlot', 'suppressor'].includes(action)) {
+    if (['nextSlot', 'prevSlot', 'suppressor', 'emote'].includes(action)) {
       const gap = e.timeStamp - wheelAt
       if (gap > 120 || code !== wheelDir) wheelFine = e.deltaMode === 0 && Math.abs(e.deltaY) < 40
       const drift = code === wheelDir && (gap < 28 || (wheelFine && gap < 120))
@@ -2064,7 +2504,8 @@ function reloadProgress(p, now) {
 function cycleProgress(p, now) {
   if (!p.cycle || !['warmup', 'live'].includes(state.phase)) return 1
   const elapsed = Math.max(0, now - received) / (1000 * dt)
-  const duration = (p.appearance?.style ?? state.appearance[me]?.style) === 'Spas' ? spasCycleTicks : cycleTicks
+  const duration =
+    (p.appearance?.style ?? state.appearance[me]?.style) === 'Spas' ? spasCycleTicks : cycleTicks
   return Math.min(0.999, 1 - (p.cycle - elapsed) / duration)
 }
 function drawAmmo(p, progress, cycle) {
@@ -2073,17 +2514,26 @@ function drawAmmo(p, progress, cycle) {
   const loading = progress < 1
   const sniper = isSniper(world.dataset.look)
   const shotgun = !p.sidearm && world.dataset.look === 'Spas'
-  const capacity = p.sidearm ? handgunCapacity :
-    shotgun ? spasCapacity : sniper ? sniperCapacity : state.config.capacity
+  const capacity = p.sidearm
+    ? handgunCapacity
+    : shotgun
+      ? spasCapacity
+      : sniper
+        ? sniperCapacity
+        : state.config.capacity
   const cycling = cycle < 1
   $('ammo').dataset.cycling = String(cycling)
   text('ammo-count', p.ammo + ' / ' + capacity)
   text(
     'reload-status',
     loading
-      ? shotgun ? 'Loading shell' : 'Reloading'
+      ? shotgun
+        ? 'Loading shell'
+        : 'Reloading'
       : cycling
-        ? shotgun ? 'Pumping' : 'Cycling'
+        ? shotgun
+          ? 'Pumping'
+          : 'Cycling'
         : p.ammo <= 3 && p.ammo < capacity
           ? touch.enabled
             ? 'Reload'
@@ -2105,12 +2555,20 @@ let lobbyTime = 0,
 function frame(now) {
   requestAnimationFrame(frame)
   if (graphicsLost) return
-  const elapsed = Math.max(0, Math.min(0.1, (now - lastFrame) * 0.001))
-  budget = Math.min(budget + elapsed, 0.1)
+  const delta = Math.max(0, (now - lastFrame) * 0.001)
+  const elapsed = Math.min(0.1, delta)
+  // Keep the fractional movement tick through slow frames, but never
+  // send a burst larger than the room can consume or bank time at home.
+  budget = state ? Math.min(budget + delta, inputLimit * dt) : 0
   lastFrame = now
   if (trainer.active) {
     budget = 0
     trainer.frame(now, elapsed)
+    return
+  }
+  if (dances.active) {
+    budget = 0
+    dances.render(elapsed)
     return
   }
   if (replay.active) {
@@ -2121,6 +2579,11 @@ function frame(now) {
   if (watch.active) {
     budget = 0
     watch.render(elapsed)
+    return
+  }
+  if (tour.active) {
+    budget = 0
+    tour.render(now, reduceMotion.matches)
     return
   }
   if (!state) {
@@ -2139,6 +2602,14 @@ function frame(now) {
     }
     return
   }
+  if (ending?.cast && ending.show && state.phase === 'match' && connected) {
+    const seconds = (now - ending.start) * 0.001
+    if (seconds >= finaleSeconds) finishRecap()
+    else if (curtain.draw(ending.cast, seconds, reduceMotion.matches)) {
+      budget = 0
+      return
+    }
+  }
   scope.step(elapsed)
   if (grenade?.seq && now >= grenade.until && state.players[me].seq >= grenade.seq) {
     grenade = null
@@ -2152,7 +2623,19 @@ function frame(now) {
       turning = Math.min(1, turning + dt / 0.36)
       turn(dt * (0.16 + 1.65 * turning * turning))
     }
+    if (quickStrike) {
+      if (++quickStrike.ticks === 8) primary()
+      if (quickStrike.ticks >= swingTicks + 8) endQuickStrike()
+    }
     const knife = state.infection ? state.players[me].infected : !grenade && !!scene.view?.knife
+    if (
+      knife &&
+      !grenade &&
+      !swingPressed &&
+      !state.players[me].toss &&
+      (state.phase === 'warmup' || state.phase === 'live')
+    )
+      melee.step(now)
     const cmd = {
       type: 'move',
       epoch: state.epoch,
@@ -2178,7 +2661,9 @@ function frame(now) {
     if (knife && scene.view?.karambit) cmd.karambit = true
     if (swingPressed) cmd.swing = true
     if (reloadPressed) cmd.reload = true
+    if (emotePressed) cmd.emote = emotePressed
     send(cmd)
+    emotePressed = null
     tap = swingPressed = reloadPressed = throwBlade = placeInsert = false
     pressed = 0
     keys &= ~16
@@ -2186,7 +2671,8 @@ function frame(now) {
     if (pending.length > 24) pending.shift()
     pose.yaw = cmd.yaw
     previousStep = { x: pose.x, y: pose.y, z: pose.z }
-    stepPlayer(pose, cmd.k, state.config, cmd.knife)
+    pose.pitch = cmd.pitch
+    stepPlayer(pose, cmd.k, state.config, cmd.knife, state.boards, cmd)
   }
   let rival = null
   if (!independentLives(state) && (state.online[1 - me] || (state.practice && !camera))) {
@@ -2218,10 +2704,18 @@ function frame(now) {
   const cycle = cycleProgress(selected, now)
   viewRecoil += (pose.recoil - viewRecoil) * (1 - Math.exp(-elapsed * 55))
   viewRecoilYaw += ((pose.recoilYaw ?? 0) - viewRecoilYaw) * (1 - Math.exp(-elapsed * 55))
-  drawAmmo(selected, progress, cycle)
+  // Use the same predicted clock for the footwork and the path. A move or
+  // shot returns to first person without waiting for a network round trip.
+  const dancing = active && !camera && isEmote(pose.emote) && emotePressed !== 'stop'
+  if (dancing) $('ammo').hidden = true
+  else drawAmmo(selected, progress, cycle)
   const position = viewPosition(active ? previousStep : null, pose, budget / dt)
   const view = camera || {
     ...pose,
+    seat: me,
+    appearance: state.appearance?.[me],
+    emote: dancing ? pose.emote : undefined,
+    emoteTick: dancing ? Math.max(0, pose.emoteTick - 1 + budget / dt) : undefined,
     x: position.x,
     y: position.y + eye,
     z: position.z,
@@ -2233,7 +2727,16 @@ function frame(now) {
     cycleProgress: cycle,
   }
   if (independentLives(state)) {
-    rival = squad.frame(state, me, view, now, received, reloadProgress, cycleProgress, reduceMotion.matches)
+    rival = squad.frame(
+      state,
+      me,
+      view,
+      now,
+      received,
+      reloadProgress,
+      cycleProgress,
+      reduceMotion.matches,
+    )
   } else if (ending && !camera) {
     view.scopeZoom = scope.zoom
     ending.render(view, rival, now, reduceMotion.matches)
@@ -2257,7 +2760,14 @@ function frame(now) {
   const pack = pose.utilities
   const selectedSlot = grenade && !grenade.until ? grenade.slot : null
   if (touch.enabled)
-    touch.inventory(pose.infected ? [pose.throwKnife && 'Throw', !pose.insertUsed && !pose.insert && 'Beacon'] : pack, scope.active, !!pose.reload || reloadPressed, selectedSlot)
+    touch.inventory(
+      pose.infected
+        ? [pose.throwKnife && 'Throw', !pose.insertUsed && !pose.insert && 'Beacon']
+        : pack,
+      scope.active,
+      !!pose.reload || reloadPressed,
+      selectedSlot,
+    )
   $('utilities').hidden = !!camera || !pack.length
   if (pack.length)
     text(
@@ -2273,22 +2783,50 @@ function frame(now) {
         .join('    ·    '),
     )
   ctx.clearRect(0, 0, innerWidth, innerHeight)
-  const bloom = camera || grenade
-    ? 0
-    : scene.view?.knife
-      ? pose.bloom
-      : shotBloom(world.dataset.look, scope.active && scope.zoom === magnification, pose.bloom)
+  const bloom =
+    camera || grenade
+      ? 0
+      : scene.view?.knife
+        ? pose.bloom
+        : shotBloom(world.dataset.look, scope.active && scope.zoom === magnification, pose.bloom)
   $('aim').dataset.bloom = String(bloom)
-  if (!ending) prefs.draw(ctx, innerWidth, innerHeight, bloom, scope.zoom)
-  if (!ending && now - hitAt < 650 && pose.impact?.entry && pose.impact.hit) {
+  if (!ending && !dancing) prefs.draw(ctx, innerWidth, innerHeight, bloom, scope.zoom)
+  let prompt
+  if (!ending && !dancing && !camera && pose.hp && active && !grenade && !scope.active) {
+    prompt =
+      now - breachedAt < 640
+        ? maps[state.map].boards?.[state.players[me].lastBreach]?.glass
+          ? 'Glass shattered'
+          : 'Boards cleared'
+        : actionHint(
+            pose,
+            state.boards,
+            hint,
+            touch.enabled,
+            scene.view?.knife,
+            state.infection && !pose.infected,
+          )
+    if (typeof prompt === 'string') drawHint(ctx, prompt)
+  }
+  if (touch.enabled) touch.breach(quickStrike ? null : prompt?.melee)
+  if (
+    !ending &&
+    hitAt !== bladeHitAt &&
+    now - hitAt < 650 &&
+    pose.impact?.entry &&
+    pose.impact.hit
+  ) {
     ctx.save()
     ctx.font = '700 16px Barlow, sans-serif'
     ctx.textAlign = 'center'
     ctx.lineWidth = 4
     ctx.strokeStyle = '#07151b'
     ctx.fillStyle = '#ffe5aa'
-    ctx.strokeText('THROUGH WOOD', innerWidth / 2, innerHeight / 2 + 52)
-    ctx.fillText('THROUGH WOOD', innerWidth / 2, innerHeight / 2 + 52)
+    const label = maps[state.map].boards?.[pose.impact.board]?.glass
+      ? 'THROUGH GLASS'
+      : 'THROUGH WOOD'
+    ctx.strokeText(label, innerWidth / 2, innerHeight / 2 + 52)
+    ctx.fillText(label, innerWidth / 2, innerHeight / 2 + 52)
     ctx.restore()
   }
   if (now - hitAt < 170) {
@@ -2321,9 +2859,16 @@ else {
   display()
   if (query.has('training')) trainer.open(mapId, query.get('training'))
   else if (query.has('challenge')) $('challenge').focus()
+  else if (query.has('emotes') && scene.view) openEmotes()
+  else if (query.has('customize') && scene.view) $('customize').click()
   else if (query.has('watch') && scene.view) $('watch').click()
   else if (query.has('loadout')) openPicker()
-  else if (query.has('practice')) {
+  else if (query.has('tour') && !['crosshair', 'mouse', 'keybinds'].some((k) => query.has(k))) {
+    const url = new URL(location.href)
+    url.searchParams.delete('tour')
+    history.replaceState(history.state, '', url)
+    openTour(Number(query.get('tour')))
+  } else if (query.has('practice')) {
     $('practice').focus()
     history.replaceState(history.state, '', location.pathname)
   }

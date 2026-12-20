@@ -74,7 +74,9 @@ for (const map of Object.values(maps)) {
                 if (!p.on) steppedOff = true
                 if (steppedOff && p.on) break
               }
-              const support = ground(p.x, p.z, radius, map.id)
+              // Stacked real decks can occupy the same x/z. Dismount
+              // onto the level from which this approach began.
+              const support = map.sea ? start.y : ground(p.x, p.z, radius, map.id)
               assert.ok(
                 steppedOff && p.on && Math.abs(p.y - support) < 1e-6,
                 label + ' should land on the approach, including slopes',

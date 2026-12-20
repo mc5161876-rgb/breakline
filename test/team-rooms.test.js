@@ -136,6 +136,7 @@ test(
     const open = await lobby(t)
     const host = await open({ type: 'create', map: 'mercato' })
     const first = await host.state()
+    host.send({ type: 'playerName', name: 'Eastbound' })
     host.send({ type: 'settings', values: { goal: 7, grenades: true } })
     host.send({ type: 'appearance', style: 'Ridge', suppressed: true })
     host.send({ type: 'utilities', epoch: first.epoch, picks: ['smoke', 'molotov'] })
@@ -143,6 +144,7 @@ test(
     const large = await host.state((s) => s.teamSize === 3)
     assert(large.epoch > first.epoch)
     assert.equal(large.map, 'mercato')
+    assert.deepEqual(large.names, ['Eastbound', null, null, null, null, null])
     assert.equal(large.config.goal, 7)
     assert.equal(large.next.goal, 7)
     assert.deepEqual(large.appearance[0], { style: 'Ridge', suppressed: true })
@@ -154,6 +156,9 @@ test(
     assert.equal((await host.state((s) => s.config.goal === 4)).teamSize, 3)
     const guest = await open(host.join)
     assert.equal(guest.i, 1)
+    guest.send({ type: 'playerName', name: 'Deck  3', i: 0, seat: 0 })
+    const named = await host.state((s) => s.names[1] === 'Deck 3')
+    assert.equal(named.names[0], 'Eastbound')
     guest.send({ type: 'teamSize', teamSize: 4 })
     host.send({ type: 'teamSize', teamSize: 1 })
     await guest.close()
@@ -166,6 +171,7 @@ test(
     assert.equal(second.i, 2)
     const back = await open(guest.resume)
     assert.equal(back.i, 1)
+    assert.equal((await back.state()).names[1], 'Deck 3')
     await back.leave()
     await host.state((s) => !s.reserved[1] && !s.online[1] && s.online[2])
     await host.close()
@@ -180,10 +186,124 @@ test(
     restored.send({ type: 'teamSize', teamSize: 1 })
     const duel = await restored.state((s) => s.teamSize === 1)
     assert.deepEqual(duel.online, [true, false])
+    assert.deepEqual(duel.names, ['Eastbound', null])
     restored.send({ type: 'practice', mode: 'moving', epoch: duel.epoch })
     await restored.state((s) => s.practice?.mode === 'moving')
     restored.send({ type: 'teamSize', teamSize: 4 })
     restored.send({ type: 'settings', values: { goal: 3 } })
     assert.equal((await restored.state((s) => s.config.goal === 3)).teamSize, 1)
+  },
+)
+
+test(
+  'equipped appearances follow the reserved seat through practice, maps, reconnect and room changes',
+  network,
+  async (t) => {
+    const open = await lobby(t)
+    const host = await open({ type: 'create', teamSize: 2, map: 'summit' })
+    const captain = {
+      wardrobe: {
+        rig: 'Flint',
+        role: 'Samurai',
+        sex: 'Female',
+        skin: 'Honey',
+        head: 'Standard',
+        vest: 'Standard',
+        suit: 'Marine',
+        gloves: 'Rally',
+        paint: 'Koi',
+        paintCove: 'Disco',
+      },
+      blade: 'Sabre',
+      ring: 'Orbit',
+    }
+    const scout = {
+      wardrobe: {
+        rig: 'Harbor',
+        head: 'Cowl',
+        vest: 'Signal',
+        suit: 'Glacier',
+        gloves: 'Abyss',
+        paint: 'Polar',
+        paintSpas: 'Regatta',
+      },
+      blade: 'Machete',
+      ring: 'Talon',
+    }
+    const hostKit = { style: 'Ridge', suppressed: true, ...captain }
+    const guestKit = { style: 'Spas', suppressed: false, ...scout }
+    const start = await host.state()
+    host.send({ type: 'cosmetics', ...captain })
+    host.send({ type: 'appearance', style: 'Ridge', suppressed: true })
+    host.send({ type: 'practice', mode: 'moving', epoch: start.epoch })
+    const practice = await host.state((s) => s.practice?.mode === 'moving')
+    assert.deepEqual(practice.appearance[0], hostKit)
+    host.send({ type: 'map', map: 'canopy', epoch: practice.epoch })
+    const moved = await host.state((s) => s.map === 'canopy')
+    assert.equal(moved.practice.mode, 'moving')
+    assert.deepEqual(moved.appearance[0], hostKit)
+
+    const guest = await open(host.join)
+    assert.deepEqual((await guest.state()).appearance, [hostKit, null, null, null])
+    guest.send({ type: 'appearance', style: 'Spas', suppressed: true })
+    guest.send({ type: 'cosmetics', ...scout, seat: 0, style: 'Tempest', suppressed: true, hp: 0 })
+    const both = await host.state((s) => s.appearance[1]?.blade)
+    assert.deepEqual(both.appearance, [hostKit, guestKit, null, null])
+    assert.equal(both.players[1].hp, 100)
+    assert.equal(both.practice, null)
+    await guest.close()
+    const absent = await host.state((s) => s.reserved[1])
+    assert.deepEqual(absent.appearance, both.appearance)
+    const back = await open(guest.resume)
+    assert.deepEqual((await back.state()).appearance, both.appearance)
+    await host.close()
+    await back.state((s) => s.reserved[0])
+    const resumed = await open({ type: 'create', resumeHost: true }, host.cookie)
+    assert.deepEqual((await resumed.state()).appearance, both.appearance)
+
+    await back.leave()
+    const alone = await resumed.state((s) => !s.online[1] && !s.reserved[1])
+    assert.deepEqual(alone.appearance, [hostKit, null, null, null])
+    resumed.send({ type: 'teamSize', teamSize: 1, epoch: alone.epoch })
+    const duel = await resumed.state((s) => s.teamSize === 1)
+    assert.deepEqual(duel.appearance, [hostKit, null])
+    const stranger = await open(host.join)
+    assert.deepEqual((await stranger.state()).appearance, [hostKit, null])
+    const otherRoom = await open({ type: 'create', map: 'summit' }, guest.cookie)
+    assert.deepEqual((await otherRoom.state()).appearance, [null, null])
+  },
+)
+
+test(
+  'Infected restores the same host’s latest cosmetics and forgets a departing host’s backup',
+  network,
+  async (t) => {
+    const open = await lobby(t)
+    const host = await open({ type: 'create', map: 'flare' })
+    const switchMode = async (peer, mode) => {
+      const before = await peer.state((s) => s.mode !== mode && s.phase === 'warmup')
+      peer.send({ type: 'mode', mode, epoch: before.epoch })
+      return peer.state((s) => s.mode === mode)
+    }
+    host.send({ type: 'appearance', style: 'Ridge', suppressed: true })
+    host.send({ type: 'cosmetics', wardrobe: { paint: 'Regatta' } })
+    const infected = await switchMode(host, 'infected')
+    assert.equal(infected.appearance[0].style, 'Delta')
+    assert.equal(infected.appearance[0].wardrobe.paint, 'Regatta')
+    host.send({ type: 'cosmetics', wardrobe: { paint: 'Koi' }, ring: 'Orbit' })
+    const restored = await switchMode(host, 'elimination')
+    assert.equal(restored.appearance[0].style, 'Ridge')
+    assert.equal(restored.appearance[0].suppressed, true)
+    assert.equal(restored.appearance[0].wardrobe.paint, 'Koi')
+    assert.equal(restored.appearance[0].ring, 'Orbit')
+    await switchMode(host, 'infected')
+    const guest = await open(host.join)
+    await host.leave()
+    await guest.state((s) => !s.online[0] && !s.reserved[0])
+    const replacement = await open(host.join)
+    assert.equal(replacement.i, 0)
+    await guest.leave()
+    const empty = await switchMode(replacement, 'elimination')
+    assert.deepEqual(empty.appearance, [null, null])
   },
 )

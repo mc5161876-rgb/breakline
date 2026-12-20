@@ -30,7 +30,9 @@
     <link rel="preload" as="style" href="./watch.css" />
     <link rel="preload" as="style" href="./vitals.css" />
     <link rel="preload" as="style" href="./match-hud.css" />
+    <link rel="preload" as="style" href="./finale.css" />
     <link rel="preload" as="style" href="./lobby.css" />
+    <link rel="preload" as="style" href="./dance-menu.css" />
     <link rel="preload" as="style" href="./replay.css" />
     <link rel="preload" as="style" href="./touch.css" />
     <link rel="preload" as="style" href="./training.css" />
@@ -97,6 +99,9 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" /></svg>
         Menu
       </button>
+      <button type="button" id="touch-emote" data-pad="emote" aria-pressed="false" hidden>
+        Griddy
+      </button>
       <button type="button" id="touch-swap" data-pad="nextSlot" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h17l-4-4M21 17H4l4 4" /></svg>
         <span></span>
@@ -117,6 +122,12 @@
         <span></span>
       </div>
       <div id="touch-tip" aria-hidden="true">Drag to look</div>
+      <button type="button" id="touch-melee" data-pad="melee" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 14 14 5 22 2 19 10 10 19 5 14ZM4 13l7 7M7 17l-5 5" />
+        </svg>
+        <span>Shatter</span>
+      </button>
       <button type="button" id="touch-fire" data-pad="fire">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="12" r="8" />
@@ -142,7 +153,10 @@
       </div>
       <div id="training-options"></div>
       <div class="train-settings">
-        <label id="train-location">Arena <select id="training-map"></select></label>
+        <label id="train-location"
+          >Arena
+          <select id="training-map"></select
+        ></label>
         <div id="train-level" role="group" aria-label="Difficulty">
           <button data-level="easy">Easy</button>
           <button data-level="normal">Normal</button>
@@ -172,22 +186,166 @@
         <strong id="range-label"></strong>
         <span id="range-hint"></span>
         <span id="range-chain"></span>
-        <small id="range-controls">Esc  ·  Pause</small>
+        <small id="range-controls">Esc · Pause</small>
       </div>
       <button id="range-pause" aria-label="Pause drill">Ⅱ</button>
     </div>
     <dialog id="range-report" class="train-panel" aria-labelledby="range-summary">
       <div id="range-summary"></div>
-      <header><h2 id="range-total"></h2><b id="range-record"></b></header>
+      <header>
+        <h2 id="range-total"></h2>
+        <b id="range-record"></b>
+      </header>
       <div id="range-stats"></div>
       <table id="range-history" aria-label="Round scores" hidden>
-        <thead><tr><th>Round</th><th>Score</th><th>Accuracy</th></tr></thead>
+        <thead>
+          <tr>
+            <th>Round</th>
+            <th>Score</th>
+            <th>Accuracy</th>
+          </tr>
+        </thead>
         <tbody></tbody>
       </table>
       <footer>
         <button id="range-end">Main menu</button>
         <button id="range-back">Drills</button>
         <button id="range-again"></button>
+      </footer>
+    </dialog>
+    <dialog id="dance-room" aria-labelledby="dance-heading">
+      <aside>
+        <button type="button" id="dance-back">← Back</button>
+        <header>
+          <h1 id="dance-heading">Emotes</h1>
+          <span id="dance-total"></span>
+        </header>
+        <input
+          id="dance-search"
+          type="search"
+          placeholder="Find a move or timestamp"
+          aria-label="Filter emotes"
+          autocomplete="off"
+        />
+        <div id="dance-list" aria-label="Emotes in film order">
+          <p id="dance-empty" hidden>No moves found</p>
+        </div>
+      </aside>
+      <article>
+        <header>
+          <button type="button" id="dance-pair" aria-pressed="false" hidden>Pair view</button
+          ><span id="dance-meta"></span>
+          <h2 id="dance-title" aria-live="polite"></h2>
+        </header>
+        <div id="dance-stage" aria-label="Drag to turn the character"></div>
+        <footer>
+          <div>
+            <input
+              id="dance-seek"
+              type="range"
+              min="0"
+              max="408"
+              value="0"
+              aria-label="Emote frame"
+            />
+            <span id="dance-time"></span>
+          </div>
+          <div>
+            <button id="dance-prev" aria-label="Previous emote">←</button>
+            <button id="dance-next" aria-label="Next emote">→</button>
+            <button id="dance-pause">Pause</button>
+            <button id="dance-speed" aria-label="Half speed" aria-pressed="false">1×</button>
+            <button id="dance-angle" aria-label="Switch between side and front views">Turn</button>
+            <kbd id="dance-equip-key"></kbd>
+            <button id="dance-equip">Equip emote</button>
+          </div>
+        </footer>
+      </article>
+    </dialog>
+    <dialog id="arena-tour" aria-labelledby="tour-map">
+      <div id="tour-pan" aria-hidden="true"></div>
+      <div id="tour-pins" hidden></div>
+      <header>
+        <button type="button" id="tour-exit" aria-keyshortcuts="Escape" autofocus>
+          <svg
+            aria-hidden="true"
+            width="17"
+            height="17"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.3"
+          >
+            <path d="M9 3l-7 7 7 7M2 10h16" /></svg
+          >Back
+        </button>
+        <div>
+          <h2 id="tour-map"></h2>
+          <span id="tour-size"></span>
+        </div>
+      </header>
+      <figure>
+        <canvas id="tour-plan" width="448" height="448" aria-hidden="true"></canvas>
+        <figcaption id="tour-level"></figcaption>
+      </figure>
+      <footer>
+        <div id="tour-help">
+          <button id="tour-aerial" type="button" aria-pressed="false" aria-keyshortcuts="O" hidden>
+            Aerial
+          </button>
+          <div id="tour-zoom" hidden>
+            <button id="tour-out" type="button" aria-label="Zoom out" aria-keyshortcuts="-">
+              −
+            </button>
+            <button id="tour-in" type="button" aria-label="Zoom in" aria-keyshortcuts="+">+</button>
+          </div>
+          <span id="tour-drag">Drag to look</span><span>WASD to turn</span>
+          <button id="tour-reset" type="button" aria-keyshortcuts="R" hidden>Recenter</button>
+        </div>
+        <section aria-live="polite" aria-atomic="true">
+          <div id="tour-count"></div>
+          <h3 id="tour-name"></h3>
+          <p id="tour-note"></p>
+        </section>
+        <nav aria-label="Tour stops">
+          <button
+            type="button"
+            id="tour-prev"
+            aria-keyshortcuts="ArrowLeft"
+            aria-label="Previous view"
+          >
+            <svg
+              width="19"
+              height="19"
+              viewBox="0 0 20 20"
+              stroke="currentColor"
+              fill="none"
+              stroke-width="2.5"
+              aria-hidden="true"
+            >
+              <path d="M14 3 6 10l8 7" />
+            </svg>
+          </button>
+          <div id="tour-stops"></div>
+          <button
+            type="button"
+            id="tour-next"
+            aria-keyshortcuts="ArrowRight"
+            aria-label="Next view"
+          >
+            <svg
+              width="19"
+              height="19"
+              viewBox="0 0 20 20"
+              stroke="currentColor"
+              fill="none"
+              stroke-width="2.5"
+              aria-hidden="true"
+            >
+              <path d="m6 3 8 7-8 7" />
+            </svg>
+          </button>
+        </nav>
       </footer>
     </dialog>
     <main id="menu">
@@ -198,11 +356,13 @@
           <button id="open-loadout">
             <kbd data-hint="loadout">B</kbd> Loadout <span id="current-pick"></span>
           </button>
+          <button type="button" id="customize">Locker</button>
+          <button type="button" id="open-emotes">Emotes</button>
           <button id="watch">
             <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
               <path fill="currentColor" d="M3 1v14l11-7Z" />
             </svg>
-            Character
+            Preview
           </button>
         </div>
         <div class="tools">
@@ -255,12 +415,27 @@
       <article>
         <div id="type" class="eyebrow">
           <span id="match-kind">Private match</span>
-          <button id="infected-mode" type="button" aria-pressed="false" hidden
-            title="One random infected hunts the survivors. Stay alive until time runs out.">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path d="M9 2a5 5 0 1 0 6 0M4 11a5 5 0 1 0 6 9M20 11a5 5 0 1 1-6 9M12 10v3m-2 2-3 2m7-2 3 2"/>
-              <circle cx="12" cy="14" r="2"/>
-            </svg>Infected <b>Off</b>
+          <button
+            id="infected-mode"
+            type="button"
+            aria-pressed="false"
+            hidden
+            title="One random infected hunts the survivors. Stay alive until time runs out."
+          >
+            <svg
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              aria-hidden="true"
+            >
+              <path
+                d="M9 2a5 5 0 1 0 6 0M4 11a5 5 0 1 0 6 9M20 11a5 5 0 1 1-6 9M12 10v3m-2 2-3 2m7-2 3 2"
+              />
+              <circle cx="12" cy="14" r="2" /></svg
+            >Infected <b>Off</b>
           </button>
           <label id="round-choice" hidden>
             <span id="round-target">First to 5</span>
@@ -271,12 +446,18 @@
         <p id="sub">Loading the arena…</p>
         <div id="round-log" hidden aria-label="Round results"></div>
         <div id="arena-heading">
-          <span id="arena-label">Arena</span>
+          <span id="arena-label">Teams</span>
           <div id="infected-options" hidden>
-            <label>Players
+            <label
+              >Players
               <select id="infected-count" aria-label="Total players for Infected">
-                <option>2</option><option>3</option><option selected>4</option>
-                <option>5</option><option>6</option><option>7</option><option>8</option>
+                <option>2</option>
+                <option>3</option>
+                <option selected>4</option>
+                <option>5</option>
+                <option>6</option>
+                <option>7</option>
+                <option>8</option>
               </select>
             </label>
             <span>Hide for 10s · Survive 2:30 · +30s per infection</span>
@@ -287,57 +468,115 @@
             <button data-size="3" aria-pressed="false">3v3</button>
             <button data-size="4" aria-pressed="false">4v4</button>
           </div>
-          <button id="flag-mode" type="button" aria-pressed="false" hidden title="Take the tower flag to your starting pad. Respawn after 3 seconds.">
+          <button
+            id="flag-mode"
+            type="button"
+            aria-pressed="false"
+            hidden
+            title="Take the tower flag to your starting pad. Respawn after 3 seconds."
+          >
             <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
-              <path d="M3 18V2m0 1c5-4 9 3 14 0v9c-6 3-9-4-14 0" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/>
-            </svg>Capture the flag <b>Off</b>
+              <path
+                d="M3 18V2m0 1c5-4 9 3 14 0v9c-6 3-9-4-14 0"
+                stroke="currentColor"
+                stroke-width="1.8"
+                fill="none"
+                stroke-linejoin="round"
+              /></svg
+            >Capture the flag <b>Off</b>
           </button>
           <label id="utility-rule" hidden
             ><input type="checkbox" id="grenades" /> Grenades <small id="utility-status"></small
           ></label>
         </div>
+        <div id="arena-guide" hidden>
+          <span id="arena-caption">Arena</span>
+          <span id="arena-summary" role="status">Any team size works</span>
+          <button id="arena-reset" type="button" hidden>Show all</button>
+          <button id="open-tour" type="button" aria-haspopup="dialog" hidden>
+            <svg
+              width="17"
+              height="16"
+              viewBox="0 0 18 16"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.45"
+            >
+              <path d="M1 4l5-2 6 2 5-2v10l-5 2-6-2-5 2ZM6 2v10m6-8v10" />
+            </svg>
+            <span>Tour</span>
+          </button>
+          <label>
+            <svg viewBox="0 0 18 16" width="16" height="15" aria-hidden="true">
+              <path d="M1 3h16M4 8h10M7 13h4" fill="none" stroke="currentColor" stroke-width="2" />
+            </svg>
+            <select
+              id="arena-filter"
+              aria-label="Filter arenas by suggested team size"
+              aria-controls="maps"
+            >
+              <option value="">All arenas</option>
+              <option value="1">Best for 1v1</option>
+              <option value="2">Best for 2v2</option>
+              <option value="3">Best for 3v3</option>
+              <option value="4">Best for 4v4</option>
+            </select>
+          </label>
+        </div>
         <div id="maps" role="group" aria-label="Arena" hidden>
-          <button data-map="spillway">
+          <button data-map="spillway" data-suggest="1">
             <img src="./arena-spillway.png" alt="" /><span>Spillway<small>1v1 · Works</small></span>
           </button>
-          <button data-map="mercato">
+          <button data-map="mercato" data-suggest="1">
             <img src="./arena-mercato.png" alt="" /><span>Mercato<small>1v1 · Market</small></span>
           </button>
-          <button data-map="highline">
+          <button data-map="highline" data-suggest="2">
             <img src="./arena-highline.png" alt="" /><span>Highline<small>2v2 · Rail</small></span>
           </button>
-          <button data-map="summit">
-            <img src="./arena-summit.png" alt="" /><span>Summit<small>3v3 · Bridge</small></span>
+          <button data-map="summit" data-suggest="3">
+            <img src="./arena-summit.png" alt="" /><span>Summit<small>3v3 · Gondolas</small></span>
           </button>
-          <button data-map="breakwater">
-            <img src="./arena-breakwater.png" alt="" /><span>Breakwater<small>4v4 · Port</small></span>
+          <button data-map="breakwater" data-suggest="4">
+            <img src="./arena-breakwater.png" alt="" /><span
+              >Breakwater<small>4v4 · Port</small></span
+            >
           </button>
-          <button data-map="flare">
-            <img src="./arena-flare.png" alt="" /><span>Flare<small>1v1 · Refinery</small></span>
+          <button data-map="flare" data-suggest="3">
+            <img src="./arena-flare.png" alt="" /><span>Flare<small>3v3 · Tower</small></span>
           </button>
-          <button data-map="canopy">
-            <img src="./arena-canopy.png" alt="" /><span>Canopy<small>2v2 · Garden</small></span>
+          <button data-map="canopy" data-suggest="2">
+            <img src="./arena-canopy.png" alt="" /><span>Canopy<small>2v2 · Treetops</small></span>
           </button>
-          <button data-map="vault">
-            <img src="./arena-vault.png" alt="" /><span>Vault<small>3v3 · Bank</small></span>
+          <button data-map="vault" data-suggest="1">
+            <img src="./arena-vault.png" alt="" /><span>Vault<small>1v1 · Bank</small></span>
           </button>
-          <button data-map="ridgeline">
-            <img src="./arena-ridgeline.png" alt="" /><span>Ridgeline<small>4v4 · Hills</small></span>
+          <button data-map="ridgeline" data-suggest="4">
+            <img src="./arena-ridgeline.png" alt="" /><span
+              >Ridgeline<small>4v4 · Cabins</small></span
+            >
           </button>
-          <button data-map="blackout">
-            <img src="./arena-blackout.png" alt="" /><span>Blackout<small>3v3 · Hospital</small></span>
+          <button data-map="blackout" data-suggest="3">
+            <img src="./arena-blackout.png" alt="" /><span
+              >Blackout<small>3v3 · Hospital</small></span
+            >
           </button>
-          <button data-map="hollow">
+          <button data-map="hollow" data-suggest="2">
             <img src="./arena-hollow.png" alt="" /><span>Hollow<small>2v2 · Mansion</small></span>
           </button>
-          <button data-map="noel">
-            <img src="./arena-noel.png" alt="" /><span>Noël<small>3v3 · Christmas</small></span>
+          <button data-map="noel" data-suggest="3">
+            <img src="./arena-noel.png" alt="" /><span>Noël<small>3v3 · Village</small></span>
           </button>
-          <button data-map="solstice">
+          <button data-map="solstice" data-suggest="2">
             <img src="./arena-solstice.png" alt="" /><span>Solstice<small>2v2 · Yacht</small></span>
           </button>
-          <button data-map="freighter">
-            <img src="./arena-freighter.png" alt="" /><span>Freighter<small>4v4 · Cargo</small></span>
+          <button data-map="freighter" data-suggest="4">
+            <img src="./arena-freighter.png" alt="" /><span
+              >Freighter<small>4v4 · Cargo</small></span
+            >
+          </button>
+          <button data-map="oilrig" data-suggest="4">
+            <img src="./arena-oilrig.png" alt="" /><span>Oil Rig<small>4v4 · Offshore</small></span>
           </button>
         </div>
         <div id="invite" hidden>
@@ -357,11 +596,21 @@
         </div>
         <div id="solo-strip">
           <button id="training" hidden>
-            <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-              <circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>
-              <path d="M12 0v6m0 12v6M0 12h6m12 0h6"/>
+            <svg
+              width="25"
+              height="25"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="8" />
+              <circle cx="12" cy="12" r="3" />
+              <path d="M12 0v6m0 12v6M0 12h6m12 0h6" />
             </svg>
-            <span>Training <small>Aim &amp; bots</small></span><b aria-hidden="true">→</b>
+            <span>Training <small>Aim &amp; bots</small></span
+            ><b aria-hidden="true">→</b>
           </button>
           <button id="challenge" hidden>
             <svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true">
@@ -391,7 +640,7 @@
           <a id="training-tab" target="_blank" rel="noopener" hidden>Training ↗</a>
           <button id="dev">Room settings</button><button id="note">Feedback &nbsp; F</button>
         </div>
-        <small id="local"></small>
+        <small id="local" role="status" aria-atomic="true"></small>
       </article>
       <footer>
         <div id="audio">
@@ -560,12 +809,14 @@
       else if (location.pathname.startsWith('/friends/')) context.textContent = 'Online match'
       try {
         // Paint the welcome screen while the game's styles download in parallel.
-        const styles = Array.from(document.querySelectorAll('link[as="style"]'), (link) =>
-          new Promise((resolve, reject) => {
-            link.onload = resolve
-            link.onerror = reject
-            link.rel = 'stylesheet'
-          }),
+        const styles = Array.from(
+          document.querySelectorAll('link[as="style"]'),
+          (link) =>
+            new Promise((resolve, reject) => {
+              link.onload = resolve
+              link.onerror = reject
+              link.rel = 'stylesheet'
+            }),
         )
         const [{ latestPreview }] = await Promise.all([import('./build.js'), ...styles])
         const next = await latestPreview(location)
@@ -597,9 +848,7 @@
         document.documentElement.dataset.starting = 'failed'
         status.textContent = 'Couldn’t start the game.'
         const help = document.getElementById('sub').textContent
-        note.textContent = help.includes('WebGL')
-          ? help
-          : 'Check your connection and try again.'
+        note.textContent = help.includes('WebGL') ? help : 'Check your connection and try again.'
         const retry = document.getElementById('startup-retry')
         retry.hidden = false
         retry.onclick = () => location.reload()

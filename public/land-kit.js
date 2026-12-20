@@ -34,6 +34,30 @@ function weathering(shader) {
         diffuseColor.rgb *= 1.0 - dust*vec3(.21,.27,.33) - .09*bevel;
         diffuseColor.rgb += vec3(.28,.24,.2)*chip;
       #endif
+      #ifdef MARINE_STEEL
+        // Salt has eaten away paint unevenly, especially at seams or
+        // below run-off lines. Keep the original surface normals.
+        float patina = texture2D(map,vMapUv*vec2(1.54,.37)).a;
+        float age = .53*wear + .78*(.5-patina) + .86*(.85-grit);
+        #ifdef LAND_EDGES
+          age += .105*(1.-smoothstep(.012,.105,edge));
+        #endif
+        float oxide = smoothstep(.165,.32,age);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.219,.058,.021)*(.52+grit), oxide*.71);
+        diffuseColor.rgb *= clamp(.95+.32*wear+.32*(patina-.5),.58,1.15);
+        #ifdef OPEN_GRATE
+          // Small perforations break up the light at the player's feet.
+          // Resolve to a solid average once they get down to pixel size.
+          vec2 bars = vMapUv*vec2(55.,23.);
+          vec2 change = max(fwidth(bars),vec2(.00001));
+          vec2 slot = smoothstep(vec2(.102,.063)-.5*change,vec2(.102,.063)+.5*change,
+                                 abs(fract(bars)-.5));
+          float hole = slot.x*slot.y;
+          float far = smoothstep(.13,.72,max(change.x,change.y));
+          if (hole*(1.-far)>.91) discard;
+          diffuseColor.rgb *= mix(1.37-1.19*hole,.67,far);
+        #endif
+      #endif
     `,
     )
     .replace(
@@ -53,7 +77,7 @@ const spans = { paving: 5.35, oak: 1.88, steel: 3.45, cast: 3.6, slab: 6.65 }
 
 // Bake static scenery into indexed buffers grouped by surface. Projection in
 // metres keeps individual tiles the same size on short and long walls.
-export function kit(group, keep = (_, paint) => paint()) {
+export function kit(group, keep = (_, paint) => paint(), marine = false, wide = marine) {
   const batches = new Map(),
     rand = seeded(1741)
   const cube = new T.BoxGeometry(),
@@ -67,8 +91,24 @@ export function kit(group, keep = (_, paint) => paint()) {
     scale = new T.Vector3()
   const rotation = new T.Quaternion(),
     axis = new T.Vector3(0, 1, 0)
-  const signs = canvas(1024, 1024),
+  const columns = wide ? 4 : 2
+  const signs = canvas(columns * 512, 1024),
     labels = new Map()
+  // Posters occupy four consecutive rows in the same atlas as the type.
+  // Group them from the bottom up, so ordinary captions stay together.
+  const slots = new Uint8Array(columns * 8)
+  function reserve(rows) {
+    const last = slots.length - (rows - 1) * columns
+    for (let i = 0; i < last; i++) {
+      const slot = rows === 1 ? i : last - 1 - i
+      let count = 0
+      while (count < rows && !slots[slot + count * columns]) count++
+      if (count < rows) continue
+      for (let j = 0; j < rows; j++) slots[slot + j * columns] = 1
+      return slot
+    }
+    throw new Error('Landscape label atlas is full')
+  }
   let frame = new T.Matrix4()
   function local(x, y, z, turn, draw) {
     const parent = frame
@@ -90,6 +130,7 @@ export function kit(group, keep = (_, paint) => paint()) {
     pitch = 0,
     roll = 0,
     stamp = -1,
+    rows = 1,
   ) {
     if (!batches.has(type))
       batches.set(type, { pos: [], norm: [], uv: [], rgb: [], idx: [], rim: [] })
@@ -125,9 +166,16 @@ export function kit(group, keep = (_, paint) => paint()) {
           rim.push(u, n.getY(i) ? 1 : v, a - u, b - v)
         } else rim.push(1, 1, 1, 1)
       }
-      if (stamp >= 0)
-        uv.push(((stamp % 2) + tex.getX(i)) / 2, 1 - (Math.floor(stamp / 2) + 1 - tex.getY(i)) / 8)
-      else if (type === 'oak' && geo === cube) {
+      if (stamp >= 0) {
+        // Crop the full-bleed print just inside its border, including mipmaps.
+        const inset = rows === 1 ? 0 : 0.012
+        const u = inset + tex.getX(i) * (1 - 2 * inset)
+        const v = inset + tex.getY(i) * (1 - 2 * inset)
+        uv.push(
+          ((stamp % columns) + u) / columns,
+          1 - (Math.floor(stamp / columns) + rows * (1 - v)) / 8,
+        )
+      } else if (type === 'oak' && geo === cube) {
         // Follow the long axis of the timber even for rotated shutters.
         const a = n.getX(i) ? d : w,
           b = n.getY(i) ? d : h
@@ -162,11 +210,10 @@ export function kit(group, keep = (_, paint) => paint()) {
   }
   function label(x, y, z, w, h, caption, tint = 0xfff4d6, turn = 0, pitch = 0) {
     if (!labels.has(caption)) {
-      const slot = labels.size
-      if (slot >= 16) throw new Error('Landscape label atlas is full')
+      const slot = reserve(1)
       labels.set(caption, slot)
       signs.save()
-      signs.translate((slot % 2) * 512 + 256, Math.floor(slot / 2) * 128 + 103)
+      signs.translate((slot % columns) * 512 + 256, Math.floor(slot / columns) * 128 + 103)
       signs.fillStyle = 'white'
       signs.font = '900 112px Arial, sans-serif'
       signs.textAlign = 'center'
@@ -176,13 +223,27 @@ export function kit(group, keep = (_, paint) => paint()) {
     }
     add(plane, x, y, z, w, h, 1, tint, 'sign', turn, pitch, 0, labels.get(caption))
   }
+  function poster(x, y, z, w, h, draw, turn = 0) {
+    if (!labels.has(draw)) {
+      const slot = reserve(4)
+      labels.set(draw, slot)
+      signs.save()
+      signs.translate((slot % columns) * 512, Math.floor(slot / columns) * 128)
+      signs.beginPath()
+      signs.rect(0, 0, 512, 512)
+      signs.clip()
+      draw(signs)
+      signs.restore()
+    }
+    add(plane, x, y, z, w, h, 1, 0xffffff, 'sign', turn, 0, 0, labels.get(draw), 4)
+  }
   function finish() {
     // Faded paint on the lettering, keeping the atlas silhouettes intact.
     const fade = seeded(314)
     signs.globalCompositeOperation = 'source-atop'
     signs.fillStyle = '#8b79643f'
     for (let i = 0; i < 4200; i++)
-      signs.fillRect(1024 * fade(), 1024 * fade(), 1 + 3 * fade(), 0.5 + fade())
+      signs.fillRect(columns * 512 * fade(), 1024 * fade(), 1 + 3 * fade(), 0.5 + fade())
     signs.globalCompositeOperation = 'source-over'
     for (const [type, { pos, norm, uv, rgb, idx, rim }] of batches) {
       const geo = new T.BufferGeometry()
@@ -196,7 +257,11 @@ export function kit(group, keep = (_, paint) => paint()) {
       if (rim.length) geo.setAttribute('rim', new T.Float32BufferAttribute(rim, 4))
       geo.setIndex(idx)
       const sign = type === 'sign',
-        metal = type === 'steel'
+        metal = type === 'steel' || type === 'grate'
+      // The two sides of a folded leaf share one set of vertices. Let
+      // the shader flip its normal for views from below the canopy.
+      const foliage = type === 'foliage'
+      const paint = metal ? 'steel' : foliage ? 'grain' : type
       const ridge = type === 'trail' || type === 'granite'
       const map = ridge
         ? keep('ridge-' + type, () => ridgeMap(type))
@@ -204,9 +269,10 @@ export function kit(group, keep = (_, paint) => paint()) {
           ? texture(signs)
           : ['far', 'glass'].includes(type)
             ? null
-            : keep(type, () => surface(type))
+            : keep(paint, () => surface(paint))
       const mat = new T.MeshStandardMaterial({
         map,
+        side: foliage ? T.DoubleSide : T.FrontSide,
         vertexColors: true,
         roughness: metal ? 0.54 : type === 'oak' ? 0.74 : map?.isDataTexture ? 0.84 : 0.89,
         metalness: metal ? 0.21 : 0,
@@ -216,6 +282,8 @@ export function kit(group, keep = (_, paint) => paint()) {
       if (map?.isDataTexture) {
         mat.normalMap = map
         if (rim.length) mat.defines.LAND_EDGES = 1
+        if (marine && metal) mat.defines.MARINE_STEEL = 1
+        if (type === 'grate') mat.defines.OPEN_GRATE = 1
         mat.onBeforeCompile = weathering
       }
       if (type === 'sea') {
@@ -236,5 +304,16 @@ export function kit(group, keep = (_, paint) => paint()) {
     }
     batches.clear()
   }
-  return { add, box, pipe, label, local, finish, rand, group, currentTransform: () => frame }
+  return {
+    add,
+    box,
+    pipe,
+    label,
+    poster,
+    local,
+    finish,
+    rand,
+    group,
+    currentTransform: () => frame,
+  }
 }

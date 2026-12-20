@@ -1,11 +1,12 @@
 import * as T from './three.js'
 import { canvas, seeded, texture } from './land-surface.js'
+import { floorBelow } from './utility.js'
 import { boardHP, vaultBoards } from './vault-panels.js'
 
 const width = 384,
   height = 128
-const cells = 6
-const boardCount = vaultBoards.length
+const cells = 6,
+  columns = boardHP + 1
 
 // A single atlas carries three damage states for each plank. Growth rings
 // bend around a knot; the brush strokes line up across all six neighbours.
@@ -82,9 +83,120 @@ function timber(c, id, random) {
     }
 }
 
+// A privacy pane is opaque for everyone until the first impact. The two
+// safety bands, split diamond and angled glints read from either face.
+function frost(sheet, random) {
+  const w = width * 2,
+    h = height * 3
+  const c = canvas(w, h)
+  const mist = c.createLinearGradient(0, 0, 0, h)
+  for (const [at, ink] of [
+    [0, '#507a88'],
+    [0.21, '#9fcbd2'],
+    [0.43, '#b6d9d9'],
+    [0.46, '#94bdc5'],
+    [0.75, '#568b9c'],
+    [1, '#294861'],
+  ])
+    mist.addColorStop(at, ink)
+  c.fillStyle = mist
+  c.fillRect(0, 0, w, h)
+  for (const [x, band, alpha] of [
+    [-39, 117, 0.22],
+    [103, 23, 0.22],
+    [141, 5, 0.32],
+    [283, 133, 0.08],
+    [455, 39, 0.21],
+    [511, 14, 0.25],
+    [587, 103, 0.18],
+  ]) {
+    c.beginPath()
+    c.moveTo(x, h)
+    c.lineTo(x + band, h)
+    c.lineTo(x + band + 272, 0)
+    c.lineTo(x + 272, 0)
+    c.closePath()
+    c.fillStyle = 'rgba(243,255,255,' + alpha + ')'
+    c.fill()
+  }
+  for (let j = 0; j < 2200; j++) {
+    const x = random() * w,
+      y = random() * h
+    c.fillStyle = j % 2 ? '#ffffff22' : '#00254a19'
+    c.fillRect(x, y, random() * 1.81 + 0.4, 0.5 + random() ** 4 * 16)
+  }
+  // Powdered edges, a rubber gasket and a white bevel.
+  for (const [inset, color] of [
+    [0, '#162a39'],
+    [7, '#3b6472'],
+    [10, '#ccffff'],
+    [14, '#4b737c'],
+  ]) {
+    c.strokeStyle = color
+    c.lineWidth = 4
+    c.strokeRect(inset + 2, inset + 2, w - 2 * inset - 4, h - 2 * inset - 4)
+  }
+  c.translate(w / 2, h / 2)
+  for (const s of [-1, 1]) {
+    c.save()
+    c.scale(s, 1)
+    c.fillStyle = '#16364780'
+    c.fillRect(62, -9, 303, 21)
+    c.fillStyle = '#f4fffe'
+    c.fillRect(62, -8, 303, 11)
+    c.fillRect(62, 7, 303, 3)
+    c.beginPath()
+    for (let i = 0; i < 10; i++) c.rect(72 + i * 31, 21, 17, 3)
+    c.fill()
+    c.restore()
+  }
+  c.rotate(Math.PI / 4)
+  c.fillStyle = '#234a60'
+  c.fillRect(-41, -41, 82, 82)
+  c.strokeStyle = '#e8ffff'
+  c.lineWidth = 4
+  c.strokeRect(-39, -39, 78, 78)
+  c.rotate(-Math.PI / 4)
+  c.fillStyle = '#efffff'
+  // A pane breaking away in triangular shards, with a flash at the impact.
+  c.beginPath()
+  for (const [a, b, d, e, f, g] of [
+    [-23, -22, 4, -22, -8, -7],
+    [-22, -17, -9, -2, -22, 20],
+    [-4, 3, 7, 22, -20, 22],
+    [4, 0, 21, 7, 18, 23],
+  ]) {
+    c.moveTo(a, b)
+    c.lineTo(d, e)
+    c.lineTo(f, g)
+    c.closePath()
+  }
+  c.fill()
+  c.translate(14, -14)
+  c.beginPath()
+  for (let i = 0; i < 8; i++) {
+    const size = i % 2 ? 4 : 14
+    c.lineTo(Math.cos((i * Math.PI) / 4) * size, Math.sin((i * Math.PI) / 4) * size)
+  }
+  c.fill()
+  // Pack the halves vertically so glass and timber share one draw call.
+  for (let i = 0; i < cells; i++)
+    sheet.drawImage(
+      c.canvas,
+      i < 3 ? 0 : width,
+      (2 - (i % 3)) * height,
+      width,
+      height,
+      boardHP * width,
+      i * height,
+      width,
+      height,
+    )
+}
+
 function atlas() {
   const random = seeded(2713)
-  const sheet = canvas(width * boardHP, height * cells)
+  const sheet = canvas(width * columns, height * cells)
   const cell = canvas(width, height)
   for (let i = 0; i < cells; i++) {
     timber(cell, i, random)
@@ -114,12 +226,14 @@ function atlas() {
       sheet.drawImage(cell.canvas, damage * width, i * height)
     }
   }
+  frost(sheet, random)
   return texture(sheet)
 }
 
 // Store board vertices once. Damage changes only atlas coordinates and
 // the index list, so destroyed boards leave actual openings on both faces.
-function shutters() {
+function shutters(boards, sheet) {
+  const boardCount = boards.length
   const geometry = new T.BufferGeometry()
   const cube = new T.BoxGeometry()
   const { position, normal, uv } = cube.attributes
@@ -127,7 +241,7 @@ function shutters() {
   const coords = [],
     normals = [],
     colors = []
-  for (const b of vaultBoards) {
+  for (const b of boards) {
     for (let i = 0; i < n; i++) {
       coords.push(
         b.x + position.getX(i) * b.w,
@@ -135,7 +249,7 @@ function shutters() {
         b.z + position.getZ(i) * b.d,
       )
       normals.push(normal.getX(i), normal.getY(i), normal.getZ(i))
-      const face = normal.getX(i) !== 0
+      const face = (b.w > b.d ? normal.getZ(i) : normal.getX(i)) !== 0
       colors.push(...(face ? [1, 1, 1] : [0.62, 0.54, 0.46]))
     }
   }
@@ -147,21 +261,22 @@ function shutters() {
   const index = new T.Uint16BufferAttribute(new Uint16Array(boardCount * cube.index.count), 1)
   geometry.setIndex(index)
   cube.dispose()
-  const mat = new T.MeshStandardMaterial({ map: atlas(), vertexColors: true, roughness: 0.85 })
+  const mat = new T.MeshStandardMaterial({ map: sheet, vertexColors: true, roughness: 0.85 })
   const mesh = new T.Mesh(geometry, mat)
-  mesh.name = 'Vault • Archive shutters'
+  mesh.name = 'Breakable shutters'
   mesh.receiveShadow = true
   function sync(health) {
     let count = 0
     for (let j = 0; j < boardCount; j++) {
       if (!health[j]) continue
-      const damage = boardHP - health[j]
+      const damage = boards[j].glass ? boardHP : boardHP - health[j]
       for (let i = 0; i < n; i++) {
-        const u = normal.getX(i)
-          ? 0.004 + (position.getZ(i) + 0.5) * 0.992
+        const alongX = boards[j].w > boards[j].d
+        const u = (alongX ? normal.getZ(i) : normal.getX(i))
+          ? 0.004 + ((alongX ? position.getX(i) : position.getZ(i)) + 0.5) * 0.992
           : 0.23 + uv.getX(i) * 0.48
         const v = 0.012 + uv.getY(i) * 0.976
-        tex.setXY(j * n + i, (damage + u) / boardHP, 1 - ((j % cells) + 1 - v) / cells)
+        tex.setXY(j * n + i, (damage + u) / columns, 1 - ((j % cells) + 1 - v) / cells)
       }
       for (let i = 0; i < cube.index.count; i++) index.setX(count++, j * n + cube.index.getX(i))
     }
@@ -171,8 +286,12 @@ function shutters() {
   return { mesh, sync }
 }
 
-export function vaultFX(scene) {
-  const { mesh, sync } = shutters()
+export function vaultFX(scene, planks = vaultBoards, map = 'vault', keep) {
+  const boardCount = planks.length
+  // All arenas use the same three timber states and final glass column.
+  // Only the geometry, damage and debris belong to the current map.
+  const sheet = keep ? keep('shutter-atlas', atlas) : atlas()
+  const { mesh, sync } = shutters(planks, sheet)
   const health = new Uint8Array(boardCount).fill(boardHP)
   sync(health)
   const random = seeded(917)
@@ -186,7 +305,7 @@ export function vaultFX(scene) {
   }
   splinter.computeVertexNormals()
   const debris = new T.InstancedMesh(splinter, new T.MeshStandardMaterial(), count)
-  debris.name = 'Vault • Broken wood'
+  debris.name = 'Fragments'
   debris.instanceMatrix.setUsage(T.DynamicDrawUsage)
   debris.frustumCulled = false
   debris.visible = false
@@ -196,21 +315,39 @@ export function vaultFX(scene) {
   let cursor = 0,
     initialized = false
   const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
-  function burst(b, now, broken) {
+  function burst(b, now, broken, boards) {
     const size = broken ? 1 : 0.35
-    for (let i = 0; i < (broken ? 32 : 6); i++) {
+    const floors = [-1, 1].map((s) =>
+      floorBelow(
+        map,
+        b.x + (b.w > b.d ? 0 : s * 0.42),
+        b.y + b.h / 2,
+        b.z + (b.w > b.d ? s * 0.42 : 0),
+        boards,
+      ),
+    )
+    for (let i = 0; i < (b.glass ? 14 : broken ? 24 : 6); i++) {
+      const impulse = (i % 2 ? 1 : -1) * (2 + random() * 3)
+      const along = (random() - 0.5) * 2.4
       chips[cursor++ % count] = {
-        b,
+        x: b.x + (random() - 0.5) * b.w,
         now,
         y: b.y + random() * b.h,
         z: b.z + (random() - 0.5) * b.d,
-        vx: (i % 2 ? 1 : -1) * (2 + random() * 3),
+        vx: b.w > b.d ? along : impulse,
         vy: random() * 4 - 1.1,
-        vz: (random() - 0.5) * 2.4,
-        length: (0.07 + random() * 0.28) * size,
+        vz: b.w > b.d ? impulse : along,
+        floor: floors[i % 2],
+        glass: b.glass,
+        length: (0.07 + random() * 0.28) * size * (b.glass ? 0.62 : 1),
         width: (0.018 + random() * 0.065) * size,
         spin: 7 + random() * 27,
-        color: [0x88501e, 0xeaae68, 0x623818, 0xcd8850][i % 4],
+        tumble: (random() - 0.5) * 24,
+        roll: (random() - 0.5) * 32,
+        phase: random() * Math.PI * 2,
+        color: b.glass
+          ? [0xf6ffff, 0x81c5e0, 0xc4eeee, 0xf9ffff][i % 4]
+          : [0x88501e, 0xeaae68, 0x623818, 0xcd8850][i % 4],
       }
     }
   }
@@ -220,7 +357,8 @@ export function vaultFX(scene) {
     for (let i = 0; i < health.length; i++) {
       const hp = boards?.[i] ?? boardHP
       if (health[i] === hp) continue
-      if (initialized && hp < health[i] && !reduced?.matches) burst(vaultBoards[i], now, hp === 0)
+      if (initialized && hp < health[i] && !reduced?.matches)
+        burst(planks[i], now, hp === 0, boards)
       else chips.length = cursor = 0
       health[i] = hp
       changed = true
@@ -235,23 +373,29 @@ export function vaultFX(scene) {
     for (const e of chips) {
       const t = (now - e.now) / 1000
       const y = e.y + e.vy * t - 6 * t * t
-      if (y <= 0 || t > 0.82) continue
-      pose.position.set(e.b.x + e.vx * t, y, e.z + e.vz * t)
-      pose.rotation.set(t * e.spin, t * 12, e.spin)
-      pose.scale.set(e.width * 0.48, e.width, e.length).multiplyScalar(Math.min(1, (0.82 - t) * 6))
+      if (y <= e.floor || t < 0 || t > 0.82) continue
+      pose.position.set(e.x + e.vx * t, y, e.z + e.vz * t)
+      // Independent axes prevent a whole panel lining up edge-on halfway
+      // through a turn, even when all six cells shatter on the same frame.
+      pose.rotation.set(e.phase + t * e.spin, e.phase * 0.64 + t * e.tumble, e.spin + t * e.roll)
+      pose.scale
+        .set(e.glass ? 0.009 : e.width * 0.48, e.width * (e.glass ? 1.45 : 1), e.length)
+        .multiplyScalar(Math.min(1, (0.82 - t) * 6))
       pose.updateMatrix()
       debris.setMatrixAt(debris.count, pose.matrix)
-      debris.setColorAt(debris.count++, color.setHex(e.color))
+      color.setHex(e.color)
+      if (e.glass) color.multiplyScalar(1.2 + 1.45 * Math.pow(Math.cos(t * e.spin), 8))
+      debris.setColorAt(debris.count++, color)
     }
     debris.visible = !!debris.count
     if (!debris.visible) chips.length = cursor = 0
     else debris.instanceMatrix.needsUpdate = debris.instanceColor.needsUpdate = true
   }
   function dispose() {
+    if (!keep) sheet.dispose()
     for (const item of [mesh, debris]) {
       item.removeFromParent()
       item.geometry.dispose()
-      item.material.map?.dispose()
       item.material.dispose()
     }
     debris.dispose()

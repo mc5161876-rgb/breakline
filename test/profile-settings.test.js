@@ -59,6 +59,33 @@ test('only game preferences sync, and switching accounts preserves the original 
   assert.deepEqual(snapshot(), guest)
 })
 
+test('pre-emote profiles and guest backups preserve custom bindings and only use free shortcut keys', (t) => {
+  const s = storage(t)
+  bindings().reset()
+  const prior = JSON.parse(s.getItem(bindKey))
+  delete prior.emote
+  delete prior.emoteMenu
+  prior.inspect[0] = 'KeyN'
+  prior.inspect[1] = 'KeyG'
+  s.setItem(bindKey, JSON.stringify(prior))
+  const earlier = { ...prior, inspect: ['KeyH', null] }
+  delete earlier.melee
+  activate('older', { [bindKey]: JSON.stringify(earlier) })
+  assert.equal(bindings().action('KeyH'), 'inspect')
+  assert.equal(bindings().action('KeyG'), 'emote')
+  assert.equal(bindings().action('KeyN'), 'emoteMenu')
+  assert.equal(bindings().action('KeyV'), 'melee')
+  restoreGuest()
+  assert.equal(bindings().action('KeyG'), 'inspect')
+  assert.deepEqual(bindings().slots('emote'), [null, null])
+  assert.equal(bindings().action('KeyN'), 'inspect')
+  assert.deepEqual(bindings().slots('emoteMenu'), [null, null])
+  assert(bindings().assign('emote', 0, 'KeyH'))
+  assert.equal(bindings().action('KeyH'), 'emote')
+  assert(validateSettings(snapshot()))
+  assert(!validateSettings({ [bindKey]: JSON.stringify({ ...prior, unknown: ['KeyH', null] }) }))
+})
+
 test('remote data cannot override account state or inject invalid preferences', (t) => {
   const s = storage(t)
   s.setItem('breakline.freeCursor', 'true')

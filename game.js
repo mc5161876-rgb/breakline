@@ -1,3 +1,6 @@
+import { canSetName, cleanPlayerName } from './public/player-names.js'
+import { cosmetics } from './public/cosmetics.js'
+import { pairedBlade } from './public/blade-catalog.js'
 import {
   prepareInfection,
   survivor,
@@ -7,26 +10,30 @@ import {
   scoreInfection,
 } from './infected.js'
 import { protocol } from './public/build.js'
+import { isEmote, stopEmote } from './public/emotes.js'
 import { advanceStride, walkBit } from './public/gait.js'
 import { primaryChoices } from './public/gear-names.js'
 import {
+  visibleFrom,
   throwUtility,
   advanceUtility,
   utilityRecoveryMs,
   atUtilityLimit,
 } from './public/utility.js'
-import { boardHP, vaultBoards } from './public/vault-panels.js'
+import { boardHP, damagePanel } from './public/vault-panels.js'
 import { flagHome } from './public/flag-home.js'
 import { maps, armorSpots } from './public/maps.js'
 import { applyKick, recoverKick, damageFor, shotBloom } from './public/balance.js'
-import { dt, ground, radius, spawn, trace, validMap } from './public/arena.js'
+import { direction, dt, eye, ground, radius, spawn, trace, validMap } from './public/arena.js'
 import {
   burstRecoveryTicks,
   burstSize,
   cycleTicks,
   deagleCapacity,
+  tempestCapacity,
   equipped,
   handgunCapacity,
+  inputLimit,
   roomDefaults as defaults,
   finishFraction,
   isSniper,
@@ -39,12 +46,56 @@ import {
   spasDirections,
   stepPlayer,
   swingTicks,
+  bladeReach,
+  strikeTick,
 } from './public/duel.js'
+
+// A bunched delivery can contain more than eight ticks. Prefer trimming
+// redundant holds over dropping a tap. Never replay or transplant a shot
+// onto a different aim, and always keep the newest command (e.g. release).
+const tapLifetime = Math.round(0.5 / dt)
+const cutWindow = Math.round(0.15 / dt)
+function enqueue(q, next) {
+  if (q.length >= inputLimit) {
+    let discard = 0
+    for (let i = 0; i < q.length; i++) {
+      const a = q[i]
+      const b = q[i + 1] ?? next
+      // A stalled connection must not save very old actions indefinitely.
+      if (next.seq - a.seq >= tapLifetime) break
+      if (
+        a.k & 16 ||
+        a.swing ||
+        a.reload ||
+        a.throwSlot !== null ||
+        a.throwKnife ||
+        a.insert ||
+        a.emote
+      )
+        continue
+      if (
+        a.k === b.k &&
+        a.fire === b.fire &&
+        a.scoped === b.scoped &&
+        a.sidearm === b.sidearm &&
+        a.knife === b.knife &&
+        a.karambit === b.karambit &&
+        a.utilitySlot === b.utilitySlot
+      ) {
+        discard = i
+        break
+      }
+    }
+    q.splice(discard, 1)
+  }
+  q.push(next)
+}
 
 // Ember/Delta/Surge/Swift and Ridge/Quarry each share a counter. Swapping never creates rounds.
 function magazine(config, style) {
   if (style === 'Spas') return spasCapacity
   if (style === 'Deagle') return deagleCapacity
+  if (style === 'Tempest') return tempestCapacity
   return isSniper(style) ? sniperCapacity : config.capacity
 }
 const counters = (config, style) => ({
@@ -122,7 +173,8 @@ function droppedFlag({ x, y, z }) {
     if (Math.hypot(dx, dz) >= radius - 1e-5) continue
     const top = b.y + b.h
     if (b.y > y + 1.86) continue
-    if (top > y + 0.06 || !['bridge', 'pale'].includes(b.material)) return neutralFlag()
+    if (top > y + 0.06 || (!b.walkable && !['bridge', 'pale'].includes(b.material)))
+      return neutralFlag()
     level = Math.max(level, top)
   }
   if (y < level - 0.06 || y > level + 1.3) return neutralFlag()
@@ -144,6 +196,7 @@ export class Game {
     this.mode =
       mode === 'infected' ? mode : this.map === 'flare' && mode === 'flag' ? 'flag' : 'elimination'
     this.online = Array(this.teamSize * 2).fill(false)
+    this.names = this.online.map(() => null)
     this.appearance = this.online.map(() => null)
     this.picks = this.online.map(defaultUtilities)
     this.resetPlayers()
@@ -172,8 +225,11 @@ export class Game {
   disconnect(i) {
     if (!this.validSeat(i)) return
     this.queues[i].length = 0
+    this.queuedCut[i] = false
+    delete this.players[i].swingReverse
     this.online[i] = false
     this.players[i].utility = null
+    stopEmote(this.players[i])
     this.stopBurst(i)
     this.ready = this.online.map(() => false)
     // Keep a finished scoreboard, but discard votes sent before a departure.
@@ -186,7 +242,9 @@ export class Game {
   leave(i) {
     if (!this.validSeat(i)) return
     this.picks[i] = defaultUtilities()
+    this.names[i] = null
     this.appearance[i] = null
+    if (i === 0) this.previousGear = null
     this.online[i] = false
     this.clearScoreboard()
     this.reset('warmup')
@@ -214,13 +272,12 @@ export class Game {
   }
   resetPlayers(phase = 'warmup') {
     this.infection = this.mode === 'infected' ? prepareInfection(this, phase) : null
-    this.boards = this.map === 'vault' ? vaultBoards.map(() => boardHP) : undefined
+    this.boards = maps[this.map].boards?.map(() => boardHP)
     this.sweepTicks = 0
     this.flag = this.mode === 'flag' ? neutralFlag() : null
     this.armorSpot = this.flag || this.infection ? null : armorSpots[this.map]
     this.players = this.appearance.map((gear, i) => player(i, this.config, gear?.style, this.map))
-    if (this.infection)
-      for (const p of this.players) Object.assign(p, survivor())
+    if (this.infection) for (const p of this.players) Object.assign(p, survivor())
     if (this.flag)
       for (const p of this.players) {
         p.life = 0
@@ -230,6 +287,8 @@ export class Game {
     this.held = this.online.map(() => false)
     this.queues = this.online.map(() => [])
     this.cool = this.online.map(() => 0)
+    this.bladeWait = this.online.map(() => 0)
+    this.queuedCut = this.online.map(() => false)
     this.regenCredit = this.online.map(() => 0)
     this.ready = this.online.map(() => false)
   }
@@ -245,7 +304,8 @@ export class Game {
       this.players[i] = fresh
       this.queues[i].length = 0
       this.held[i] = false
-      this.cool[i] = this.regenCredit[i] = 0
+      this.queuedCut[i] = false
+      this.bladeWait[i] = this.cool[i] = this.regenCredit[i] = 0
     })
   }
   stepFlag() {
@@ -292,7 +352,11 @@ export class Game {
     this.players.forEach((p, i) => {
       p.utility = null
       p.throwRecovery = 0
-      p.utilities = this.infection ? defaultUtilities() : this.config.grenades ? [...this.picks[i]] : []
+      p.utilities = this.infection
+        ? defaultUtilities()
+        : this.config.grenades
+          ? [...this.picks[i]]
+          : []
     })
   }
   hitDummy(amount) {
@@ -314,6 +378,10 @@ export class Game {
     p.armor -= absorbed
     const lost = Math.min(p.hp, Math.round(amount) - absorbed)
     p.hp -= lost
+    if (!p.hp) {
+      this.queuedCut[i] = false
+      stopEmote(p)
+    }
     if (!p.hp && (this.flag || this.infection)) {
       p.respawnTicks = 3 * ticksPerSecond
       if (this.flag?.carrier === i) this.flag = droppedFlag(p)
@@ -403,6 +471,7 @@ export class Game {
   }
   requestReload(i) {
     const p = this.players[i]
+    stopEmote(p)
     const slot = equipped(p)
     const limit = p.sidearm ? handgunCapacity : magazine(this.config, this.appearance[i]?.style)
     if (
@@ -454,6 +523,24 @@ export class Game {
       } else this.reset('warmup')
       return
     }
+    if (m.type === 'playerName') {
+      // Bind to the socket's seat. Empty is an explicit return to guest,
+      // while invalid data cannot erase or replace a previously chosen name.
+      if (!this.online[i] || !canSetName(this.phase)) return
+      const name = cleanPlayerName(m.name)
+      if (name || m.name === '') this.names[i] = name
+      return
+    }
+    if (m.type === 'cosmetics') {
+      if (!this.online[i] || !['warmup', 'ready', 'match', 'paused'].includes(this.phase)) return
+      const kit = cosmetics(m)
+      if (kit.ring !== this.appearance[i]?.ring) delete this.players[i].swingReverse
+      const defaults = { style: 'Delta', suppressed: false }
+      this.appearance[i] = { ...(this.appearance[i] ?? defaults), ...kit }
+      if (this.infection && i === 0)
+        this.previousGear = { ...(this.previousGear ?? defaults), ...kit }
+      return
+    }
     if (this.infection && ['appearance', 'utilities', 'settings'].includes(m.type)) return
     if (m.type === 'utilities') {
       if (
@@ -483,6 +570,7 @@ export class Game {
         return
       if (primaryChoices.includes(m.style)) {
         const old = this.appearance[i]?.style
+        stopEmote(this.players[i])
         if (old !== m.style) {
           this.stopBurst(i)
           const p = this.players[i]
@@ -496,6 +584,7 @@ export class Game {
           if (m.style === 'Spas') [p.ammo, p.shellAmmo] = [p.shellAmmo, p.ammo]
         }
         this.appearance[i] = {
+          ...this.appearance[i],
           style: m.style,
           suppressed: m.style !== 'Spas' && m.suppressed === true,
         }
@@ -570,7 +659,6 @@ export class Game {
       return
     const q = this.queues[i]
     if (m.seq <= (q.at(-1)?.seq ?? this.players[i].seq)) return
-    if (q.length >= 8) q.shift()
     const command = {
       seq: m.seq,
       k: m.k & (31 | walkBit),
@@ -586,6 +674,8 @@ export class Game {
       fire: m.fire === true,
       scoped: m.scoped === true,
     }
+    if (this.phase !== 'countdown' && (m.emote === 'stop' || isEmote(m.emote)))
+      command.emote = m.emote
     if (this.infection) {
       const infected = this.players[i].infected
       command.knife = infected
@@ -598,15 +688,19 @@ export class Game {
         command.utilitySlot = command.throwSlot = null
       }
     }
-    q.push(command)
+    enqueue(q, command)
   }
   finish(i) {
+    this.queuedCut.fill(false)
     this.effects = []
     if (this.infection) {
       this.infection.radar = null
       this.infection.knives = []
     }
-    for (const p of this.players) p.utility = null
+    for (const p of this.players) {
+      p.utility = null
+      stopEmote(p)
+    }
     this.players.forEach((_, seat) => this.stopBurst(seat))
     this.winner = i
     // Keep the last 32 outcomes even if repeated draws extend a match.
@@ -642,9 +736,8 @@ export class Game {
   allies(i, j) {
     return this.infection ? this.players[i].infected === this.players[j].infected : i % 2 === j % 2
   }
-  resolveRay(i, direction, previousHP) {
+  resolveRay(i, direction, previousHP, sniper = isSniper(this.players[i].lastStyle)) {
     const p = this.players[i]
-    const sniper = isSniper(p.lastStyle)
     if (this.phase !== 'live') {
       const dummy = this.practice?.target
       return { impact: trace(p, dummy?.hp ? dummy : null, direction, this.boards, sniper) }
@@ -681,6 +774,93 @@ export class Game {
       } else impact.target = victim
     }
     return { impact, victim }
+  }
+  // Contact is resolved at the blade's crossing, using the poses, boards
+  // and living seats shared by this tick's shots. No swing can inherit the
+  // primary's penetration or hit somebody through a board it just broke.
+  strike(i, previousHP) {
+    const p = this.players[i]
+    const aim = direction(p)
+    const reach = p.infected ? 1.9 : bladeReach
+    const { impact } = this.resolveRay(i, aim, previousHP, false)
+    if (impact.board != null && impact.distance <= bladeReach) {
+      p.breaches = (p.breaches ?? 0) + 1
+      p.lastBreach = impact.board
+      return impact.board
+    }
+    if (impact.blockedBy != null && impact.distance <= reach) return
+    const live = this.phase === 'live'
+    const candidates = live ? this.players : [this.practice?.target]
+    let nearest = reach,
+      target
+    for (const q of candidates) {
+      if (!q || q === p || !(live ? previousHP[q.seat] : q.hp)) continue
+      const x = q.x - p.x,
+        y = q.y - p.y,
+        z = q.z - p.z
+      const d = Math.hypot(x, y, z)
+      if (
+        d > nearest ||
+        (d > 0.4 && x * aim[0] + y * aim[1] + z * aim[2] < d * (p.infected ? 0.62 : 0.77))
+      )
+        continue
+      if (
+        !visibleFrom(p, eye, q.x, q.y + 1.1, q.z, this.boards) &&
+        !visibleFrom(p, eye, q.x, q.y + eye, q.z, this.boards)
+      )
+        continue
+      nearest = d
+      target = q
+    }
+    if (!target || (live && this.allies(i, target.seat))) return
+    p.bladeHits = (p.bladeHits ?? 0) + 1
+    if (!live) this.hitDummy(60)
+    else if (this.damage(target.seat, p.infected ? 100 : 60, !p.infected) && !target.hp) {
+      const kit = this.appearance[i]
+      target.fatal = {
+        owner: i,
+        zone: 'body',
+        distance: nearest,
+        weapon: p.karambit ? (kit?.ring ?? 'Karambit') : (kit?.blade ?? 'Knife'),
+      }
+    }
+  }
+  // A repeated click sent one cycle later can reach us a few ticks early.
+  // Keep just one continuation in the same 150 ms window as the client.
+  // It carries neither aim nor damage. Both are resolved at the next contact.
+  stepCut(i, p, m) {
+    const changed = m && (!m.knife || p.karambit !== m.karambit)
+    if (changed) {
+      p.swing = 0
+      if (p.swingReverse !== undefined) delete p.swingReverse
+    }
+    if (this.queuedCut[i] || m?.swing) {
+      const interrupted =
+        changed ||
+        !p.knife ||
+        p.toss ||
+        p.emote ||
+        p.utility ||
+        p.throwRecovery ||
+        m?.emote ||
+        m?.throwKnife ||
+        m?.insert ||
+        m?.utilitySlot != null ||
+        m?.throwSlot != null
+      if (interrupted) this.queuedCut[i] = false
+      else if (m?.swing && p.swing > 0 && p.swing <= cutWindow) this.queuedCut[i] = true
+    }
+    if (p.swing || this.bladeWait[i]) return
+    // Infected starts normally go through infectedActions, where a throw
+    // has priority. A queued cut may mature between input packets.
+    if (!this.queuedCut[i] && (this.infection || !m?.swing)) return
+    this.queuedCut[i] = false
+    p.swing = swingTicks
+    if (!this.infection) this.bladeWait[i] = swingTicks
+    // Carry the last accepted hand across idle frames. A remote view can
+    // miss an entire stroke during a render stall or enter mid-combination.
+    if ((m?.karambit ?? p.karambit) && pairedBlade(this.appearance[i]?.ring))
+      p.swingReverse = p.swingReverse === false
   }
   tick() {
     // Only retransmit the secondary marks for five snapshots, including
@@ -725,6 +905,7 @@ export class Game {
         p.handgunAmmo = handgunCapacity
       }
       if (p.swing > 0) p.swing--
+      if (this.bladeWait[i]) this.bladeWait[i]--
       if (p.reload > 0 && --p.reload === 0) {
         if (shotgun) {
           if (++p.ammo < spasCapacity) p.reload = p.reloadTotal
@@ -747,16 +928,13 @@ export class Game {
           this.stopBurst(i)
           m.fire = m.swing = m.knife = m.karambit = m.sidearm = m.reload = false
         } else if (m.knife || m.sidearm) this.stopBurst(i)
-        if (!m.knife || p.karambit !== m.karambit) p.swing = 0
-        p.sidearm = m.sidearm
-        p.karambit = m.karambit
-        if (!this.infection && m.swing && !p.swing) p.swing = swingTicks
         p.seq = m.seq
         p.yaw = m.yaw
         p.pitch = m.pitch
       }
+      this.stepCut(i, p, m)
       if (this.online[i]) {
-        stepPlayer(p, m?.k ?? 0, this.config, m?.knife)
+        stepPlayer(p, m?.k ?? 0, this.config, m?.knife, this.boards, m)
         const stowed = p.sidearm || p.knife || p.utility || p.throwRecovery || m?.throwSlot != null
         if (shotgun && stowed) this.stopShells(p)
         if (m?.reload || (shotgun && !stowed && !p.cycle && (p.queueShell || !p.ammo)))
@@ -807,7 +985,7 @@ export class Game {
       if (surge) p.burst--
       if (p.sidearm) p.handgunCool = shotTicks(this.config, style)
       else if (surge && !p.burst) this.cool[i] = burstRecoveryTicks
-      else this.cool[i] = shotTicks(this.config, style)
+      else this.cool[i] = shotTicks(this.config, style, p.shot)
       p.shot++
       p.shotAge = 0
       if (p.lastStyle !== style) p._kickBeat = 0
@@ -829,9 +1007,7 @@ export class Game {
           // Use a copy so simultaneous shots see the same cover and
           // archived frames retain their original state.
           damagedBoards ??= this.boards.slice()
-          damagedBoards[impact.board] = Math.max(
-            0, damagedBoards[impact.board] - (sniper ? boardHP : 1),
-          )
+          damagePanel(damagedBoards, maps[this.map].boards, impact.board, sniper ? boardHP : 1)
         }
       }
       // Apply after tracing so the first shot always starts at the current aim.
@@ -869,6 +1045,21 @@ export class Game {
       if (practice) this.hitDummy(dummyDamage)
     })
     if (this.infection) infectedActions(this, commands, previousHP)
+    for (const [i, p] of this.players.entries()) {
+      if (
+        !this.online[i] ||
+        !previousHP[i] ||
+        !p.knife ||
+        p.toss ||
+        p.swing !== swingTicks - strikeTick
+      )
+        continue
+      const board = this.strike(i, previousHP)
+      if (board != null) {
+        damagedBoards ??= this.boards.slice()
+        damagePanel(damagedBoards, maps[this.map].boards, board, boardHP, true)
+      }
+    }
     if (damagedBoards) this.boards = damagedBoards
     if (this.effects.length)
       advanceUtility(this, (victim, amount, owner) => {
@@ -916,6 +1107,7 @@ export class Game {
       map: this.map,
       armorSpot: this.armorSpot,
       effects: this.effects,
+      names: this.names.slice(),
       appearance: this.appearance,
       practice: this.practice,
       players,

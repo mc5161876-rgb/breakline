@@ -1,0 +1,438 @@
+#dance-room {
+  --rail: clamp(290px, 30vw, 450px);
+  position: fixed;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  font:
+    700 18px/1.15 Barlow,
+    sans-serif;
+  color: var(--paper);
+  background: transparent;
+}
+#dance-room::backdrop {
+  background: transparent;
+}
+#dance-room[open] {
+  display: grid;
+  grid-template-columns: var(--rail) minmax(0, 1fr);
+  overflow: hidden;
+}
+body:has(#dance-room[open]) #menu {
+  visibility: hidden;
+}
+#dance-room button {
+  cursor: pointer;
+  font: inherit;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+  background: #132733;
+  border: 1px solid #ffffff29;
+  border-radius: 3px;
+  padding: 10px 16px;
+  color: inherit;
+  min-height: 40px;
+}
+#dance-room button:hover {
+  background: #284654;
+}
+#dance-room :focus-visible {
+  outline: 2px solid white;
+  outline-offset: -3px;
+}
+#dance-room aside {
+  display: grid;
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  min-width: 0;
+  height: 100dvh;
+  overflow: hidden;
+  padding: clamp(14px, 3.8vh, 44px) clamp(14px, 2.3vw, 40px) 0;
+  background: linear-gradient(165deg, #142935 0%, #07161e 39%, #08151d);
+  border-right: 1px solid #a8e5fe38;
+  box-shadow: 10px 0 40px #0003;
+}
+#dance-room aside header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 18px 0;
+}
+#dance-room #dance-back {
+  justify-self: start;
+  background: transparent;
+  padding: 0;
+  border: none;
+  color: #c3d7de;
+  font-size: 16px;
+}
+#dance-room h1,
+#dance-title {
+  margin: 0;
+  font:
+    italic 800 clamp(32px, 4.7vw, 76px)/0.96 Barlow,
+    sans-serif;
+  text-transform: uppercase;
+}
+#dance-room h1 {
+  font-size: clamp(32px, 3.4vw, 56px);
+}
+#dance-room #dance-total {
+  font-size: 16px;
+  letter-spacing: 0.08em;
+  color: var(--bright);
+}
+#dance-search {
+  background: #030a1080;
+  color: white;
+  font: 700 18px Barlow;
+  border: 1px solid #ffffff36;
+  border-radius: 3px;
+  padding: 12px 14px;
+  min-width: 0;
+  width: 100%;
+  margin-bottom: 14px;
+}
+#dance-search::placeholder {
+  color: #9cb6c2;
+  text-overflow: ellipsis;
+}
+#dance-list {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #50717c transparent;
+  padding-bottom: 20px;
+}
+#dance-room #dance-list button {
+  width: 100%;
+  padding: 13px 10px;
+  min-height: 52px;
+  background: none;
+  border: none;
+  border-bottom: 1px solid #b4d5eb20;
+  border-radius: 0;
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  text-transform: none;
+  gap: 7px;
+  text-align: left;
+  align-items: center;
+  letter-spacing: 0;
+}
+#dance-list button[hidden] {
+  display: none !important;
+}
+#dance-list button span,
+#dance-list button small {
+  font-size: 14px;
+  color: #9eb4bc;
+  font-variant-numeric: tabular-nums;
+}
+#dance-list button strong {
+  font:
+    700 clamp(17px, 1.38vw, 25px)/1 Barlow,
+    sans-serif;
+}
+#dance-room #dance-list button[aria-pressed='true'] {
+  background: #233d48;
+  box-shadow: inset 4px 0 var(--bright);
+}
+#dance-list button[aria-pressed='true'] strong {
+  color: var(--bright);
+}
+#dance-room #dance-list button:hover {
+  background: #203943;
+}
+#dance-room article {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: 0;
+  height: 100dvh;
+  min-width: 0;
+  background: linear-gradient(#04121ce8, transparent 24%, transparent 77%, #020e16df);
+}
+#dance-room article header {
+  padding: clamp(18px, 3vw, 48px) clamp(16px, 3vw, 54px) 0;
+}
+#dance-meta {
+  font: 700 16px Barlow;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--bright);
+  white-space: pre;
+}
+#dance-title {
+  margin-top: 6px;
+}
+#dance-stage {
+  position: relative;
+  cursor: grab;
+  touch-action: none;
+  min-height: 0;
+  min-width: 0;
+}
+#dance-stage[data-awaiting] {
+  background: radial-gradient(ellipse at center, #1d3947fa, #06161ff7);
+}
+#dance-stage:active {
+  cursor: grabbing;
+}
+#dance-room footer {
+  padding: 0 clamp(16px, 3vw, 54px) clamp(14px, 3vh, 36px);
+}
+#dance-room footer > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#dance-room #dance-seek {
+  min-width: 0;
+  flex: 1;
+  accent-color: var(--bright);
+  cursor: pointer;
+  margin: 0 12px 0 0;
+  height: 30px;
+}
+#dance-time {
+  font: 700 15px Barlow;
+  color: white;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+}
+#dance-room footer button {
+  padding: 9px clamp(9px, 1.2vw, 18px);
+  font-size: 16px;
+}
+#dance-room #dance-pause {
+  min-width: 75px;
+}
+#dance-room #dance-equip {
+  background: var(--bright);
+  color: #101a1e;
+  min-width: 128px;
+  border: 0;
+}
+#dance-room #dance-equip:hover {
+  background: white;
+}
+#dance-equip-key {
+  margin-left: auto;
+  background: none;
+  color: #e1f1f3;
+  font: 700 14px Barlow;
+  padding: 0 7px;
+}
+#dance-room footer > div + div {
+  margin-top: 10px;
+}
+@media (max-width: 930px) {
+  #dance-room {
+    --rail: 264px;
+  }
+  #dance-room footer button {
+    padding: 8px 11px;
+  }
+  #dance-equip-key {
+    display: none;
+  }
+  #dance-room #dance-equip {
+    margin-left: auto;
+  }
+}
+@media (max-width: 720px) and (orientation: portrait) {
+  #dance-room[open] {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  #dance-room aside {
+    height: 42dvh;
+    grid-template-columns: 100px 1fr;
+    grid-template-rows: auto 1fr;
+    gap: 8px;
+    padding-top: 10px;
+  }
+  #dance-room aside header {
+    display: none;
+  }
+  #dance-search {
+    margin: 0;
+    padding: 6px 10px;
+  }
+  #dance-list {
+    grid-column: 1/-1;
+  }
+  #dance-room article {
+    height: 58dvh;
+  }
+  #dance-room article header {
+    padding: 12px 16px 0;
+  }
+  #dance-title {
+    font-size: 30px;
+  }
+  #dance-meta {
+    font-size: 12px;
+  }
+  #dance-room footer > div + div {
+    margin-top: 4px;
+  }
+  #dance-room footer button,
+  #dance-room #dance-pause,
+  #dance-room #dance-equip {
+    min-width: 0;
+    padding: 6px 8px;
+    font-size: 14px;
+  }
+  #dance-room footer {
+    padding: 0 9px 9px;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape),
+  (max-width: 760px) and (orientation: landscape) {
+  #dance-room {
+    --rail: clamp(160px, 33vw, 256px);
+  }
+  #dance-room aside {
+    grid-template-rows: auto auto minmax(0, 1fr);
+    padding: 5px 9px 0;
+  }
+  #dance-room aside header,
+  #dance-list button span,
+  #dance-room #dance-time {
+    display: none;
+  }
+  #dance-room #dance-list button {
+    grid-template-columns: 1fr auto;
+    min-height: 38px;
+    padding: 9px 10px;
+  }
+  #dance-list button strong {
+    font-size: 15px;
+  }
+  #dance-list button small {
+    font-size: 12px;
+  }
+  #dance-room article header {
+    padding: 8px 10px 0;
+  }
+  #dance-title {
+    font-size: 26px;
+    margin: 0;
+  }
+  #dance-meta {
+    font-size: 12px;
+  }
+  #dance-search {
+    margin: 0 0 5px;
+    padding: 7px 9px;
+  }
+  #dance-room footer {
+    padding: 0 8px 6px;
+  }
+  #dance-room footer button,
+  #dance-room #dance-pause,
+  #dance-room #dance-equip {
+    font-size: 13px;
+    min-width: 0;
+    padding: 6px 9px;
+    min-height: 32px;
+  }
+  #dance-room footer > div + div {
+    margin-top: 0;
+  }
+}
+#dance-room article,
+#dance-room footer {
+  min-width: 0;
+}
+#dance-room header {
+  height: auto;
+  min-height: 0;
+}
+#dance-room #dance-list button {
+  text-transform: none;
+}
+@media (max-width: 610px) and (orientation: landscape) {
+  #dance-room {
+    --rail: 36vw;
+  }
+  #dance-room footer {
+    padding-inline: 6px;
+  }
+  #dance-room footer > div {
+    gap: 3px;
+  }
+  #dance-room #dance-list button {
+    grid-template-columns: 1fr auto;
+    gap: 2px;
+    padding-inline: 6px;
+  }
+  #dance-room #dance-list button[aria-pressed='true'] {
+    padding-left: 9px;
+  }
+  #dance-room #dance-speed,
+  #dance-room #dance-angle,
+  #dance-room #dance-prev,
+  #dance-room #dance-next,
+  #dance-room #dance-pause,
+  #dance-room #dance-equip {
+    letter-spacing: 0;
+    padding: 5px;
+    font-size: 12px;
+  }
+  #dance-room #dance-equip {
+    white-space: normal;
+    line-height: 1;
+  }
+}
+
+#dance-room #dance-pair {
+  float: right;
+  min-height: 32px;
+  padding: 6px 10px;
+  font-size: 14px;
+  margin-left: 6px;
+}
+@media (pointer: coarse) {
+  #dance-room #dance-pair {
+    min-height: 36px;
+  }
+}
+#dance-room #dance-pair[aria-pressed='true'] {
+  box-shadow: inset 0 -2px var(--bright);
+}
+#dance-room #dance-pair[hidden] {
+  display: none;
+}
+@media (max-width: 760px) {
+  #dance-room #dance-pair {
+    font-size: 12px;
+    letter-spacing: 0;
+    padding: 4px 6px;
+  }
+  #dance-room #dance-meta {
+    font-size: 12px;
+    letter-spacing: 0.05em;
+    white-space: normal;
+  }
+}
+@media (max-width: 530px) and (orientation: landscape) {
+  #dance-room aside {
+    padding-inline: 6px;
+  }
+  #dance-room #dance-list button {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 6px;
+  }
+  #dance-list button strong {
+    overflow-wrap: anywhere;
+  }
+  #dance-title {
+    font-size: clamp(19px, 5vw, 25px);
+  }
+}

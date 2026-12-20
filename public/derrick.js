@@ -58,28 +58,6 @@ function tackle({ pipe, add, box }, x, y, z, r) {
   add(stud, x, y, z + r * 0.47, r * 0.12, r * 0.11, r * 0.12, shadow, 'steel', 0, half)
 }
 
-function ladder({ pipe, add }, x, y, z, h) {
-  for (const s of sides)
-    pipe([x + s * 0.286, y, z], [x + s * 0.286, y + h, z], 0.032, rust, 'steel')
-  for (let a = 0.19; a < h; a += 0.29)
-    pipe([x - 0.29, y + a, z], [x + 0.29, y + a, z], 0.021, zinc, 'steel')
-  if (y === 0)
-    for (const a of [0.42, 2.6, 4.83])
-      for (const s of sides)
-        pipe([x + s * 0.286, a, z], [x + s * 0.25, a, z - 0.205], 0.031, iron, 'steel')
-  if (y > 0) {
-    for (let a = 1.98; a < h; a += 0.89)
-      add(ring, x, y + a, z + 0.19, 0.41, 0.41, 0.41, oxide, 'steel', 0, half)
-    for (const s of [-1, 0, 1])
-      pipe(
-        [x + 0.34 * s, y + 1.98, z + 0.6 - 0.169 * Math.abs(s)],
-        [x + 0.34 * s, y + h, z + 0.6 - 0.169 * Math.abs(s)],
-        0.016,
-        iron,
-      )
-  }
-}
-
 // Front flanges and fishplates sit over the blocking steel web.
 function post(k, b) {
   const { box, local, add } = k,
@@ -238,135 +216,60 @@ function serviceDeck(k, b) {
   }
 }
 
-// A sunburnt corrugated control shack suspended between the four uprights.
-function cabin(k, { x, y, z, w, h, d }) {
-  const { box, local, pipe, label, rand } = k
-  box(x, y + h / 2, z, w, h, d, 0x9d7143, 'steel')
-  local(x, y, z, 0, () => {
-    for (let i = 0; i < 4; i++)
-      local(0, 0, 0, half * i, () => {
-        const span = i % 2 ? d : w,
-          f = (i % 2 ? w : d) * 0.5
-        for (let j = -12; j <= 12; j++) {
-          const u = 0.154 * j
-          box(
-            u,
-            h / 2,
-            f + 0.021,
-            0.071,
-            h - 0.095,
-            0.052,
-            [ochre, rust, 0xa96a32, 0xb18152][Math.floor(rand() * 4)],
-            'steel',
-          )
-        }
-        for (const y0 of [0.09, 1.146, h - 0.081])
-          box(0, y0, f + 0.066, span, 0.109, 0.118, oxide, 'steel')
-        if (i === 1) {
-          box(0, 1.91, f + 0.068, 2.78, 1.14, 0.082, shadow, 'steel')
-          for (let j = -4; j <= 4; j++)
-            box(0, 1.91 + j * 0.123, f + 0.137, 2.6, 0.087, 0.061, zinc, 'steel', 0, -0.45)
-        } else {
-          box(0, 1.91, f + 0.083, 3.57, 1.18, 0.086, shadow, 'steel')
-          for (let j = -2; j <= 2; j++) {
-            box(
-              j * 0.698,
-              1.91,
-              f + 0.141,
-              0.649,
-              1.044,
-              0.031,
-              j === i - 1 ? 0x25221e : 0x638193,
-              'steel',
-            )
-            box(j * 0.698, 2.11, f + 0.161, 0.65, 0.043, 0.02, oxide, 'steel')
-          }
-          box(0, 2.603, f + 0.286, 3.94, 0.08, 0.618, iron, 'steel', 0, 0.14)
-        }
-        box(-0.62, 0.619, f + 0.076, 1.925, 0.78, 0.039, 0xb47f47, 'cast')
-        label(-0.62, 0.619, f + 0.105, 1.408, 0.677, 'R-17', 0x38291e)
-        for (let j = 0; j < 5; j++)
-          box(0.74 + j * 0.162, 0.607, f + 0.077, 0.083, 0.49, 0.037, oxide, 'steel', 0, 0, -0.5)
-      })
-  })
-}
-
+// Keep the two ladder exits completely clear. The original decorative
+// lattice is now a working hoist over the crown, with pulleys outboard
+// of the player cylinder and diagonals restricted to the upper bays.
 function headframe(k) {
   const { pipe, box, local, add } = k
-  const levels = [
-    [8.88, 2.33, 2.58],
-    [11.81, 2.33, 2.58],
-    [13.89, 2.33, 2.58],
-    [16.74, 1.71, 1.94],
-  ]
-  for (let i = 0; i < 4; i++)
-    local(0, 0, 0, i * half, () => {
-      const axis = i % 2 ? 2 : 1,
-        normal = 3 - axis
-      for (let j = 0; j < levels.length; j++) {
-        const level = levels[j],
-          a = level[axis],
-          f = level[normal],
-          y = level[0]
-        girder(k, [-a - 0.211, y, f], [a + 0.211, y, f], 0.239, j % 2 ? oxide : rust)
-        if (!j) continue
-        const prev = levels[j - 1],
-          p = prev[axis],
-          d = prev[normal],
-          v = prev[0]
-        for (const s of sides) {
-          if (j !== 1 || i === 1) girder(k, [s * p, v, d], [-s * a, y, f], 0.123, iron)
-          if (j === 3 && i % 2 === 0) girder(k, [s * p, v, d], [s * a, y, f], 0.217, rust)
-          box(s * (a - 0.217), y, f + 0.125, 0.438, 0.304, 0.062, rust, 'steel')
-          for (const t of sides)
-            add(
-              stud,
-              s * (a - 0.217) + t * 0.13,
-              y,
-              f + 0.167,
-              0.04,
-              0.042,
-              0.04,
-              zinc,
-              'steel',
-              0,
-              half,
-            )
+  for (const s of sides) {
+    local(0, 0, 0, s > 0 ? 0 : Math.PI, () => {
+      for (const x of [-2.33, 2.33]) {
+        girder(k, [x, 14, 2.58], [x, 17.36, 2.58], 0.19, oxide)
+        girder(k, [x, 17.25, 2.58], [x * 0.63, 17.92, 2.58], 0.14, rust)
+        girder(k, [x, 13.84, 2.58], [x * 0.56, 12.28, 2.58], 0.121, iron)
+        box(x, 15.31, 2.58, 0.22, 0.36, 0.22, ochre, 'steel')
+        pipe([x, 17.3, 2.58], [x, 17.85, 2.58], 0.032, shadow)
+        pipe([x, 17.85, 2.58], [x, 18.06, 2.58], 0.092, new T.Color(4, 0.23, 0.015), 'far')
+      }
+      for (const y of [8.79, 12.06, 13.76, 17.32]) {
+        girder(k, [2.33, y, -2.58], [2.33, y, 2.58], 0.166, y < 13 ? oxide : rust)
+        for (const t of sides) {
+          box(2.46, y, t * 2.34, 0.057, 0.33, 0.46, oxide, 'steel')
+          for (const u of sides)
+            add(stud, 2.496, y, t * 2.34 + u * 0.114, 0.05, 0.06, 0.05, zinc, 'steel', 0, 0, half)
         }
       }
-      for (let j = -7; j <= 7; j++) box(j * 0.347, 8.92, 2.773, 0.125, 0.073, 0.65, iron, 'steel')
-      for (let j = -2; j <= 2; j++)
-        pipe([j * 1.23, 8.94, 3.04], [j * 1.23, 9.94, 3.04], 0.03, rust, 'steel')
-      for (const y of [9.37, 9.94]) pipe([-3.04, y, 3.04], [3.04, y, 3.04], 0.027, rust, 'steel')
-      for (const y of [14.22, 14.78, 17.37, 17.82]) {
-        const f = y > 17 ? 1.96 : 2.79
-        pipe([-f, y, f], [f, y, f], 0.026, oxide, 'steel')
-        for (let j = -2; j <= 2; j++)
-          pipe([f * 0.5 * j, y - 0.52, f], [f * 0.5 * j, y, f], 0.024, iron)
+      for (const y of [8.79, 17.3, 17.89]) girder(k, [-2.48, y, 2.58], [2.48, y, 2.58], 0.15, rust)
+      for (const y of [17.4, 17.81]) pipe([-2.45, y, 2.58], [2.45, y, 2.58], 0.045, iron, 'steel')
+      for (let j = -4; j <= 4; j++)
+        girder(k, [0.52 * j, 17.38, 2.58], [0.52 * j + 0.41, 17.82, 2.58], 0.045, ochre)
+      for (const x of [-0.55, 0, 0.55]) {
+        pipe([x, 8.77, -1.29], [x, 8.77, 1.29], 0.035, shadow, 'steel')
+        pipe([x, 8.71, -0.76], [x, 8.71, 0.76], 0.047, new T.Color(3.1, 2.1, 0.91), 'far')
       }
+      for (const x of [0.39, 0.81])
+        pipe([x, 11.91, -1.34], [x, 11.91, 1.34], 0.037, new T.Color(2.6, 2.01, 1.23), 'far')
+      // Cantilevered service hoist. The cable and wheel hang over free air.
+      const reach = s > 0 ? 5.26 : 3.78
+      for (const z of [1.96, 2.53]) {
+        girder(k, [-2.14, 16.76, z], [-reach, 16.76, z], 0.19, ochre)
+        girder(k, [-2.33, 17.85, 2.58], [-reach + 0.04, 16.77, z], 0.082, iron)
+        pipe([-2.32, 16.62, z], [-reach + 0.18, 16.62, z], 0.025, shadow)
+      }
+      tackle(k, -reach + 0.32, 16.46, 2.21, 0.46)
+      for (const v of [-1, 1])
+        pipe(
+          [-reach + 0.32 + 0.09 * v, 16.31, 2.22],
+          [-reach + 0.32 + 0.09 * v, 14.56, 2.22],
+          0.019,
+          shadow,
+        )
+      tackle(k, -reach + 0.32, 14.51, 2.22, 0.17)
+      // A short ventilated rail frames the part of the edge with no ladder.
+      for (const x of [-1.61, -1.19, -0.64, -0.17])
+        pipe([x, 14.87, 2.11], [x, 15.14, 2.11], 0.024, oxide)
+      pipe([-1.63, 15.14, 2.11], [-0.14, 15.14, 2.11], 0.035, ochre, 'steel')
     })
-  for (let i = -7; i <= 7; i++) {
-    box(i * 0.377, 13.946, 0, 0.24, 0.096, 5.67, iron, 'steel')
-    box(i * 0.27, 16.834, 0, 0.164, 0.095, 4.06, rust, 'steel')
-  }
-  for (const s of sides) {
-    girder(k, [s * 1.68, 11.77, -1.87], [s * 0.82, 16.86, 0], 0.14, oxide)
-    tackle(k, s * 0.78, 15.85, 0.15, 0.79)
-    for (const x of [0.09, 0.19, 1.45, 1.56])
-      pipe([s * x, 11.726, 0.154], [s * x, 15.91, 0.154], 0.024, shadow)
-  }
-  tackle(k, 0, 12.73, 0.15, 0.88)
-  local(0, 0, 0, half, () => ladder(k, 0.74, 8.94, 3.184, 5.13))
-  box(0.15, 17.05, -0.4, 2.31, 0.312, 0.83, ochre, 'steel')
-  for (const s of sides) {
-    pipe([s * 1.52, 16.74, -1.73], [s * 1.52, 18.16, -1.73], 0.035, iron)
-    pipe(
-      [s * 1.52, 18.16, -1.73],
-      [s * 1.52, 18.34, -1.73],
-      0.094,
-      new T.Color(4, 0.3, 0.024),
-      'far',
-    )
   }
 }
 
@@ -375,17 +278,9 @@ export function derrick(k, map, scene) {
   for (const b of map.boxes) {
     if (['pier', 'tower'].includes(b.material)) post(k, b)
     if (['bridge', 'parapet'].includes(b.material)) serviceDeck(k, b)
-    if (b.material === 'control') cabin(k, b)
   }
   sheets(scene, map.deck)
-  outriggers(k)
   headframe(k)
-  for (const side of sides) {
-    k.local(-1.14*side, 0, -3.16*side, side>0 ? Math.PI : 0, () => {
-      ladder(k, 0, 0, 0, 5.61)
-      for (const u of sides) k.pipe([.28*u,5.51,0],[.28*u,6.45,0],.033,ochre,'steel')
-    })
-  }
 }
 
 // A non-repeating strip of lapped galvanised sheets behind the diagonal truss.
@@ -448,46 +343,4 @@ function sheets(scene, { inner, outer, top, flat, end }) {
   const mesh = new T.Mesh(g, mat)
   mesh.receiveShadow = true
   scene.add(mesh)
-}
-
-function outriggers(k) {
-  const { pipe, box, local } = k
-  // A cantilevered hoist beam, external runs of power cable and a steel service
-  // balcony over the yard. Keep the entire silhouette above the firing deck.
-  for (const s of sides)
-    local(0, 0, 0, s === 1 ? 0 : Math.PI, () => {
-      const reach = s === 1 ? 5.63 : 4.29
-      for (const z of [1.21, 2.57]) {
-        girder(k, [-2.24, 11.85, z], [-reach, 11.85, z], 0.162, rust)
-        girder(k, [-2.33, 13.79, z], [-reach + 0.09, 11.85, z], 0.079, iron)
-        for (const offset of [0.25, 0.51]) {
-          let a = [-reach + 0.1, 11.74, z]
-          for (let j = 1; j <= 12; j++) {
-            const u = j / 12
-            const b = [
-              -reach + 0.1 + (reach - 2.47) * u,
-              11.74 - 2.42 * u - Math.sin(Math.PI * u) * offset * 2.4,
-              z,
-            ]
-            pipe(a, b, 0.019, shadow)
-            a = b
-          }
-        }
-      }
-      const count = Math.floor((reach - 2.4) / 0.24)
-      for (let j = 0; j < count; j++)
-        box(-reach + 0.06 + j * 0.24, 11.96, 1.92, 0.178, 0.081, 1.72, j % 3 ? zinc : iron, 'steel')
-      for (const z of [1.15, 2.69]) {
-        pipe([-reach, 12.81, z], [-2.37, 12.81, z], 0.026, iron)
-        for (const x of [-reach, -(reach + 2.37) / 2, -2.37])
-          pipe([x, 11.88, z], [x, 12.82, z], 0.028, rust)
-      }
-      box(-reach + 0.092, 11.83, 1.9, 0.15, 0.245, 1.78, ochre, 'steel')
-      tackle(k, -reach + 0.389, 11.55, 1.97, 0.315)
-      if (s === 1)
-        for (const x of [-0.67, 0, 0.67]) {
-          pipe([x, 8.78, -1.54], [x, 8.78, 1.54], 0.049, iron)
-          pipe([x, 8.65, -0.56], [x, 8.65, 0.56], 0.054, new T.Color(3.2, 2.15, 1), 'far')
-        }
-    })
 }

@@ -17,10 +17,9 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
     server,
     path,
     maxPayload: 2048,
-    // Negotiate independently per socket. Don't retain prior frames or
-    // spend cycles compressing small messages such as votes and inputs.
+    // Each connection can reuse its previous outbound snapshots as a
+    // dictionary. Incoming controls always start with a fresh context.
     perMessageDeflate: {
-      serverNoContextTakeover: true,
       clientNoContextTakeover: true,
       zlibDeflateOptions: { level: 1 },
       threshold: 3000,
@@ -57,7 +56,9 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
   })
   const writable = (ws) => ws?.readyState === 1 && ws.bufferedAmount < 65536
   function send(ws, msg) {
-    if (writable(ws)) ws.send(JSON.stringify(msg))
+    // Welcome carries the seat token. Keep all private replies out of
+    // the gameplay compression context, regardless of message size.
+    if (writable(ws)) ws.send(JSON.stringify(msg), { compress: false })
   }
   function sync(room) {
     if (!room.seats.some((s) => writable(s?.ws))) return
@@ -66,8 +67,8 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
     const online = room.seats.map((s, i) => !!s?.ws || (room.solo && i % 2 === 1))
     const reserved = room.seats.map((s) => !!s && !s.ws)
     const frame = JSON.stringify({ type: 'state', online, reserved, ...room.game.state() })
-    // Keep duel and challenge broadcasts uncompressed even during large effects.
-    const options = { compress: room.seats.length > 2 }
+    // Clients that decline compression still receive the same full state.
+    const options = { compress: true }
     for (const seat of room.seats) if (writable(seat?.ws)) seat.ws.send(frame, options)
   }
   function resize(room, m) {
@@ -77,8 +78,14 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
     const size = m.teamSize ?? (switching ? Math.ceil(previous.teamSize) : undefined)
     if (
       room.solo ||
-      (switching && (m.epoch !== previous.epoch || mode === previous.mode ||
-        !(mode === 'infected' || mode === 'elimination' || (mode === 'flag' && previous.map === 'flare')))) ||
+      (switching &&
+        (m.epoch !== previous.epoch ||
+          mode === previous.mode ||
+          !(
+            mode === 'infected' ||
+            mode === 'elimination' ||
+            (mode === 'flag' && previous.map === 'flare')
+          ))) ||
       !validTeamSize(size, mode) ||
       (!switching && room.seats.length === 2 * size) ||
       previous.phase !== 'warmup' ||
@@ -94,7 +101,8 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
     game.next = { ...previous.next }
     const gear = previous.infection ? previous.previousGear : previous.appearance[0]
     if (game.infection) game.previousGear = gear
-    else game.appearance[0] = gear ?? null
+    game.names[0] = previous.names[0]
+    game.appearance[0] = gear ?? null
     game.picks[0] = [...previous.picks[0]]
     game.epoch = previous.epoch
     game.reset('warmup')
@@ -145,7 +153,10 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
           ws.close()
           return
         }
-        if (m.type === 'teamSize' || (m.type === 'mode' && (room.game.mode === 'infected' || m.mode === 'infected'))) {
+        if (
+          m.type === 'teamSize' ||
+          (m.type === 'mode' && (room.game.mode === 'infected' || m.mode === 'infected'))
+        ) {
           if (i === 0) resize(room, m)
           return
         }

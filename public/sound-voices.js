@@ -5,6 +5,7 @@ const palette = {
   Swift: { body: 205, edge: 2750, length: 0.19, grit: 0.64, energy: 0.044 },
   Surge: { body: 165, edge: 3810, length: 0.242, grit: 0.93, energy: 0.054 },
   Spas: { body: 96, edge: 2520, length: 0.591, grit: 1, energy: 0.086 },
+  Tempest: { body: 157, edge: 3320, length: 0.226, grit: 0.82, energy: 0.051 },
   Deagle: { body: 108, edge: 3060, length: 0.462, grit: 0.94, energy: 0.071 },
   Cove: { body: 254, edge: 2310, length: 0.235, grit: 0.54, energy: 0.049 },
   Ember: { body: 126, edge: 1880, length: 0.376, grit: 0.9, energy: 0.066 },
@@ -129,7 +130,7 @@ const insert = { body: 493, edge: 2860, length: 0.209, energy: 0.011 }
 
 export function synthesize(rate, style, soft = false, variation = 0, cue = 'shot') {
   style = voiceFor(style)
-  if (style === 'Deagle' || style === 'Spas') soft = false
+  if (style === 'Deagle' || style === 'Spas' || style === 'Tempest') soft = false
   let profile = palette[style]
   if (style === 'Spas' && cue === 'cycle') profile = pump
   if (style === 'Spas' && cue === 'reload') profile = insert
@@ -236,6 +237,19 @@ export function synthesize(rate, style, soft = false, variation = 0, cue = 'shot
     grain(0.044, length, body * 1.85, 0.91, 0.084, 0.017)
 
     switch (style) {
+      case 'Tempest': {
+        // Two coil banks answer one another. Leave a hollow snap on the
+        // return shot so the running pair is audible over its own echo.
+        const second = variation % 2
+        const bank = (second ? 722 : 528) * tune
+        pulse(0.001, 0.057, bank, bank * 2.1, 0.143)
+        pulse(0.005, 0.094, bank * 0.52, 326, 0.093)
+        grain(0.004, 0.038, second ? 4510 : 3070, 2.3, 0.16)
+        grain(0.018, 0.047, bank * 1.38, 3.2, 0.122)
+        grain(0.034, 0.073, second ? 206 : 392, 1.52, 0.093)
+        pulse(0.041, 0.074, bank * 1.81, 17, 0.026)
+        break
+      }
       case 'Swift':
         // A clipped, narrow chatter with a small return between beats.
         grain(0.003, 0.032, 1200, 2.6, 0.13)

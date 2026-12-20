@@ -71,7 +71,7 @@ function batch(scene, geometry, capacity, map = null) {
 }
 
 // Sample static terrain once per landing, using the same cover checks as the game.
-function footprint(e) {
+function footprint(e, boards) {
   const cloud = e.kind === 'smoke'
   const samples = cloud ? 38 : 74
   const points = []
@@ -82,8 +82,9 @@ function footprint(e) {
       z = e.z + Math.cos(a) * r
     const y = cloud
       ? e.y + 0.54 + (1.51 * ((i * 17) % 37)) / 37
-      : floorBelow(e.map, x, e.y + 0.81, z)
-    if (cloud ? visibleFrom(e, 0.25, x, y, z) : onPatch(e, x, y, z)) points.push({ x, y, z, a, r })
+      : floorBelow(e.map, x, e.y + 0.81, z, boards)
+    if (cloud ? visibleFrom(e, 0.25, x, y, z, boards) : onPatch(e, x, y, z, boards))
+      points.push({ x, y, z, a, r })
   }
   return points
 }
@@ -123,14 +124,14 @@ export function utilityFX(scene, props) {
     const color = tint[e.kind]
     spin.setFromEuler(angles.set(5 * t, 7 * t, 3 * t))
     if (props) {
-      const models = f.models ??= new Map()
+      const models = (f.models ??= new Map())
       if (!models.has(e.kind)) {
         const body = props.getObjectByName(e.kind).clone()
         body.traverse((o) => (o.castShadow = false))
         f.group.add(body)
         models.set(e.kind, body)
       }
-      const body = f.flying = models.get(e.kind)
+      const body = (f.flying = models.get(e.kind))
       body.visible = true
       body.quaternion.copy(spin)
       body.scale.setScalar(0.122 * scale)
@@ -149,7 +150,7 @@ export function utilityFX(scene, props) {
     }
   }
 
-  function plume(f, e, t, end, cam) {
+  function plume(f, e, t, end, cam, boards) {
     const grow = smooth(t, 0, 0.46)
     const density = smooth(end, 0, 1.1)
     const scale = 0.17 + 0.83 * grow
@@ -171,7 +172,7 @@ export function utilityFX(scene, props) {
       )
     }
     const d = Math.hypot(cam.x - e.x, (cam.y - e.y - 1.32 * scale) * 1.32, cam.z - e.z)
-    if (d >= e.radius * scale || !visibleFrom(e, 0.3, cam.x, cam.y, cam.z)) return 0
+    if (d >= e.radius * scale || !visibleFrom(e, 0.3, cam.x, cam.y, cam.z, boards)) return 0
     return (1 - smooth(d / scale, 1.56, e.radius)) * density
   }
 
@@ -233,7 +234,7 @@ export function utilityFX(scene, props) {
     return (e.exposure[seat] ?? 0) * 0.86 * rise * (1 - smooth(t, 0.19, e.life * dt))
   }
 
-  return function draw(effects, cam, seat, delta = 0, releasing = null) {
+  return function draw(effects, cam, seat, delta = 0, releasing = null, boards) {
     let smoke = 0,
       flash = 0
     for (const f of pools) f.group.visible = false
@@ -255,17 +256,18 @@ export function utilityFX(scene, props) {
         e.active && e.x,
         e.active && e.y,
         e.active && e.z,
+        e.active && boards?.map((h) => (h ? 1 : 0)).join(''),
       ].join('/')
       if (f.key !== key || e.age < f.age) {
         f.key = key
         f.time = e.age * dt
-        if (e.active && e.kind !== 'flash') f.points = footprint(e)
+        if (e.active && e.kind !== 'flash') f.points = footprint(e, boards)
       } else f.time = T.MathUtils.clamp(f.time + delta, e.age * dt, (e.age + 3) * dt)
       f.age = e.age
       const t = f.time,
         end = e.life * dt - t
       if (!e.active) orb(f, e, t, t - e.age * dt, cam)
-      else if (e.kind === 'smoke') smoke = Math.max(smoke, plume(f, e, t, end, cam))
+      else if (e.kind === 'smoke') smoke = Math.max(smoke, plume(f, e, t, end, cam, boards))
       else if (e.kind === 'flash') flash = Math.max(flash, pulse(f, e, t, seat))
       else flare(f, e, t, end)
       for (const layer of f.layers) layer.finish()

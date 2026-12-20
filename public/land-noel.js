@@ -1,6 +1,7 @@
 import * as T from './three.js'
 import { canvas, seeded, texture } from './land-surface.js'
 import { pineTree } from './ridge-pines.js'
+import { marketDetails } from './noel-market.js'
 
 const half = Math.PI / 2,
   sides = [-1, 1],
@@ -60,6 +61,16 @@ function powder(scene, map) {
       c.fillRect(x - w / 2 - pad, z - d / 2 - pad, w + pad * 2, d + pad * 2)
     }
   }
+  // The open wrapping pavilion has two entrances. Follow its counter
+  // and back wall with the shadow instead of baking a solid footprint.
+  const shop = c.createRadialGradient(-4.9, 0, 0.6, -4.9, 0, 3.2)
+  shop.addColorStop(0, '#ffe0a6aa')
+  shop.addColorStop(1, '#ffa84e00')
+  c.fillStyle = shop
+  c.fillRect(-8.1, -3.2, 6.4, 6.4)
+  c.fillStyle = '#2a36523c'
+  c.fillRect(-6.71, -1.61, 0.57, 3.22)
+  c.fillRect(-4.15, -1.61, 1.09, 3.22)
   const image = c.getImageData(0, 0, 1280, 1680)
   for (let i = 0; i < image.data.length; i += 4) {
     const v = (r() - 0.52) * 32
@@ -211,15 +222,17 @@ function fir(k, b, light) {
   })
 }
 
-function fringe(k, light, w, y, z, spacing = 0.43) {
+function fringe(k, light, w, y, z, spacing = 0.43, crest) {
   for (let x = -w / 2 + 0.15; x < w / 2; x += spacing) {
-    const h = 0.09 + k.rand() ** 3 * 0.47
+    const height = 0.09 + k.rand() ** 3 * 0.47
+    if (crest != null && Math.abs(x + 0.1 - crest) < 0.764) continue
+    const h = crest != null && Math.abs(x) < 1.9 ? 0.102 : height
     k.add(icicle, x, y - h / 2, z, 0.045, h, 0.055, 0xc5e3fd, 'far', 0, 0, Math.PI)
     light(x + 0.1, y - 0.095, z + 0.04, fire, 0.048)
   }
 }
 
-function stall(k, w, d, h, paint, title, light) {
+function stall(k, w, d, h, paint, title, light, casework) {
   const { box, local, label, add } = k
   const top = h - 0.65
   box(0, top / 2, 0, w, top, d, oak, 'oak')
@@ -227,23 +240,27 @@ function stall(k, w, d, h, paint, title, light) {
     local(0, 0, 0, s === 1 ? 0 : Math.PI, () => {
       const z = d / 2
       box(0, 1.68, z, w - 0.33, 1.27, 0.04, wood, 'oak')
-      box(0, 1.69, z + 0.03, w - 0.52, 1.09, 0.038, warm, 'far')
-      for (let i = 0; i < 5; i++) {
-        const x = ((i - 2) * (w - 0.36)) / 5
-        box(x, 1.69, z + 0.06, 0.055, 1.17, 0.08, wood, 'oak')
-        add(ball, x - 0.13, 1.21, z + 0.14, 0.137, 0.18, 0.104, i % 2 ? green : red, 'far')
-        box(x - 0.13, 1.41, z + 0.14, 0.076, 0.1, 0.077, gold, 'far')
+      if (w <= 5) {
+        box(0, 1.69, z + 0.03, w - 0.52, 1.09, 0.038, warm, 'far')
+        for (let i = 0; i < 5; i++) {
+          const x = ((i - 2) * (w - 0.36)) / 5
+          box(x, 1.69, z + 0.06, 0.055, 1.17, 0.08, wood, 'oak')
+          add(ball, x - 0.13, 1.21, z + 0.14, 0.137, 0.18, 0.104, i % 2 ? green : red, 'far')
+          box(x - 0.13, 1.41, z + 0.14, 0.076, 0.1, 0.077, gold, 'far')
+        }
+        box(0, 1.72, z + 0.06, w - 0.45, 0.082, 0.08, wood)
+        box(0, 1.032, z + 0.073, w, 0.11, 0.31, cream, 'oak')
       }
-      box(0, 1.72, z + 0.06, w - 0.45, 0.082, 0.08, wood)
-      box(0, 1.032, z + 0.073, w, 0.11, 0.31, cream, 'oak')
       for (const a of sides) {
         box(a * (w / 2 - 0.092), top / 2, z, 0.18, top, 0.18, paint, 'oak')
         box((a * w) / 2, top * 0.43, 0, 0.04, 0.125, d, gold)
       }
       for (let i = 0; i < 5; i++) box(0, i * 0.16 + 0.14, z + 0.009, w - 0.26, 0.019, 0.024, wood)
       box(0, top - 0.31, z + 0.08, w - 0.16, 0.55, 0.115, paint, 'oak')
-      label(0, top - 0.31, z + 0.144, Math.min(2.64, w - 0.59), 0.37, title, cream)
-      fringe(k, light, w, top + 0.012, z + 0.236)
+      let crest
+      if (w > 5) crest = casework(s, title, z)
+      else label(0, top - 0.31, z + 0.144, Math.min(2.64, w - 0.59), 0.37, title, cream)
+      fringe(k, light, w, top + 0.012, z + 0.236, 0.43, crest)
     })
     const pitch = Math.atan2(0.51, d / 2)
     for (const cap of [0, 1])
@@ -327,10 +344,242 @@ function chalets(k, span, light) {
     })
 }
 
+// A clockwork locomotive facing the north end of the square. The wheels,
+// cylinder jackets, rod and enamel faces stay close to the boiler hitbox.
+function engine(k, light) {
+  const { box, local, add, label, pipe } = k
+  const enamel = 0x1c3f42
+  const wheel = new T.CylinderGeometry(1, 1, 1, 18)
+  local(-8.24, 4.66, -4.93, 0, () => {
+    add(wheel, 0, 0.69, -0.482, 0.635, 2.153, 0.635, enamel, 'steel', 0, half)
+    for (const z of [-1.55, -0.87, -0.19, 0.49])
+      add(wheel, 0, 0.69, z, 0.667, 0.065, 0.667, gold, 'steel', 0, half)
+    box(0, 2.277, 1.08, 1.46, 0.116, 1.12, green, 'steel')
+    box(0, 2.356, 1.08, 1.5, 0.093, 1.15, snow)
+    box(0, 0.64, -1.608, 1.22, 0.94, 0.076, red, 'steel')
+    add(wheel, 0, 0.72, -1.664, 0.482, 0.077, 0.482, enamel, 'steel', 0, half)
+    add(ring, 0, 0.72, -1.699, 0.417, 0.417, 0.171, gold, 'steel')
+    light(0, 0.76, -1.722, fire, 0.13)
+    for (const i of [1.28, 1.58, 2.25, 2.35])
+      box(0, i, -1.02, 0.677, 0.09, 0.677, i === 1.58 ? red : gold, 'steel')
+    box(0, 2.38, -1.02, 0.551, 0.084, 0.551, wood)
+    for (const side of sides) {
+      local(side * 0.648, 0, 0, side * half, () => {
+        box(-1.08 * side, 1.8, 0.018, 0.764, 0.782, 0.055, gold, 'steel')
+        box(-1.08 * side, 1.81, 0.047, 0.665, 0.636, 0.044, warm, 'far')
+        box(-1.08 * side, 1.81, 0.071, 0.044, 0.722, 0.041, enamel)
+        box(0, 0.47, 0.025, 3.17, 0.19, 0.084, red, 'steel')
+        box(0, 0.576, 0.055, 3.17, 0.047, 0.079, gold, 'steel')
+        for (const z of [-1, 0, 1]) {
+          add(wheel, z, 0.364, 0.057, 0.34, 0.092, 0.34, wood, 'steel', 0, half)
+          add(ring, z, 0.364, 0.11, 0.273, 0.273, 0.135, gold, 'steel')
+          add(wheel, z, 0.364, 0.118, 0.214, 0.031, 0.214, red, 'steel', 0, half)
+          add(wheel, z, 0.364, 0.14, 0.073, 0.051, 0.073, cream, 'steel', 0, half)
+        }
+        pipe([-1, 0.281, 0.157], [1, 0.281, 0.157], 0.037, gold, 'steel')
+        box(-1.08 * side, 1.026, 0.045, 0.81, 0.435, 0.092, enamel, 'steel')
+        label(-1.08 * side, 1.046, 0.094, 0.51, 0.316, '24', cream)
+        if (side < 0) {
+          // A rider cresting the ladder faces this boiler. Point right,
+          // along the open running board and into the carriage.
+          box(-0.621, 0.949, 0.047, 1.432, 0.48, 0.079, gold, 'steel')
+          box(-0.621, 0.949, 0.093, 1.398, 0.438, 0.039, enamel, 'steel')
+          for (const x of [-0.989, -0.637, -0.285])
+            for (const s of sides)
+              box(x, 0.949 + 0.076 * s, 0.133, 0.079, 0.249, 0.04, cream, 'grain', 0, 0, 0.792 * s)
+        }
+      })
+    }
+  })
+}
+
+function carriage(k, light) {
+  const { box, add, local, label, pipe } = k
+  box(-9.08, 7.426, 0.2, 3.46, 0.129, 6.72, snow)
+  box(-9.08, 4.676, 0.2, 1.69, 0.029, 6.52, red, 'cast')
+  for (const s of sides) {
+    box(-9.08 + s * 0.737, 4.696, 0.2, 0.043, 0.018, 6.49, gold)
+    const face = -9.08 + s * 1.7
+    for (const side of sides) {
+      // Both the aisle and the street have their own finished side.
+      local(face - s * (side < 0 ? 0.24 : 0), 0, 0, s * side * half, () => {
+        const dir = -s * side
+        box(dir * 0.2, 6.948, 0.026, 6.65, 0.129, 0.094, green, 'steel')
+        box(dir * 0.2, 7.065, 0.027, 6.68, 0.048, 0.097, gold, 'steel')
+        for (const [a, b] of [
+          [-2.75, -0.96],
+          [-0.6, 1.18],
+          [1.54, s > 0 ? 3.25 : 3.12],
+        ]) {
+          const door = s > 0 && a > 1
+          const x = dir * (a + b) * 0.5,
+            w = b - a
+          const bottom = door ? 4.66 : 5.45,
+            top = door ? 6.92 : 6.77
+          for (const t of sides) {
+            box(
+              x + (t * (w + 0.081)) / 2,
+              (bottom + top) / 2,
+              0.037,
+              0.084,
+              top - bottom + 0.091,
+              0.098,
+              green,
+              'oak',
+            )
+            box(
+              x + (t * (w + 0.031)) / 2,
+              (bottom + top) / 2,
+              0.086,
+              0.026,
+              top - bottom + 0.011,
+              0.036,
+              gold,
+              'steel',
+            )
+          }
+          if (door) continue
+          box(x, top + 0.031, 0.046, w + 0.087, 0.059, 0.087, gold, 'steel')
+          box(x, bottom - 0.054, 0.046, w + 0.14, 0.106, 0.166, green, 'oak')
+          box(x, 5.035, 0.021, w - 0.082, 0.406, 0.049, wood, 'oak')
+          box(x, 5.037, 0.05, w - 0.154, 0.33, 0.022, red, 'oak')
+          const bay = a < -1 ? 'CABINE' : a > 1 ? 'COLIS' : 'EXPRESS'
+          label(x, 5.047, 0.065, w * 0.721, 0.215, bay, cream)
+        }
+      })
+    }
+    for (let i = 0; i < 15; i++) {
+      const z = i * 0.44 - 2.89
+      add(
+        icicle,
+        face + s * 0.039,
+        7.285,
+        z,
+        0.061,
+        0.21 + 0.058 * (i % 4),
+        0.061,
+        snow,
+        'grain',
+        0,
+        Math.PI,
+      )
+      light(face + s * 0.104, 7.11, z, i % 3 ? fire : ice, 0.043)
+    }
+    for (const x of [-9.95, -8.21]) {
+      pipe([x, 4.681, s * 3.58], [x, 4.681, s * 7.54], 0.021, wood, 'steel')
+    }
+  }
+  // Hung lanterns in the aisle. Fixtures sit above the collision clearance.
+  for (const z of [-2, 0.2, 2.4]) {
+    box(-9.08, 7.086, z, 2.92, 0.107, 0.161, wood, 'oak')
+    box(-9.08, 6.997, z, 0.34, 0.072, 0.34, gold, 'steel')
+    light(-9.08, 6.898, z, fire, 0.097)
+  }
+}
+
+function parcelRailway(k, map, light) {
+  const { box, add, label, local } = k
+  engine(k, light)
+  carriage(k, light)
+  // The sign and chevrons can be picked out from the alley even without
+  // distinguishing the red and green wrapping on the individual steps.
+  local(-10.78, 2.29, 0.54, -half, () => {
+    box(0, 0, 0.036, 2.32, 1.44, 0.083, wood, 'oak')
+    box(0, 0, 0.087, 2.24, 1.35, 0.038, gold, 'steel')
+    box(0, 0, 0.112, 2.14, 1.26, 0.023, red)
+    label(0, 0.29, 0.133, 1.76, 0.42, 'NOËL  EXPRESS', cream)
+    for (let i = -1; i <= 1; i++)
+      for (const s of sides)
+        box(i * 0.47 + s * 0.125, -0.27, 0.14, 0.313, 0.093, 0.03, cream, 'grain', 0, 0, -s * 0.7)
+    for (const s of sides) light(s * 0.996, 0.48, 0.15, fire, 0.045)
+  })
+  for (const b of map.structures) {
+    const { x, y, z, w, d, h } = b
+    if (b.parcel) {
+      const tint = b.parcel % 2 ? gold : cream
+      box(x, h / 2, z, 0.127, h + 0.019, d + 0.034, tint)
+      box(x, h / 2, z, w + 0.036, h + 0.015, 0.054, tint)
+      if (b.parcel % 5 === 0) {
+        box(x, h - 0.102, z, w + 0.061, 0.187, d + 0.005, red)
+        for (const s of sides)
+          box(
+            x + s * 0.215,
+            h - 0.101,
+            z - 0.02,
+            0.455,
+            0.069,
+            d + 0.029,
+            cream,
+            'grain',
+            0,
+            0,
+            -s * 0.26,
+          )
+      }
+    } else if (b.ribbon) {
+      const tint = b.ribbon === 1 ? gold : cream
+      box(x, y + h * 0.5, z, w * 0.143, h + 0.065, d + 0.091, tint)
+      box(x, y + h * 0.5, z, w + 0.091, h + 0.065, d * 0.143, tint)
+      for (const s of sides)
+        add(
+          ring,
+          x + s * 0.146,
+          y + h + 0.078,
+          z,
+          0.157,
+          0.085,
+          0.137,
+          tint,
+          'steel',
+          0,
+          0,
+          s * 0.33,
+        )
+    }
+  }
+  for (const s of sides) {
+    // Snow-capped enamel station signs span the two side entrances. A
+    // striped pile at the far end carries each sign down to the ground.
+    const cableZ = s * 6 - 0.555
+    box(-7.46, 8.152, cableZ, 0.335, 0.067, 0.085, wood, 'oak')
+    for (let i = 0; i < 7; i++) box(-7.415, 5.414 + i * 0.4, cableZ, 0.094, 0.186, 0.094, red)
+    box(-4.5, 5.081, s * 10.72, 7.08, 0.112, 0.439, snow)
+    for (const side of sides) {
+      local(-4.5, 4.251, s * 10.72, side > 0 ? 0 : Math.PI, () => {
+        box(0, 0, 0.157, 6.68, 1.24, 0.066, wood, 'oak')
+        box(0, 0, 0.201, 6.59, 1.14, 0.056, red, 'oak')
+        label(0, 0.04, 0.239, 4.86, 0.826, 'NOËL  EXPRESS', cream)
+        for (const t of sides) {
+          for (let j = 0; j < 3; j++)
+            box(t * 2.828, 0, 0.262, 0.053, 0.664, 0.039, gold, 'steel', 0, 0, (j * Math.PI) / 3)
+          light(t * 2.828, 0, 0.296)
+        }
+        for (let i = -8; i <= 8; i++) light(i * 0.383, -0.678, 0.23, i % 3 ? fire : ice, 0.059)
+      })
+    }
+    box(-5.85, 2.927, s * 10.72, 4.31, 0.151, 0.36, gold, 'steel')
+    box(-9.08, 6.966, s * 7.8, 3.51, 0.115, 0.347, snow)
+    local(-9.08, 5.77, s * 7.68, s > 0 ? Math.PI : 0, () => {
+      box(0, 0, 0.013, 3.2, 1.96, 0.07, wood, 'oak')
+      box(0, 0, 0.059, 3.08, 1.85, 0.044, red, 'oak')
+      label(0, 0.18, 0.087, 2.44, 0.644, 'NOËL  EXPRESS', cream)
+      label(0, -0.458, 0.087, 0.67, 0.406, '24', gold)
+      for (const t of sides) light(1.37 * t, 0.626, 0.139, fire, 0.098)
+    })
+  }
+  box(-9.08, 4.332, 0, 2.38, 0.181, 14.56, wood, 'oak')
+  for (const x of [-10.62, -7.54]) {
+    box(x, 4.49, 0, 0.38, 0.104, 15.75, green, 'steel')
+    for (let n = -12; n <= 12; n++)
+      light(x + Math.sign(x + 9.08) * 0.201, 4.47, n * 0.61, n % 4 ? fire : ice, 0.055)
+  }
+}
+
 export function noelScenery(k, map, scene) {
   const { box, local, pipe } = k
   const { light, finish } = lanterns(k, scene)
   powder(scene, map)
+  const details = marketDetails(k, light)
   let index = 0
   for (const b of map.boxes) {
     const { x, z, w, d, h, material } = b
@@ -348,10 +597,18 @@ export function noelScenery(k, map, scene) {
         'NOËL',
         'ÉPICES',
         'SAPINS',
-        'CADEAUX',
       ][index++]
       local(x, 0, z, d > w ? half : 0, () =>
-        stall(k, Math.max(w, d), Math.min(w, d), h, index % 2 ? green : red, title, light),
+        stall(
+          k,
+          Math.max(w, d),
+          Math.min(w, d),
+          h,
+          index % 2 && title !== 'PÂTISSERIE' ? green : red,
+          title,
+          light,
+          details.casework,
+        ),
       )
     } else if (material === 'pale')
       present(k, x, 0, z, w, h - 0.045, d, x > 0 ? red : green, x > 0 ? gold : cream)
@@ -371,11 +628,18 @@ export function noelScenery(k, map, scene) {
       box(x, h - 0.048, z, w + 0.12, 0.14, d + 0.34, snow)
     }
   }
+  parcelRailway(k, map, light)
+  details.finish()
   for (const z of [-16, -6, 6, 16]) {
     let last
     for (let i = 0; i <= 64; i++) {
-      const x = i * 0.5 - 16,
-        y = 5.34 + 0.011 * x * x
+      const x = i * 0.5 - 16
+      // Each string hangs from the chalet eaves. A mast beside the train
+      // divides the inner spans to keep bulbs clear of the carriage.
+      const overTrain = Math.abs(z) === 6
+      const short = x < -7.5
+      const t = short ? (x + 16) / 8.5 : (x + 7.5) / 23.5
+      const y = overTrain ? 8.156 - 4 * (short ? 0.769 : 2.61) * t * (1 - t) : 5.34 + 0.011 * x * x
       const p = [x, y, z + x * 0.074]
       if (last) pipe(last, p, 0.015, wood, 'far')
       light(x, y - 0.09, p[2], i % 4 ? fire : ice, 0.068)

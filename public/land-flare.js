@@ -1,4 +1,5 @@
 import { canvas, texture, seeded } from './land-surface.js'
+import { gasFlares } from './rig-plumes.js'
 import { derrick } from './derrick.js'
 import * as T from './three.js'
 import { timberCrate } from './works-detail.js'
@@ -34,7 +35,10 @@ function compressor({ box, local, label }, b, tint) {
           const center = ((j - (n - 1) / 2) * width) / n
           const length = width / n - 0.47
           box(center, h * 0.58, f + 0.025, length, h * 0.52, 0.04, coal, 'steel')
-          if (j === 0 && n === 2) {
+          const arrival = w < 4 && Math.abs(z) < 10 && (z > 0 ? i === 0 : i === 2)
+          if (arrival && j === 0) {
+            label(center, h * 0.58, f + 0.055, 0.84, 0.937, z > 0 ? 'A' : 'B', 0xfef5df)
+          } else if (j === 0 && n === 2) {
             label(center, h * 0.62, f + 0.052, length * 0.83, 0.65, 'FLARE')
             label(center, h * 0.442, f + 0.052, length * 0.7, 0.214, 'COMPRESSION', amber)
           } else {
@@ -113,17 +117,18 @@ function skyline({ add, box, pipe, local, label }) {
 
 function oilfield(scene, map) {
   const r = seeded(1728),
-    c = canvas(1520, 1680)
+    { width, depth } = map,
+    c = canvas(40 * width, 40 * depth)
   c.fillStyle = '#b6976c'
-  c.fillRect(0, 0, 1520, 1680)
+  c.fillRect(0, 0, 40 * width, 40 * depth)
   c.scale(40, 40)
-  c.translate(19, 21)
+  c.translate(width / 2, depth / 2)
   for (let i = 0; i < 3700; i++) {
     c.fillStyle = i % 2 ? '#6c54321a' : '#e3c69021'
     c.beginPath()
     c.ellipse(
-      r() * 38 - 19,
-      r() * 42 - 21,
+      (r() - 0.5) * width,
+      (r() - 0.5) * depth,
       0.2 + r() * 1.33,
       0.08 + r() * 0.37,
       r() * 4,
@@ -154,23 +159,52 @@ function oilfield(scene, map) {
       c.fillRect(x - w / 2 - pad, z - d / 2 - pad, w + pad * 2, d + pad * 2)
     }
   }
+  // Worn concrete bay markings survive the sand, including a broken
+  // paint trail into the narrow ramp and a directional mark at the door.
+  for (const s of signs) {
+    c.save()
+    if (s < 0) c.rotate(Math.PI)
+    c.fillStyle = '#846c516e'
+    c.fillRect(-5.26, 15.95, 10.52, 6.88)
+    c.fillStyle = '#63543999'
+    for (const x of [-3.89, 0, 3.89]) c.fillRect(x, 16, 0.033, 6.82)
+    c.fillStyle = '#fff3c476'
+    for (const x of [-4.91, 4.91]) c.fillRect(x, 15.95, 0.1, 6.88)
+    for (let i = 0; i < 17; i++) {
+      c.fillStyle = i % 3 ? '#fff3bd8a' : '#553a22a6'
+      c.fillRect(-4.64 + i * 0.419, 16.14, 0.32, 0.171)
+    }
+    c.strokeStyle = '#fff2c0ba'
+    c.lineWidth = 0.134
+    for (const z of [17.63, 18.12, 18.61]) {
+      c.beginPath()
+      c.moveTo(3.24, z + 0.26)
+      c.lineTo(3.921, z)
+      c.lineTo(4.602, z + 0.26)
+      c.stroke()
+    }
+    c.fillStyle = '#59432c6e'
+    for (let i = 0; i < 370; i++)
+      c.fillRect(r() * 10 - 5, 15.972 + r() * 3.64, 0.092 * r(), 0.016 + r() * 0.028)
+    c.restore()
+  }
   for (let i = 0; i < 16000; i++) {
-    const x = r() * 38 - 19,
-      z = r() * 42 - 21,
+    const x = (r() - 0.5) * width,
+      z = (r() - 0.5) * depth,
       w = 0.01 + 0.094 * r() ** 3
     c.fillStyle = '#503b2460'
     c.fillRect(x, z, w, 0.55 * w)
     c.fillStyle = '#f4e0bc80'
     c.fillRect(x, z, w, 0.22 * w)
   }
-  const data = c.getImageData(0, 0, 1520, 1680)
+  const data = c.getImageData(0, 0, 40 * width, 40 * depth)
   for (let i = 0; i < data.data.length; i += 4) {
     const v = (r() - 0.5) * 37
     for (let j = 0; j < 3; j++) data.data[i + j] += v
   }
   c.putImageData(data, 0, 0)
   const floor = new T.Mesh(
-    new T.PlaneGeometry(38, 42),
+    new T.PlaneGeometry(width, depth),
     new T.MeshStandardMaterial({ map: texture(c), roughness: 0.99 }),
   )
   floor.rotation.x = -right
@@ -199,10 +233,24 @@ function fence({ box, local, pipe }, b) {
   })
 }
 
-export function flareScenery(k, map, scene) {
+export function flareScenery(k, map, scene, clock) {
   const { local, box, pipe, add, rand } = k
   oilfield(scene, map)
   skyline(k)
+  dunes(scene)
+  servicePlant(k)
+  gasFlares(
+    scene,
+    clock,
+    [
+      [16, 19, -26, 0.63],
+      [-16, 19, 26, 0.46],
+    ],
+    [
+      [32, 23, 13],
+      [-32, 23, -13],
+    ],
+  )
   derrick(k, map, scene)
   const stone = new T.DodecahedronGeometry(1)
   const stalk = new T.ConeGeometry(1, 1, 3)
@@ -249,17 +297,8 @@ export function flareScenery(k, map, scene) {
         for (const a of signs)
           box(a * w * 0.32, h / 2, 0, 0.15, h + 0.04, d + 0.04, 0x695442, 'steel')
       })
-    } else if (m === 'shed') {
-      box(x, h / 2, z, w, h, d, 0xa39073, 'steel')
-      for (const a of signs) {
-        box(x + a * (w / 2 + 0.012), 2.36, z, 0.07, 0.97, d - 0.6, 0x303432, 'steel')
-        for (let j = -3; j <= 3; j++)
-          box(x + a * (w / 2 + 0.054), 2.36, z + j * 0.75, 0.056, 1, 0.055, steel, 'steel')
-        box(x, h + 0.032, z + a * d * 0.26, w + 0.22, 0.065, d * 0.53, iron, 'steel', 0, 0.04 * a)
-        box(x - 0.31, 1.32, z + a * d * 0.5, 1.45, 2.64, 0.08, 0x493428, 'oak')
-      }
     } else if (m === 'blue' || m === 'clay') compressor(k, b, m === 'blue' ? teal : clay)
-    if (['pipes', 'shed', 'clay', 'blue', 'pale'].includes(m)) {
+    if (['pipes', 'clay', 'blue', 'pale'].includes(m)) {
       for (const s of signs) scrub(x + s * w * 0.41, z + s * (d / 2 + 0.16))
     }
     if (!b.y)
@@ -283,4 +322,264 @@ export function flareScenery(k, map, scene) {
   }
   stone.dispose()
   stalk.dispose()
+}
+
+// Outside the perimeter the player can see down from the upper winch.
+// Set the skirts under the yard and keep the tank farm level.
+function dunes(scene) {
+  const terrain = new T.PlaneGeometry(162, 162, 72, 72)
+  terrain.rotateX(-right)
+  const p = terrain.attributes.position
+  const color = new T.Color(),
+    values = []
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      z = p.getZ(i)
+    const exposure = T.MathUtils.smoothstep(Math.max(Math.abs(x), Math.abs(z)), 31, 63)
+    const sand = Math.sin(0.18 * x - 0.22 * z) + 0.42 * Math.sin(0.35 * x + 0.14 * z)
+    p.setY(i, -0.19 + exposure * (2.2 + 1.57 * sand))
+    color.set(0xb99569).multiplyScalar(0.82 + 0.07 * sand + 0.04 * Math.sin(x * 17 + z * 0.14))
+    values.push(color.r, color.g, color.b)
+  }
+  terrain.setAttribute('color', new T.Float32BufferAttribute(values, 3))
+  terrain.computeVertexNormals()
+  const apron = new T.Mesh(
+    terrain,
+    new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 }),
+  )
+  apron.name = 'landscape • refinery apron'
+  apron.receiveShadow = true
+  scene.add(apron)
+}
+
+function servicePlant({ local, pipe, box, add, label }) {
+  const brass = 0xeda640,
+    red = 0xba3923,
+    lamp = new T.Color(3.8, 2.69, 1.53)
+  const drum = new T.CylinderGeometry(1, 1, 1, 20)
+  const valve = new T.TorusGeometry(0.217, 0.028, 6, 20)
+  // Pipes follow the lines of the solid walls, up and away from head height.
+  function run(points, r, paint) {
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1],
+        b = points[i]
+      pipe(a, b, r, paint, 'steel')
+      const t = 0.067 / Math.hypot(...b.map((x, j) => x - a[j]))
+      for (const u of [0.18, 0.87]) {
+        const at = (f) => b.map((x, j) => a[j] + (x - a[j]) * f)
+        pipe(at(u), at(u + t), r * 1.25, steel, 'steel')
+      }
+    }
+  }
+  for (const s of signs)
+    local(0, 0, 0, s === 1 ? 0 : Math.PI, () => {
+      // South is a manifold shed. The north bay has insulated bus bars.
+      // Both awnings keep the same protected area and gaps to the lanes.
+      const pump = s > 0
+      const paint = pump ? teal : clay
+      for (const a of signs) {
+        const x = a * 5.1
+        box(x, 1.13, 16.05, 0.276, 1.96, 0.276, coal, 'steel')
+        for (let j = 0; j < 5; j++)
+          box(x, 0.38 + j * 0.262, 16.05, 0.29, 0.096, 0.29, brass, 'steel')
+        box(x, 2.161, 16.211, 0.335, 0.454, 0.146, paint, 'steel')
+        box(x, 2.175, 16.291, 0.194, 0.129, 0.06, lamp)
+        for (let j = 0; j < 4; j++)
+          box(x + (j - 1.5) * 0.064, 2.168, 16.322, 0.013, 0.214, 0.012, coal)
+      }
+      for (const x of [-1.73, 1.72]) {
+        box(x, 2.766, 16.1, 0.124, 0.21, 7.06, coal, 'steel')
+        for (let j = 0; j < 3; j++) {
+          const z = 16.25 + j * 2.73
+          box(x, 2.72, z, 0.48, 0.213, 0.13, steel, 'steel')
+          box(x, 2.61, z, 0.471, 0.052, 0.126, brass, 'steel')
+        }
+      }
+      // The tower ramp starts at ground level just inside the portal.
+      for (const direction of signs) {
+        const cx = 2.079 * direction
+        for (const x of [-0.81, 0.81])
+          box(cx + x, 2.688, 16.096, 0.054, 0.223, 0.061, steel, 'steel')
+        box(cx, 2.462, 16.069, 2.032, 0.38, 0.087, coal, 'steel')
+        label(
+          cx - 0.204 * direction,
+          2.462,
+          16.124,
+          1.383,
+          0.287,
+          direction > 0 ? 'DERRICK' : 'PIPES',
+          0xffebba,
+        )
+        for (const side of signs)
+          for (const j of [0, 1]) {
+            box(
+              cx + direction * (0.612 + j * 0.166),
+              2.462 + side * 0.058,
+              16.134,
+              0.172,
+              0.049,
+              0.049,
+              brass,
+              'grain',
+              0,
+              0,
+              -direction * side * 0.86,
+            )
+          }
+      }
+      for (let j = 0; j < 3; j++) {
+        const x = -0.418 + j * 0.399
+        if (pump) {
+          run(
+            [
+              [x, 2.611, 16.45],
+              [x, 2.611, 22.553],
+              [x, 2.884, 22.553],
+            ],
+            0.124,
+            j === 1 ? red : brass,
+          )
+          pipe([x, 2.612, 17.42], [x, 2.614, 17.65], 0.159, steel, 'steel')
+        } else {
+          for (let i = 0; i < 2; i++)
+            pipe(
+              [x + 0.079 * i, 2.629, 16.15],
+              [x + 0.079 * i, 2.627, 22.318],
+              0.029,
+              i === 0 ? coal : brass,
+              'steel',
+            )
+          for (const z of [16.421, 19.51, 22.083]) {
+            for (let n = 0; n < 4; n++)
+              box(x, 2.716 + n * 0.057, z, 0.163, 0.028, 0.196, cement, 'steel')
+            box(x, 2.665, z, 0.083, 0.393, 0.086, steel, 'steel')
+          }
+        }
+      }
+      for (const z of [16.46, 19.6, 21.97]) {
+        box(0, 2.446, z, 1.553, 0.055, 0.11, steel, 'steel')
+        for (const a of signs) box(a * 0.718, 2.704, z, 0.048, 0.529, 0.068, steel, 'steel')
+      }
+      // Cross members and knee braces tie the spawn canopy into its columns.
+      for (const z of [16.05, 22.6]) {
+        box(0, 2.823, z, 10.44, 0.225, 0.17, iron, 'steel')
+        for (const side of signs) {
+          const x = 5.1 * side
+          pipe([x, 1.97, z], [x * 0.83, 2.77, z], 0.078, steel, 'steel')
+          box(x, 0.142, z, 0.38, 0.284, 0.38, cement, 'cast')
+        }
+      }
+      for (const x of [-3.64, 2.93]) {
+        box(x, 2.83, 19.34, 2, 0.14, 0.265, coal, 'steel')
+        box(x, 2.741, 19.34, 1.71, 0.044, 0.16, lamp)
+      }
+      // Exterior trunk lines between the high stacks and tank farm.
+      for (const a of signs) {
+        run(
+          [
+            [25 + a * 0.5, 0.46, -0.51],
+            [25 + a * 0.5, 0.46, -23.6],
+            [17, 0.46, -23.6],
+          ],
+          0.29,
+          a < 0 ? amber : iron,
+        )
+        for (let z = -22; z < -2; z += 5) box(25, 0.164, z, 2.08, 0.328, 0.38, ivory, 'cast')
+        if (s < 0) continue
+        pipe(
+          [13.89 + 0.83 * a, -0.08, 5.65],
+          [13.89 + 0.83 * a, 5.39, 13.44],
+          0.084,
+          steel,
+          'steel',
+        )
+        pipe([13.89 + 0.83 * a, 1.1, 5.64], [13.89 + 0.83 * a, 6.64, 13.44], 0.035, amber, 'steel')
+        for (let j = 0; j < 6; j++) {
+          const u = j / 5
+          box(
+            13.89 + 0.83 * a,
+            0.524 + 5.55 * u,
+            5.67 + 7.74 * u,
+            0.052,
+            1.14,
+            0.064,
+            steel,
+            'steel',
+          )
+        }
+      }
+      // Only the east flight leads to the pump house.
+      if (s < 0) return
+      for (const a of signs) {
+        const z = 0.744 * a
+        pipe([-7.3, 5.45, z], [-3.1, 9, z], 0.071, steel, 'steel')
+        pipe([-7.3, 6.58, z], [-3.1, 10.13, z], 0.037, brass, 'steel')
+        for (let j = 0; j <= 5; j++)
+          box(-7.3 + (4.2 * j) / 5, 6.03 + (3.55 * j) / 5, z, 0.057, 1.14, 0.057, iron, 'steel')
+      }
+      pipe([14.66, 0, 14.95], [14.66, 5.4, 14.95], 0.115, iron, 'steel')
+      pipe([14.66, 3.64, 14.95], [14.66, 5.33, 13.5], 0.064, steel)
+    })
+  for (const s of signs)
+    local(0, 0, 0, s === 1 ? 0 : Math.PI, () => {
+      const pump = s > 0
+      const color = pump ? teal : clay
+      for (const x of [7.84, 10.12, 12.38]) {
+        box(x, 5.06, 10.72, 0.15, 0.31, 7.34, steel, 'steel')
+        box(x, 4.89, 10.72, 0.28, 0.074, 7.34, coal, 'steel')
+      }
+      for (const a of signs) {
+        const z = pump ? 11.46 + a * 0.54 : 9.63 + a * 0.52
+        box(10.05, 4.81, z, 3.8, 0.19, 0.2, coal, 'steel')
+        box(10.05, 4.697, z, 3.51, 0.064, 0.097, lamp)
+      }
+      // Gauges, risers and saddles turn the bare volume into a working room.
+      for (let i = 0; i < 3; i++) {
+        const x = (pump ? 11.63 : 10.57) + i * 0.274
+        const z = pump ? 8.72 : 9.78
+        run(
+          [
+            [x, pump ? 3.39 : 2.24, z],
+            [x, 4.62, z],
+            [x, 4.62, pump ? 15.29 : 14.25],
+          ],
+          0.105,
+          i === 1 ? amber : steel,
+        )
+      }
+      local(pump ? 8.38 : 7.39, 0, pump ? 15.11 : 8.46, pump ? 0 : -right, () => {
+        for (let i = 0; i < 3; i++) {
+          const px = 0.49 * (i - 1)
+          const wall = 0
+          run(
+            [
+              [px, 0.05, wall],
+              [px, 3.68, wall],
+              [px, 4.23, wall - 0.54],
+              [px, 4.23, pump ? -7.74 : -5.68],
+            ],
+            0.116,
+            i === 1 ? red : brass,
+          )
+          const y = 1.28 + 0.24 * (i % 2)
+          add(valve, px, y, wall - 0.215, 1, 1, 1, red, 'steel')
+          pipe([px, y, wall - 0.24], [px, y, wall], 0.052, steel)
+          for (let a = 0; a < 3; a++)
+            box(px, y, wall - 0.213, 0.429, 0.02, 0.023, red, 'steel', 0, 0, (Math.PI * a) / 3)
+          add(drum, px, 2.36, wall - 0.155, 0.147, 0.11, 0.147, iron, 'steel', 0, right)
+          add(drum, px, 2.36, wall - 0.216, 0.122, 0.011, 0.122, 0xf9e2b2, 'grain', 0, right)
+          box(px, 2.36, wall - 0.224, 0.154, 0.019, 0.008, coal, 'grain', 0, 0, -1.31 + i)
+        }
+        box(0, 0.04, 0.019, 1.49, 0.084, 0.38, color, 'steel')
+      })
+      // Scuffed concrete pads and fluorescent strips under the service rigs.
+      for (const z of [7.76, 12.9]) {
+        box(10, 0.004, z, 5.19, 0.008, 0.039, amber, 'grain')
+        for (let j = 0; j < 9; j++)
+          box(8 + 0.5 * j, 0.005, z + 0.101, 0.077, 0.009, 0.207, ivory, 'grain', -0.62)
+      }
+      const rear = pump ? 15.236 : 14.21
+      box(11.8, 3.37, rear, 1.51, 0.82, 0.069, coal, 'steel')
+      label(11.8, 3.39, rear - 0.046, 1.3, 0.45, pump ? 'P-03' : 'G-17', brass, Math.PI)
+    })
 }

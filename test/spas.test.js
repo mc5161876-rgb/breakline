@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { shotgunSpread } from './shotgun-bench.js'
 import { Game } from '../game.js'
 import { Hunt } from '../hunt.js'
 import { eye } from '../public/arena.js'
@@ -25,7 +26,12 @@ function select(g, style) {
 function move(g, input = {}) {
   const p = g.players[0]
   g.input(0, {
-    type: 'move', seq: p.seq + 1, epoch: g.epoch, yaw: 0, pitch: -0.16, ...input,
+    type: 'move',
+    seq: p.seq + 1,
+    epoch: g.epoch,
+    yaw: 0,
+    pitch: -0.16,
+    ...input,
   })
   g.tick()
 }
@@ -71,7 +77,7 @@ test('SPAS-12 is the seventh primary, fixed capacity, unsuppressed and aimed ind
   assert.equal(new Set(rays.map(String)).size, spasPellets)
   for (const ray of rays) {
     assert.ok(Math.abs(Math.hypot(...ray) - 1) < 1e-8)
-    assert.ok(Math.acos(-ray[2]) * 180 / Math.PI <= spasSpread)
+    assert.ok((Math.acos(-ray[2]) * 180) / Math.PI <= spasSpread)
   }
 })
 
@@ -255,6 +261,9 @@ test('a sidearm can reload independently while shell insertion is paused', () =>
 
 test('a split pattern scores each pellet once even when the center misses both enemies', () => {
   const g = game(2)
+  // This fixture measures raw pellet damage. One defender stands inside
+  // the Spillway armor pickup radius before the first shot.
+  g.armorSpot = null
   const [p, near, , far] = g.players
   Object.assign(p, { x: 3, y: 0, z: 3 })
   Object.assign(near, { x: 3.4, y: 0, z: -1 })
@@ -264,5 +273,24 @@ test('a split pattern scores each pellet once even when the center misses both e
   const hits = marks(p).filter((m) => m.hit)
   assert.ok(hits.length < spasPellets)
   assert.ok(near.hp < 100 && far.hp < 100)
-  assert.equal(200 - near.hp - far.hp, hits.length * 15)
+  for (const target of [near, far]) {
+    const damage = hits
+      .filter((m) => m.target === target.seat)
+      .reduce((sum, m) => sum + damageFor('Spas', 34, m.distance, false, m.legshot, m.headshot), 0)
+    assert.equal(100 - target.hp, damage)
+  }
+})
+
+test('the SPAS holds doorways, loses its one-shot in the room and cannot two-shot down an alley', () => {
+  assert.equal(shotgunSpread(4, 200).one, 1)
+  assert.equal(shotgunSpread(5, 200).one, 1)
+  assert.equal(shotgunSpread(7, 200).one, 0)
+  assert.equal(shotgunSpread(8, 200).two, 1)
+  for (const h of [0.85, 1.1, 1.4, 1.65]) {
+    assert.equal(shotgunSpread(10, 200, h).two, 0)
+    assert(shotgunSpread(14, 100, h).peak < 30)
+  }
+  assert.equal(damageFor('Spas', 100, 3.5), 15)
+  assert.equal(damageFor('Spas', 100, 10), 5)
+  assert.equal(damageFor('Spas', 100, 16), 2)
 })

@@ -23,7 +23,11 @@ export function prepareInfection(game, phase) {
   // after everyone readies, independently of the later patient zero draw.
   const weapon = phase === 'countdown' ? choose(primaryChoices, game.random) : 'Delta'
   game.config = { ...rules }
-  game.appearance = game.online.map(() => ({ style: weapon, suppressed: false }))
+  game.appearance = game.online.map((_, i) => ({
+    ...game.appearance[i],
+    style: weapon,
+    suppressed: false,
+  }))
   return { zero: -1, radar: null, knives: [] }
 }
 
@@ -112,26 +116,6 @@ function attack(game, victim, owner, weapon, distance) {
     game.players[victim].fatal = { owner, weapon, zone: 'body', distance }
 }
 
-// Swept melee is intentionally more forgiving than the single thrown
-// blade. Check cover to the torso and head even at point-blank range.
-function slash(game, p, previousHP) {
-  let victim,
-    nearest = 1.9
-  const [dx, dy, dz] = direction(p)
-  for (const q of game.players) {
-    if (!previousHP[q.seat] || q.infected) continue
-    const d = distance(p, q)
-    if (d > nearest) continue
-    const facing = (q.x - p.x) * dx + (q.y - p.y) * dy + (q.z - p.z) * dz
-    if (d > 0.4 && facing < d * 0.62) continue
-    if (!visibleFrom(p, eye, q.x, q.y + 1.1, q.z) && !visibleFrom(p, eye, q.x, q.y + eye, q.z))
-      continue
-    nearest = d
-    victim = q.seat
-  }
-  if (victim !== undefined) attack(game, victim, p.seat, 'Knife', nearest)
-}
-
 function fly(game, blade, previousHP) {
   const { width, depth } = maps[game.map]
   const { velocity, owner } = blade
@@ -189,7 +173,6 @@ export function infectedActions(game, commands, previousHP) {
         })
       } else if (!p.swing && cmd.swing) {
         p.swing = swingTicks
-        slash(game, p, previousHP)
       }
     }
     const mark = p.insert
@@ -201,7 +184,7 @@ export function infectedActions(game, commands, previousHP) {
           q.hp &&
           Math.abs(mark.y - q.y) < 0.9 &&
           distance(mark, q) < 1.25 &&
-          visibleFrom(q, eye, mark.x, mark.y + 0.1, mark.z),
+          visibleFrom(q, eye, mark.x, mark.y + 0.1, mark.z, game.boards),
       )
     )
       p.insert = null

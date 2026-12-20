@@ -13,6 +13,8 @@ let library, createSound
 try {
   globalThis.window = globalThis
   globalThis.fetch = (path) => {
+    if (path === './blade-passes.wav')
+      return Promise.resolve(new Response(readFileSync('public/blade-passes.wav')))
     assert.equal(path, './footsteps.wav')
     return delayed.promise
   }

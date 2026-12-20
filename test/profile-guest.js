@@ -13,6 +13,60 @@ try {
     return route.abort()
   })
   await p.goto(url)
+  await p.waitForSelector('#menu[data-home]')
+  await p.waitForSelector('#profile-open')
+  await p.evaluate(() => document.fonts.ready)
+  // A long display name, silenced sniper and full set of gear shortcuts
+  // must still fit. Only vary the labels in this offline browser fixture.
+  const labels = await p.evaluate(() => {
+    const names = ['#profile-open span', '#match-name span', '#current-pick']
+    return names.map((selector, i) => {
+      const el = document.querySelector(selector)
+      const current = el.textContent
+      el.textContent = i === 2 ? 'Ballista · Silenced' : 'WWWWWWWWWWWWWWWW'
+      return [selector, current]
+    })
+  })
+  for (const [width, height] of [
+    [1440, 900],
+    [1366, 768],
+    [1320, 720],
+    [1101, 650],
+    [1024, 600],
+    [891, 660],
+    [785, 630],
+    [751, 422],
+    [640, 360],
+    [568, 320],
+    [480, 320],
+    [440, 320],
+    [390, 300],
+    [320, 300],
+    [320, 568],
+    [390, 844],
+  ]) {
+    await p.setViewportSize({ width, height })
+    const issues = await p.evaluate(async () => {
+      await new Promise(requestAnimationFrame)
+      const issues = []
+      const buttons = document.querySelectorAll(
+        '#menu nav button,#menu .actions button,#menu #solo-strip button',
+      )
+      for (const el of buttons) {
+        const r = el.getBoundingClientRect()
+        if (!r.width) continue
+        if (r.left < 0 || r.right > innerWidth + 1 || r.top < 0 || r.bottom > innerHeight + 1)
+          issues.push(el.id + ' outside the first view')
+        else if (!el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)))
+          issues.push(el.id + ' not clickable')
+      }
+      return issues
+    })
+    assert.deepEqual(issues, [], width + 'x' + height + ' ' + issues.join(', '))
+  }
+  await p.evaluate((labels) => {
+    for (const [selector, text] of labels) document.querySelector(selector).textContent = text
+  }, labels)
   for (const [width, height] of [
     [1366, 768],
     [390, 844],

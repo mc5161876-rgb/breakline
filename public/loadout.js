@@ -1,11 +1,30 @@
-import { dressInfected } from './infected-fx.js'
+import { griddyArms } from './griddy.js'
+import { dress, dressHands } from './outfit.js'
+import { rolledHands, shortSleeves } from './wristband.js'
+import { rimLight } from './outfit-gear.js'
+import { paintFor, rigIndex, sanitizeWardrobe } from './wardrobe.js'
+import { paintGun } from './gun-finish.js'
+import { wardrobeStage } from './wardrobe-stage.js'
 import { spasAction, spasModel } from './spas-model.js'
 import { clone as cloneRig } from './utils/SkeletonUtils.js'
-import { goldPistol, muzzle, pistolAction, pistolKick } from './deagle.js'
+import { goldPistol, muzzle, pistolAction, pistolKick, pistolSupport } from './deagle.js'
 import { dt } from './arena.js'
+import { tempestAction, tempestFactory, tempestMuzzle } from './tempest.js'
 import { carryMotion } from './carry.js'
-import { duelDefaults, finishMs, isSniper, spasShellTicks, swingTicks } from './duel.js'
-import { gestures, handPose, sweep } from './gestures.js'
+import {
+  duelDefaults,
+  finishMs,
+  isSniper,
+  reloadTicks,
+  spasShellTicks,
+  swingTicks,
+} from './duel.js'
+import { blades, bladeId, pairedBlade } from './blade-catalog.js'
+import { addBlades } from './blade-models.js'
+import { bladeArms } from './blade-avatar.js'
+import { worldPair } from './blade-chain.js'
+import { deploy, fold, resetMechanism } from './blade-collection.js'
+import { gestures, handPose } from './gestures.js'
 import { fallRig } from './fall.js'
 import { rigLeg } from './stride.js'
 import { stridePose } from './gait.js'
@@ -24,7 +43,11 @@ export const characters = ['Harbor', 'Flint']
 const visualKick = { Swift: 0.54, Surge: 0.91, Ember: 0.81, Ridge: 1.04, Quarry: 1.29 }
 const firearms = [...looks, 'Cove']
 const previewDuration = (style) =>
-  style === 'Spas' ? spasShellTicks * dt * 1000 : duelDefaults.reloadMs + finishMs(style)
+  style === 'Tempest'
+    ? reloadTicks(duelDefaults, style) * dt * 1000
+    : style === 'Spas'
+      ? spasShellTicks * dt * 1000
+      : duelDefaults.reloadMs + finishMs(style)
 export async function loadKit() {
   const loader = new GLTFLoader()
   const [props, hands, rival, flint, guestHands, ...standalone] = await Promise.all(
@@ -56,8 +79,9 @@ export async function loadKit() {
   knife.visible = false
   for (const rig of [hands, guestHands]) rig.getObjectByName('Free').visible = false
   addUtilities(props)
+  addBlades(props)
   props.add(spasModel())
-  let pistol
+  let pistol, buildTempest
   const kit = {
     props,
     hands,
@@ -65,8 +89,15 @@ export async function loadKit() {
     flint,
     guestHands,
     gold: () => (pistol ??= goldPistol(kit.environment)).clone(),
+    tempest: () => (buildTempest ??= tempestFactory(kit.environment))(),
   }
   kit.daylight = finish(kit)
+  const clothing = new Set()
+  for (const body of [rival, flint])
+    body.traverse((o) => {
+      if (o.isMesh) clothing.add(o.material)
+    })
+  for (const material of clothing) rimLight(material)
   // Preserve unposed, unarmed source skeletons. A clone of the live duel
   // actors might inherit a dropped weapon, a bent spine or the bot helmet.
   const originals = [cloneRig(rival), cloneRig(flint)]
@@ -92,16 +123,21 @@ export function arrangeRival({ rival, props }) {
     mesh.getObjectByName(name + '_End').visible = false
     held.add(mesh)
   }
-  const knife = props.getObjectByName('Knife').clone()
-  // The rival needs the world pose even when cloned mid-inspection.
-  const curved = props.getObjectByName('Karambit').clone()
-  knife.scale.setScalar(1)
-  knife.position.set(0, -0.98, 0.65)
-  knife.rotation.set(1.34, 0, -1.28)
-  curved.scale.setScalar(1)
-  curved.position.set(0, -0.586, 0.28)
-  curved.rotation.set(1.32, 0, Math.PI)
-  held.add(knife, curved)
+  // A world rig can be cloned while the player's blade is mid-spin.
+  // Restore its grip and dial independently of the first-person animation.
+  for (const { id, curved } of blades) {
+    const item = resetMechanism(props.getObjectByName(id).clone())
+    item.visible = false
+    item.scale.setScalar(1)
+    if (curved) {
+      item.position.set(0, -0.586, 0.28)
+      item.rotation.set(1.32, 0, Math.PI)
+    } else {
+      item.position.set(0, -0.98, 0.65)
+      item.rotation.set(1.34, 0, -1.28)
+    }
+    held.add(item)
+  }
   for (const kind of utilityKinds) {
     const orb = props.getObjectByName(kind).clone()
     orb.visible = false
@@ -118,10 +154,11 @@ const sockets = new WeakMap()
 function mountGear(body, held) {
   // The two rigs have different elbows but share the same glove placement.
   const forearm = body.getObjectByName('RightForeArm')
-  if (!sockets.has(forearm)) {
+  for (const arm of [forearm, body.getObjectByName('LeftForeArm')]) {
+    if (sockets.has(arm)) continue
     const socket = new T.Vector3(0.103, 1.444, -0.44)
-    for (let joint = forearm; joint !== body; joint = joint.parent) socket.sub(joint.position)
-    sockets.set(forearm, socket)
+    for (let joint = arm; joint !== body; joint = joint.parent) socket.sub(joint.position)
+    sockets.set(arm, socket)
   }
   held.position.copy(sockets.get(forearm))
   forearm.add(held)
@@ -132,7 +169,9 @@ function rigArms(body, seat) {
   const leftLower = body.getObjectByName('LeftForeArm')
   const right = body.getObjectByName('RightArm')
   const rightLower = body.getObjectByName('RightForeArm')
-  return (player, phase, speed, cycle, recovery) => {
+  let support
+  const wield = bladeArms(left, leftLower, right, rightLower, sockets)
+  return (player, phase, speed, cycle, recovery, reverse) => {
     const { utility, knife, sidearm, reloadProgress = 1, swingProgress = 1 } = player
     if (utility || recovery) {
       // Advance the throwing arm from the server countdown. Both observers
@@ -158,11 +197,13 @@ function rigArms(body, seat) {
     }
     if (!knife) {
       for (const bone of [left, leftLower, right, rightLower]) bone.rotation.set(0, 0, 0)
-      const gold = player.appearance?.style === 'Deagle'
+      const gold = !sidearm && player.appearance?.style === 'Deagle'
+      let seating = 0
       if (sidearm || gold) {
         // The shorter prop brings the palms together. The two different
         // elbow pivots need distinct angles to meet the same hand contact.
         const { reach, dip } = motion(reloadProgress)
+        seating = reach
         if (seat === 0) {
           left.rotation.set(-0.652 - 0.13 * reach, -0.021, 0.012)
           leftLower.rotation.set(0.993 - 0.51 * dip, -0.285, -0.377, 'YXZ')
@@ -175,6 +216,15 @@ function rigArms(body, seat) {
           rightLower.rotation.x += 0.158 * kick
           leftLower.rotation.x += 0.132 * kick
         }
+      } else if (player.appearance?.style === 'Tempest') {
+        const { reach, dip, recoil, latch } = cycle
+        left.rotation.set(-0.189 * reach - 0.21 * dip, 0.12 * reach, -0.08 * dip)
+        leftLower.rotation.set(
+          0.267 * reach - 0.21 * dip + 0.052 * recoil,
+          -0.132 * reach,
+          -0.164 * reach,
+        )
+        rightLower.rotation.x += 0.037 * recoil - 0.022 * latch
       } else if (player.appearance?.style === 'Spas') {
         const { pump, rack, reach, dip, kick } = cycle
         left.rotation.set(0.098 - 0.197 * pump - 0.51 * reach - 0.08 * dip, 0.07 * reach, 0)
@@ -195,28 +245,34 @@ function rigArms(body, seat) {
         bone.rotation.x += 0.059 * speed + 0.027 * beat
         bone.rotation.y += 0.028 * speed * Math.cos(phase + 0.25)
       }
+      if (seating) {
+        support ??= pistolSupport(left, leftLower, sockets.get(leftLower))
+        const plate = rightLower.getObjectByName(gold ? 'Deagle_Mag' : 'Cove_Mag')
+        support(plate, gold, seating)
+      }
       return
     }
     const swing = speed * Math.cos(phase)
     left.rotation.set(-0.95 + 0.33 * swing, 0.12, -0.22)
     leftLower.rotation.set(0.35 + speed * 0.44, 0.58, -1.14, 'YXZ')
-    const arc = player.toss ? 0 : sweep(swingProgress)
     if (player.toss) {
       const reach = Math.sin(Math.PI * Math.sqrt(swingProgress))
       left.rotation.x += 1.32 * reach
       leftLower.rotation.z += 0.83 * reach
       leftLower.rotation.y -= 0.47 * reach
     }
-    right.rotation.set(-0.37 - 0.21 * swing + 0.3 * arc, -0.16 + 0.65 * arc, 0.08 - 0.36 * arc)
-    rightLower.rotation.set(0.31 - 0.07 * speed, 0.1, 0.81)
+    const ring = player.karambit
+    const name = ring ? player.appearance?.ring : player.appearance?.blade
+    wield(name, ring, player.toss ? 1 : swingProgress, reverse, swing)
   }
 }
 
+const balanceAxis = new T.Vector3(1, 0, 0)
+const balanceRotation = new T.Quaternion()
 export function actor(scene, assets, teamSeat) {
   // A duel can swap the two roles for replay. Each team actor keeps a
   // separate skeleton for its seat and shares all meshes and textures.
   const bodies = teamSeat === undefined ? [assets.rival, assets.flint] : []
-  if (teamSeat !== undefined) bodies[teamSeat] = assets.cloneMember(teamSeat)
   let body, legs, arms, pelvis, torso, equipment, fall, fallTime
   const rigs = new Map()
   const pad = document.createElement('canvas')
@@ -243,11 +299,14 @@ export function actor(scene, assets, teamSeat) {
   const jump = jumpMotion()
   let prevLook,
     prevEnd,
+    prevPaint,
     prevInfected,
     prevPitch,
     prevReload,
     prevCycle,
     prevSwing,
+    swingAt = -Infinity,
+    reverse = false,
     prevOn,
     lastRecovery,
     recoveryAt,
@@ -256,7 +315,9 @@ export function actor(scene, assets, teamSeat) {
   return (p, now) => {
     const flight = jump(p, now)
     const down = p?.hp === 0 && p.death
-    if (fallTime != null && (!down || bodies[p.seat] !== body || down.time < fallTime)) {
+    const wardrobe = p?.appearance?.wardrobe
+    const rig = rigIndex(wardrobe, p?.seat)
+    if (fallTime != null && (!down || bodies[rig] !== body || down.time < fallTime)) {
       fall.reset()
       fallTime = null
       wasMoving = true
@@ -266,21 +327,23 @@ export function actor(scene, assets, teamSeat) {
       body.visible = false
       return true
     }
-    const next = bodies[p.seat]
+    // The selected skeleton controls arm lengths, sockets and rucksack depth.
+    // The network seat still controls team membership and hit registration.
+    const next = (bodies[rig] ??= assets.cloneMember(rig))
     if (next !== body) {
       if (body) scene.remove(body)
       body = next
       torso = body.getObjectByName('Torso')
       pelvis = body.getObjectByName('Pelvis')
-      arms = rigArms(body, p.seat % 2)
       if (!equipment) {
         arrangeRival({ rival: body, props: assets.props })
         equipment = body.getObjectByName('RivalLooks')
       } else mountGear(body, equipment)
+      arms = rigArms(body, rig)
       if (!rigs.has(body))
         rigs.set(body, {
           legs: [-1, 1].map((side) => rigLeg(T, body, side)),
-          fall: fallRig(T, body, equipment, contacts, p.seat % 2),
+          fall: fallRig(T, body, equipment, contacts, rig),
         })
       legs = rigs.get(body).legs
       fall = rigs.get(body).fall
@@ -298,13 +361,11 @@ export function actor(scene, assets, teamSeat) {
     }
     // Keep the fallen player's original kit until they rejoin the hunt.
     const infected = down ? prevInfected : !!p.infected
-    if (infected !== prevInfected) {
-      dressInfected(body, infected)
-      prevInfected = infected
-    }
+    const changedOutfit = dress(body, wardrobe, infected)
+    prevInfected = infected
     if (down && fallTime >= 1.2 && down.time >= 1.2) return false
     const phase = p.gait ?? now * strideRate
-    const { speed: v, dip, lean, twist, roll } = torsoPose(p, phase)
+    const { speed: v, dip, lean, twist, roll, dance } = torsoPose(p, phase)
     if (p.throwRecovery !== lastRecovery || now < recoveryAt) {
       lastRecovery = p.throwRecovery
       recoveryAt = now
@@ -315,14 +376,26 @@ export function actor(scene, assets, teamSeat) {
         : 0
     const weapon = p.knife
       ? p.karambit
-        ? 'Karambit'
-        : 'Knife'
+        ? bladeId(p.appearance?.ring, true)
+        : bladeId(p.appearance?.blade)
       : p.sidearm
         ? 'Cove'
         : p.appearance?.style || 'Delta'
     const look = recovery ? null : p.utility || weapon,
       end = !!p.appearance?.suppressed
-    const moving = recovery > 0 || v > 0.001 || !p.on || flight.blend > 0 || (p.air ?? 0) > 0
+    const paint = paintFor(wardrobe, look)
+    const repaint = prevLook !== look || prevPaint !== paint
+    const moving =
+      !!dance || recovery > 0 || v > 0.001 || !p.on || flight.blend > 0 || (p.air ?? 0) > 0
+    let cycle
+    if (look === 'Tempest') {
+      let active = equipment.getObjectByName(look)
+      if (!active) {
+        active = assets.tempest()
+        equipment.add(active)
+      }
+      cycle = tempestAction(active, now, p.kick, p.reloadProgress, p.ammo, p.shot)
+    }
     const changed =
       down ||
       !body.visible ||
@@ -332,9 +405,12 @@ export function actor(scene, assets, teamSeat) {
       prevReload !== p.reloadProgress ||
       prevCycle !== p.cycleProgress ||
       prevSwing !== p.swingProgress ||
+      (p.swingReverse != null && reverse !== p.swingReverse) ||
       prevOn !== p.on ||
-      ((look === 'Deagle' || look === 'Spas') && prevKick !== p.kick) ||
-      prevLook !== look ||
+      ((look === 'Cove' || look === 'Deagle' || look === 'Spas' || look === 'Tempest') &&
+        prevKick !== p.kick) ||
+      changedOutfit ||
+      repaint ||
       prevEnd !== end ||
       shadowKey.x !== p.x ||
       shadowKey.y !== p.y ||
@@ -345,22 +421,50 @@ export function actor(scene, assets, teamSeat) {
     wasMoving = moving
     prevKick = p.kick
     prevLook = look
+    prevPaint = paint
     prevEnd = end
     prevPitch = p.pitch
     prevReload = p.reloadProgress
     prevCycle = p.cycleProgress
+    // Paired live strokes and replay seeks carry their active hand.
+    // Single blades and older snapshots infer it from a wrapped timer.
+    if (!p.knife || p.toss || now < swingAt || repaint) {
+      swingAt = -Infinity
+      reverse = false
+    }
+    if (
+      p.knife &&
+      !p.toss &&
+      p.swingProgress < 1 &&
+      (swingAt === -Infinity || p.swingProgress < (prevSwing ?? 1) - 0.14)
+    ) {
+      const onset = now - p.swingProgress * swingTicks * dt * 1000
+      if (onset - swingAt > 230) {
+        const persistent = pairedBlade(look) && swingAt !== -Infinity
+        reverse = !reverse && (persistent || onset - swingAt < swingTicks * dt * 1000 + 390)
+        swingAt = onset
+      }
+    }
+    if (p.knife && !p.toss && p.swingReverse != null) reverse = p.swingReverse
     prevSwing = p.swingProgress
     prevOn = p.on
     body.visible = true
-    let cycle
     if (look === 'Deagle' && !equipment.getObjectByName(look)) equipment.add(assets.gold())
     for (const item of equipment.children) {
       item.visible = item.name === look
       if (item.visible && !p.knife && !p.utility) {
-        if (item.name === 'Deagle') {
-          pistolAction(item, p.kick || 0, p.ammo, motion(p.reloadProgress ?? 1, p.reloadTail).dip)
+        if (item.name === 'Tempest') continue
+        if (item.name === 'Cove' || item.name === 'Deagle') {
+          const ammo = item.name === 'Cove' ? (p.handgunAmmo ?? p.ammo) : p.ammo
+          if (item.name === 'Cove') {
+            if (repaint) paintGun(item, paint)
+            item.getObjectByName('Cove_End').visible = end
+          }
+          const t = p.reloadProgress ?? 1
+          pistolAction(item, p.kick || 0, ammo, motion(t).dip, t)
           continue
         }
+        if (repaint) paintGun(item, paint)
         if (item.name === 'Spas') {
           cycle = spasAction(item, p.cycleProgress, p.reloadProgress, p.kick, p.ammo, true)
           continue
@@ -374,37 +478,84 @@ export function actor(scene, assets, teamSeat) {
       }
     }
     body.position.set(p.x, p.y, p.z)
-    body.rotation.y = p.yaw
+    body.rotation.y = p.yaw + (dance?.spin ?? 0)
     const gait = stridePose(p, phase, flight)
+    if (dance) {
+      Object.assign(gait, { dance, hip: dance.hip, dip, amount: 0, pivot: 0, tuck: 0 })
+    }
     for (let i = 0; i < 2; i++) legs[i](gait, contacts[i], p, now)
     // Shift the weight over the supporting foot without taking the head
     // off the shared torso pose evaluated in the simulation.
     pelvis.position.x = gait.hip
-    torso.position.x = -gait.hip
-    arms(p, phase, v, cycle, recovery)
+    torso.position.x = dance ? 0 : -gait.hip
+    arms(p, phase, v, cycle, recovery, reverse)
     torso.rotation.set(lean, twist, roll, 'YXZ')
-    pelvis.position.y = -dip
+    const pitch = dance?.rootPitch ?? 0
+    pelvis.rotation.x = pitch
+    pelvis.position.y = -dip + torso.position.y * (1 - Math.cos(pitch))
+    pelvis.position.z = -(dance?.forward ?? 0) - torso.position.y * Math.sin(pitch)
+    if (pitch) torso.quaternion.premultiply(balanceRotation.setFromAxisAngle(balanceAxis, -pitch))
+    const localRig = rigs.get(body)
+    equipment.visible = !dance
+    if (dance) localRig.emote ??= griddyArms(body)
+    localRig.emote?.(dance, wardrobe?.gloves)
+    const t = p.toss ? 1 : (p.swingProgress ?? 1)
+    if (pairedBlade(look)) {
+      localRig.pairs ??= new Map()
+      if (!localRig.pairs.has(look))
+        localRig.pairs.set(
+          look,
+          worldPair(
+            body,
+            equipment.getObjectByName(look),
+            sockets.get(body.getObjectByName('LeftForeArm')),
+          ),
+        )
+    }
+    if (look === 'Butterfly') {
+      const kick = T.MathUtils.smoothstep(t, 0.583, 0.817) - T.MathUtils.smoothstep(t, 0.817, 1)
+      fold(equipment.getObjectByName(look), -0.18 * kick, 0.83 * kick)
+    } else if (look === 'Switchclaw') {
+      const smooth = T.MathUtils.smoothstep
+      const spread =
+        1 -
+        0.82 * (smooth(t, 0, 0.175) - smooth(t, 0.175, 0.432)) +
+        0.27 * (smooth(t, 0.31, 0.521) - smooth(t, 0.521, 0.821))
+      deploy(equipment.getObjectByName(look), spread)
+    } else if (look === 'Orbit') {
+      const spin = T.MathUtils.smoothstep(t, 0.716, 0.996) * (reverse ? -1 : 1)
+      const item = equipment.getObjectByName(look)
+      item.rotation.x = 1.32 + 2 * Math.PI * spin
+      item.getObjectByName('Orbit dial').rotation.x = -4 * Math.PI * spin
+    }
+    const activePair = !dance && localRig.pairs?.get(look)
+    if (localRig.pairs) {
+      for (const pair of localRig.pairs.values()) pair.prepare(pair === activePair, down)
+    }
     if (down) {
       fallTime = down.time
       fall.draw(p)
     }
+    // The fall moves the main equipment out of its socket. Both chain
+    // endpoints must follow those final transforms, also after a seek.
+    if (activePair) activePair.pose(t, reverse, down)
     return true
   }
 }
 
 // A short additive pulse, composited behind the foreground silhouette. Paint
 // its halo and irregular petals once, then vary only transform and fade.
-function glowSprite() {
+function glowSprite(cold = false) {
   const pad = document.createElement('canvas')
   pad.width = pad.height = 128
   const ctx = pad.getContext('2d')
   ctx.translate(64, 64)
   const light = ctx.createRadialGradient(0, 0, 0, 0, 0, 64)
-  light.addColorStop(0, '#fff9d4')
-  light.addColorStop(0.16, '#ffe7a8f2')
-  light.addColorStop(0.29, '#ffaa4b9c')
-  light.addColorStop(0.56, '#ff7b2341')
-  light.addColorStop(1, '#ff692300')
+  light.addColorStop(0, cold ? '#edffff' : '#fff9d4')
+  light.addColorStop(0.16, cold ? '#bdfffff2' : '#ffe7a8f2')
+  light.addColorStop(0.29, cold ? '#42dfff9c' : '#ffaa4b9c')
+  light.addColorStop(0.56, cold ? '#1373ff41' : '#ff7b2341')
+  light.addColorStop(1, cold ? '#0e50ff00' : '#ff692300')
   ctx.fillStyle = light
   ctx.fillRect(-64, -64, 128, 128)
   ctx.globalCompositeOperation = 'lighter'
@@ -420,9 +571,9 @@ function glowSprite() {
     ctx.save()
     ctx.rotate(angle)
     const ray = ctx.createLinearGradient(0, 0, length, 0)
-    ray.addColorStop(0, '#ffffd4d1')
-    ray.addColorStop(0.6, '#ffa52eab')
-    ray.addColorStop(1, '#f88d1100')
+    ray.addColorStop(0, cold ? '#ddffffd1' : '#ffffd4d1')
+    ray.addColorStop(0.6, cold ? '#58d8ffab' : '#ffa52eab')
+    ray.addColorStop(1, cold ? '#1363ff00' : '#f88d1100')
     ctx.fillStyle = ray
     ctx.beginPath()
     ctx.moveTo(0, -width)
@@ -528,11 +679,16 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
     o.castShadow = !o.material.transparent
     o.receiveShadow = true
   })
-  let seat = 0,
+  let playerSeat = 0,
+    wardrobe = sanitizeWardrobe(),
+    seat = 0,
     glove = hands.getObjectByName('Left'),
     free = hands.getObjectByName('Free')
   const rests = [hands, guestHands].map((rig) => rig.getObjectByName('Left').position.clone())
   const fingers = [hands, guestHands].map(handPose)
+  const longCuffs = { parts: hands.children.slice(), pose: fingers[0] }
+  let shortCuffs,
+    cuffs = longCuffs
   const models = firearms.map((name) => ({
     front: new T.Box3().setFromObject(props.getObjectByName(name + '_Body')).min.z,
     root: props.getObjectByName(name),
@@ -540,15 +696,24 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
     accent: props.getObjectByName(name + '_Mag'),
     slide: props.getObjectByName(name + '_Slide'),
   }))
-  const knife = props.getObjectByName('Knife')
-  const curved = props.getObjectByName('Karambit')
-  knife.position.set(0, -0.98, 0.65)
-  knife.rotation.set(1.34, 0, -1.96)
-  knife.scale.setScalar(0.9)
-  curved.position.set(0.01, -0.42, 0.23)
-  curved.rotation.set(1.32, 0, Math.PI)
-  curved.scale.setScalar(0.75)
+  const melee = new Map()
+  for (const { id, curved } of blades) {
+    const object = props.getObjectByName(id)
+    melee.set(id, object)
+    if (curved) {
+      object.position.set(0.01, -0.42, 0.23)
+      object.rotation.set(1.32, 0, Math.PI)
+      object.scale.setScalar(0.75)
+    } else {
+      object.position.set(0, -0.98, 0.65)
+      object.rotation.set(1.34, 0, -1.96)
+      object.scale.setScalar(0.9)
+    }
+  }
+  let knife = melee.get('Knife'),
+    curved = melee.get('Karambit')
   const gesture = gestures(group, knife, curved)
+  const counterPivot = new T.Vector3()
   const utility = utilityRig(group, props)
   let tossAt = -Infinity
   const throwingArm = new T.Quaternion()
@@ -606,13 +771,29 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
     lower,
     current,
     pistol,
+    storm,
+    stormFlash,
     raiseAt = -Infinity,
     started = -Infinity
   for (const { root } of models) root.visible = false
   function select(name, extension = suppressed) {
     gesture.cancel()
     // Bot replays can select an extra primary without extending the picker.
-    if (name === 'Deagle' && seat === 1) {
+    if (name === 'Tempest' && playerSeat % 2 === 1) {
+      if (!storm) {
+        storm = { root: assets.tempest(), front: tempestMuzzle.z }
+        storm.root.visible = false
+        stormFlash = glowSprite(true)
+        stormFlash.visible = false
+        props.add(storm.root)
+        group.add(stormFlash)
+      }
+      current = -2
+      suppressed = false
+      started = -Infinity
+      return
+    }
+    if (name === 'Deagle' && playerSeat % 2 === 1) {
       if (!pistol) {
         pistol = { root: assets.gold(), front: muzzle.z }
         pistol.root.visible = false
@@ -633,24 +814,76 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
       end.visible = suppressed
     })
   }
+  function lowerShown(now) {
+    if (!shown || lower) return
+    lower = { at: now, y: group.position.y }
+    gesture.lowering(true)
+  }
   function equip(now, karambit) {
-    if (shown && !lower) lower = { at: now, y: group.position.y }
+    lowerShown(now)
     raiseAt = lower ? lower.at + lowerMs : now
     gesture.select(raiseAt, karambit)
     started = -Infinity
   }
+  function setSeat(id) {
+    playerSeat = id
+    const index = rigIndex(wardrobe, playerSeat)
+    if (seat === index) return
+    seat = index
+    hands.visible = index === 0
+    guestHands.visible = index === 1
+    const active = index === 0 ? hands : guestHands
+    glove = active.getObjectByName('Left')
+    free = active.getObjectByName('Free')
+  }
+  function setWardrobe(raw) {
+    const next = sanitizeWardrobe(raw)
+    if (
+      next.suit !== wardrobe.suit ||
+      next.gloves !== wardrobe.gloves ||
+      next.role !== wardrobe.role ||
+      next.sex !== wardrobe.sex ||
+      next.skin !== wardrobe.skin
+    ) {
+      const short = next.sex === 'Male' && shortSleeves(next)
+      if (short && !shortCuffs) {
+        const rolled = rolledHands(hands, guestHands)
+        shortCuffs = { parts: rolled.children.slice(), pose: handPose(rolled) }
+      }
+      const active = short ? shortCuffs : longCuffs
+      if (cuffs !== active) {
+        cuffs = active
+        hands.clear().add(...cuffs.parts)
+        fingers[0] = cuffs.pose
+        seat = -1
+      }
+      dressHands(hands, next)
+      dressHands(guestHands, next)
+    }
+    for (const { root } of models) {
+      const finish = paintFor(next, root.name)
+      if (finish !== paintFor(wardrobe, root.name)) paintGun(root, finish)
+    }
+    wardrobe = next
+    setSeat(playerSeat)
+  }
   select(initial)
   const flash = glowSprite()
   const lightPoint = new T.Vector3()
+  let studio
   group.add(flash)
   return {
     light,
     select,
+    fittingRoom(options) {
+      studio ??= wardrobeStage(renderer, assets, actor)
+      studio(options)
+    },
     holdUtility(kind, now = performance.now()) {
       if (kind === (utility.item?.name ?? null)) return
       if (kind) {
         if (!utilityKinds.includes(kind)) return
-        if (shown && !lower) lower = { at: now, y: group.position.y }
+        lowerShown(now)
         gesture.cancel()
         started = -Infinity
         utility.hold(kind, lower ? lower.at + lowerMs : now)
@@ -680,38 +913,55 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
       if (on) blade = null
       equip(now, gesture.curved)
     },
+    setBlades(straight, ring, now = performance.now()) {
+      knife = melee.get(bladeId(straight))
+      curved = melee.get(bladeId(ring, true))
+      gesture.choose(knife, curved)
+      const active = gesture.curved ? curved : knife
+      if (blade && blade !== active) {
+        blade = active
+        equip(now, gesture.curved)
+      }
+    },
     setKnife(on, now, karambit = false) {
       blade = on ? (karambit ? curved : knife) : null
       if (on) sidearm = false
       equip(now, karambit)
     },
-    inspect: (now) => gesture.inspect(now, blade === curved),
+    inspect: (now) => gesture.inspect(now, blade),
     swing: gesture.swing,
-    cancelGesture: gesture.cancel,
-    setSeat(id) {
-      id %= 2
-      if (seat === id) return
-      seat = id
-      hands.visible = id === 0
-      guestHands.visible = id === 1
-      glove = (id === 0 ? hands : guestHands).getObjectByName('Left')
-      free = (id === 0 ? hands : guestHands).getObjectByName('Free')
+    seekSwing: gesture.seekSwing,
+    get swingReverse() {
+      return gesture.swingReverse
     },
+    cancelGesture: gesture.cancel,
+    beginEmote: gesture.beginEmote,
+    setSeat,
+    setWardrobe,
     reload(now) {
-      if (now - started >= previewDuration(sidearm ? 'Cove' : looks[current])) started = now
+      if (
+        now - started >=
+        previewDuration(sidearm ? 'Cove' : current === -2 ? 'Tempest' : looks[current])
+      )
+        started = now
     },
     status() {
       return {
-        style: current === -1 ? 'Deagle' : looks[current],
+        style: current === -2 ? 'Tempest' : current === -1 ? 'Deagle' : looks[current],
         suppressed,
         sidearm,
         knife: !!blade,
         karambit: blade === curved,
+        blade: knife.name,
+        ring: curved.name,
         character: characters[seat],
+        seat: playerSeat,
+        wardrobe: { ...wardrobe },
       }
     },
     draw(now, kick, v, progress, reloadTail, gait = 0, cycleProgress, player) {
       flash.visible = false
+      if (stormFlash) stormFlash.visible = false
       if (daylight) daylight.pulse.value.w = 0
       const landing = reduced?.matches ? 0 : 0.078 * jump(player, now).landing
       const offset = Math.min(1, innerWidth / innerHeight / 1.48)
@@ -723,7 +973,14 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
         }
         lower = null
       }
-      const model = sidearm ? models.at(-1) : current === -1 ? pistol : models[current]
+      gesture.lowering(false)
+      const model = sidearm
+        ? models.at(-1)
+        : current === -2
+          ? storm
+          : current === -1
+            ? pistol
+            : models[current]
       const returned = utility.returning(now)
       if (returned !== undefined) {
         raiseAt = returned
@@ -765,9 +1022,51 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
       const { lift, reach, dip, settle, grasp, pull, returnKick } = cycle ?? motion(t, tail)
       const gold = style === 'Deagle'
       const recoil = gold ? 1.91 * pistolKick(kick) : kick * (visualKick[style] ?? 1)
-      if (gold) pistolAction(item, kick, player?.ammo, dip)
       const shotgun = style === 'Spas'
-      if (shotgun) {
+      const tempest = style === 'Tempest'
+      if (tempest) {
+        const { lift, reach, dip, recoil, latch } = tempestAction(
+          item,
+          now,
+          kick,
+          t,
+          player?.ammo,
+          player?.shot,
+        )
+        group.position.set(
+          (1.46 - 0.22 * lift) * offset,
+          -1.39 + 0.218 * lift - 0.112 * dip + 0.082 * recoil - 0.09 * latch,
+          -4.97 - 0.327 * lift + 0.211 * recoil,
+        )
+        group.rotation.set(
+          0.125 + 0.039 * recoil + 0.079 * lift - 0.054 * dip,
+          0.218 + 0.263 * lift,
+          -0.052 - 0.531 * lift + 0.094 * latch,
+          'YXZ',
+        )
+        // Pivot the rear counter toward the centre of a phone screen.
+        // Hold the barrel tip on the same sight line at rest and in recoil.
+        const compact = 1 - T.MathUtils.smoothstep(innerWidth / innerHeight, 0.37, 0.81)
+        if (compact) {
+          const { y, z } = tempestMuzzle
+          group.position.add(counterPivot.set(0, y, z).applyQuaternion(group.quaternion))
+          group.rotation.y -= 0.058 * compact
+          group.position.sub(counterPivot.set(0, y, z).applyQuaternion(group.quaternion))
+        }
+        group.rotation.x -= 0.1 * lift
+        group.position.z -= 1.1 * compact * lift
+        glove.position.set(
+          -0.017 - 0.22 * reach - 0.49 * dip,
+          -0.391 - 0.746 * reach - 1.71 * dip,
+          -2.412 + 1.407 * reach + 0.416 * dip,
+        )
+        glove.rotation.set(
+          0.101 + 0.221 * reach - 0.134 * dip,
+          0.106 * reach + 0.263 * dip,
+          -0.3 * reach - 0.135 * dip,
+        )
+        fingers[seat](0.13 * reach)
+      } else if (shotgun) {
         const { pump, rack, lift, reach, dip } = spasAction(
           item,
           cycleProgress,
@@ -794,24 +1093,28 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
         glove.rotation.set(0.066 + 0.021 * reach, -0.09 * reach, -0.072 + 0.55 * reach)
         fingers[seat](0.17 * reach, 0, 0.2 * dip)
       } else if (sidearm || gold) {
-        // Pose the whole prop with the right glove. The left palm follows
-        // a separate arc, closing back under the wrist as the pose settles.
+        const ammo = gold ? player?.ammo : (player?.handgunAmmo ?? player?.ammo)
+        const magazine = pistolAction(item, kick, ammo, dip, t)
+        // Present the grip to the support hand. Keep the insertion path
+        // clear of the sight and drive the palm and plate together.
         group.position.set(
-          ((gold ? 1.31 : 1.26) - 0.19 * lift) * offset,
-          (gold ? -1.09 : -1.03) + 0.16 * lift - 0.13 * dip + 0.11 * recoil - 0.06 * settle,
-          (gold ? -4.865 : -5.54) + 0.11 * lift + 0.19 * recoil,
+          ((gold ? 1.31 : 1.26) + 0.44 * lift) * offset,
+          (gold ? -1.09 : -1.03) + 0.46 * lift - 0.13 * dip + 0.11 * recoil - 0.06 * settle,
+          (gold ? -4.865 : -5.54) - (gold ? 2.32 : 1.65) * lift + 0.19 * recoil,
         )
         group.rotation.set(
-          0.123 + 0.115 * recoil + 0.11 * lift - 0.075 * dip,
-          (gold ? 0.334 : 0.315) + 0.32 * lift,
-          -0.06 - 0.36 * lift + 0.06 * settle,
+          0.123 + 0.115 * recoil - 0.04 * lift - 0.035 * dip,
+          (gold ? 0.334 : 0.315) + 0.22 * lift,
+          -0.06 - 0.44 * lift + 0.06 * settle,
           'YXZ',
         )
-        glove.position.set(
-          0.02 - 0.39 * reach,
-          -1.053 - 0.48 * reach - 1.28 * dip,
-          0.197 + 0.49 * reach,
-        )
+        glove.position
+          .set(
+            0.02 - 0.115 * reach,
+            -1.053 - (gold ? 0.915 : 0.568) * reach,
+            0.197 + (gold ? 0.41 : 0.46) * reach,
+          )
+          .add(magazine)
         glove.rotation.set(0.12 + 0.31 * reach, -0.14 + 0.31 * reach, -0.185 - 0.1 * reach)
         fingers[seat](0.15 * (1 - reach))
       } else {
@@ -864,26 +1167,43 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
       }
       // The contact patch follows the glove as it leaves and rejoins the prop.
       if (daylight) daylight.grip.value.copy(glove.position)
-      const height = group.position.y
-      gesture.primary(now, !!cycle || (shotgun && cycleProgress < 0.7) || t < 1 || kick > 0, offset)
-      if (sidearm || gold) {
-        // Inspect closer and lower, leaving room for the longer silhouette
-        // to rotate across a portrait viewport.
-        const rise = group.position.y - height
-        const narrow = 1 - T.MathUtils.smoothstep(innerWidth / innerHeight, 0.4, 0.92)
-        group.position.y -= 0.58 * rise
-        group.position.z += (2.32 - narrow * 5.6) * rise
+      const compact = style === 'Swift'
+      if (style === 'Surge' || compact || shotgun) {
+        if (compact) group.position.x -= 0.13 * offset
+        group.position.y -= compact ? 0.04 : 0.16
       }
-      if (style === 'Surge' || style === 'Swift' || shotgun) {
-        // Leave room above the raised bridge and fit the longer outline
-        // during inspection, even in a narrow browser window.
-        const rise = group.position.y - height
-        const narrow = rise * (1 - T.MathUtils.smoothstep(innerWidth / innerHeight, 0.44, 1.52))
-        const compact = style === 'Swift'
-        group.position.x -= 0.36 * narrow + (compact ? 0.13 * offset : 0)
-        group.position.y -= (compact ? 0.04 : 0.16) + 0.31 * rise + 1.8 * narrow
-        group.position.z -= (compact ? 0.28 : 0.76) * rise + 8.15 * narrow
-        group.rotation.y -= 0.47 * narrow
+      const busy = !!cycle || (shotgun && cycleProgress < 0.7) || t < 1 || kick > 0
+      const inspection = gesture.primary(now, busy, offset)
+      if (inspection) {
+        // Move only the hands. The world camera, scope, and reticle never
+        // follow the display pose. Extend as the stock rolls towards us.
+        const { lift: reveal, roll } = inspection
+        const aspect = innerWidth / innerHeight
+        const narrow = 1 - T.MathUtils.smoothstep(aspect, 0.38, 1.45)
+        const phone = 1 - T.MathUtils.smoothstep(aspect, 0.32, 0.83)
+        group.position.z -= (gold ? 2.7 : 0.94) * (0.55 * reveal - roll) * (1 - phone)
+        if (sidearm || gold) {
+          group.position.y -= 0.4 * reveal
+          group.position.z += ((gold ? 0.58 : 1.6) - 3.86 * phone) * reveal
+          group.rotation.y -= 0.185 * phone * reveal
+        } else if (tempest) {
+          tempestAction(item, now, kick, t, player?.ammo, player?.shot, reveal)
+          group.position.z -= (6.9 * narrow - 0.68 - 1.35 * phone) * reveal
+          group.position.x -= (0.54 * offset - 0.22 * narrow) * reveal
+          group.position.y -= 1.72 * narrow * reveal
+          group.rotation.y += (0.147 - 0.29 * narrow - 0.15 * phone) * reveal
+          group.rotation.z -= 0.15 * reveal
+        } else {
+          // The hinged SPAS stock extends below the wrist and needs extra
+          // space on the right while both hands stay on their grips.
+          group.position.x -= ((shotgun ? 1.98 : 1.11) + 0.46 * narrow) * offset * reveal
+          group.position.y -= ((shotgun ? 0.11 : -0.03) + 0.76 * narrow + 0.61 * phone) * reveal
+          group.position.z -= (0.66 + 2.46 * narrow + 2.3 * phone) * reveal
+          group.rotation.x -= 0.08 * (1 - narrow) * reveal
+          group.rotation.y -= (0.25 * narrow + 0.31 * phone) * reveal
+          if (shotgun) group.rotation.y += 0.06 * (1 - narrow) * reveal
+          group.rotation.z -= (shotgun ? 0.216 : 0.175) * (1 - phone) * reveal
+        }
       }
       followStride(player, now, offset)
       if (kick) raiseAt = -Infinity
@@ -902,14 +1222,24 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
                 : scoped
                   ? 1.61
                   : 1.35
-        flash.visible = true
-        flash.position.set(0, gold ? muzzle.y : 0.04, model.front - 0.14)
-        flash.scale.setScalar(size * (1.15 - 0.18 * energy))
-        flash.material.opacity = 0.9 * energy
-        flash.material.rotation = (player?.shot ?? 0) * 2.4 + 0.34 * (1 - energy)
+        const pulse = tempest ? stormFlash : flash
+        pulse.visible = true
+        pulse.position.set(
+          0,
+          gold ? muzzle.y : tempest ? tempestMuzzle.y : 0.04,
+          model.front - 0.14,
+        )
+        pulse.scale.setScalar(size * (1.15 - 0.18 * energy))
+        pulse.material.opacity = 0.9 * energy
+        pulse.material.rotation = (player?.shot ?? 0) * 2.4 + 0.34 * (1 - energy)
         if (daylight) {
-          lightPoint.copy(flash.position).applyQuaternion(group.quaternion).add(group.position)
-          daylight.pulse.value.set(lightPoint.x - 0.2, lightPoint.y + 0.13, lightPoint.z, energy)
+          lightPoint.copy(pulse.position).applyQuaternion(group.quaternion).add(group.position)
+          daylight.pulse.value.set(
+            lightPoint.x - 0.2,
+            lightPoint.y + 0.13,
+            lightPoint.z,
+            tempest ? -energy : energy,
+          )
         }
       }
     },

@@ -1,4 +1,5 @@
 import { setup } from './browser.js'
+import { inputLimit } from '../public/duel.js'
 import assert from 'node:assert/strict'
 
 // Advance the actual client in one browser task so network deliveries cannot
@@ -24,7 +25,7 @@ try {
   await page.keyboard.press('p')
   await page.waitForSelector('#hud:visible')
   await page.waitForFunction(() => window.frameStamp != null)
-  const result = await page.evaluate(async () => {
+  const { frames: result, batches } = await page.evaluate(async () => {
     const { Scene } = await import('/three.js')
     const { verticalField } = await import('/focus.js')
     const after = Scene.prototype.onAfterRender
@@ -49,8 +50,41 @@ try {
       window.frameSample((now += 1000 / 120))
       frames.push(position)
     }
-    return frames
+    // Exercise bursts of slower input frames without transmitting several
+    // simulated seconds to a live room in one browser task.
+    const send = WebSocket.prototype.send
+    let commands
+    const batches = []
+    try {
+      WebSocket.prototype.send = function (raw) {
+        if (JSON.parse(raw).type === 'move') commands++
+        else send.call(this, raw)
+      }
+      for (const delays of [
+        Array(5).fill(100),
+        Array(4).fill(125),
+        [6.1, 11.1, 93.8, 121, 17.75, 102.25, 74.5, 73.5],
+        [3200],
+      ]) {
+        batches.push(
+          delays.map((ms) => {
+            commands = 0
+            window.frameSample((now += ms))
+            return commands
+          }),
+        )
+      }
+    } finally {
+      WebSocket.prototype.send = send
+    }
+    return { frames, batches }
   })
+  for (const batch of batches.slice(0, 3)) {
+    const total = batch.reduce((n, count) => n + count, 0)
+    assert(Math.abs(30 - total) <= 1, 'Lost movement during slow frames: ' + batch)
+    assert(batch.every((n) => n <= inputLimit))
+  }
+  assert.equal(batches.at(-1)[0], inputLimit, 'A long stall exceeded the server input window')
   assert(result.every(Boolean), 'Camera missing')
   const travel = result.slice(1).map(([x], i) => x - result[i][0])
   const heights = result.map((p) => p[1])

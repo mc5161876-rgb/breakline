@@ -1,6 +1,5 @@
 import { hitRock, rockSupport } from './outcrop.js'
 import { ridgeHeight, ridgeTrace } from './ridgeline.js'
-import { vaultBoards } from './vault-panels.js'
 import { maps } from './maps.js'
 import { headCenter } from './pose.js'
 
@@ -13,6 +12,9 @@ export const { boxes, deck } = maps.spillway
 export const validMap = (id) => typeof id === 'string' && Object.hasOwn(maps, id)
 export function ground(x, z, margin = 0, map = 'spillway') {
   if (maps[map].terrain) return ridgeHeight(x, z)
+  const sea = maps[map].sea
+  if (sea)
+    return Math.abs(x) <= sea.beam + margin && Math.abs(z) <= sea.halfLength + margin ? 0 : sea.bed
   const { deck } = maps[map]
   if (Math.abs(x) + margin < deck.inner || Math.abs(x) - margin > deck.outer) return 0
   if (deck.single && Math.sign(x) * z < -deck.flat - margin) return 0
@@ -45,17 +47,34 @@ function overlap(x, z, b) {
   const dz = Math.max(0, Math.abs(z - b.z) - b.d / 2)
   return dx * dx + dz * dz < radius * radius
 }
-const bodyHeight = 1.86
-function floor(x, z, map, feet) {
-  const { boxes } = maps[map ?? 'spillway']
-  let y = ground(x, z, radius, map)
+export const bodyHeight = 1.86
+function floor(x, z, map, feet, health) {
+  const { boxes, boards, panels } = maps[map ?? 'spillway']
+  // Offshore covers the same horizontal coordinates at several heights.
+  // Only real plates support a player above the swim level.
+  let y = maps[map]?.sea?.bed ?? ground(x, z, radius, map)
   for (const b of boxes) {
     // Touching a ceiling from underneath can never make it a floor.
     if (b.y >= feet + bodyHeight - 1e-8) continue
     if (overlap(x, z, b))
       y = Math.max(y, b.material === 'rock' ? rockSupport(b, x, z, radius) : b.y + b.h)
   }
+  // Vault has masonry beneath its shutters. On other maps an intact
+  // plank is a solid even for players, but a broken column is walkable.
+  if (panels) {
+    for (let i = 0; i < boards.length; i++) {
+      const b = boards[i]
+      if (health?.[i] === 0 || b.y >= feet + bodyHeight - 1e-8) continue
+      if (overlap(x, z, b)) y = Math.max(y, b.y + b.h)
+    }
+  }
   return y
+}
+// A stair or sloping surface can lift the head into a crossing which
+// cleared the old pose. Recheck from the proposed height before accepting
+// that axis. Level movement and drops need no extra collision query.
+function fitsRise(p, x, z, level, health) {
+  return level <= p.y || floor(x, z, p.map, level, health) <= level + 1e-8
 }
 const gravity = 20
 const jumpSpeed = 5.45
@@ -95,30 +114,102 @@ function edgeVelocity(p, level, velocity, wanted, speed) {
   return Math.sign(velocity) * Math.min(0.46 * speed, Math.abs(velocity) * 0.985)
 }
 
-export function move(p, k, speed = 5.6) {
+// The ladder base is the face of the landing. Only engage from in front,
+// within reach of a rung, facing into it. Movement never consults renderer
+// meshes, and separate rooms can play on different maps in the same tick.
+export function ladderAt(p, reach = 0.69) {
+  const ladders = maps[p.map]?.ladders
+  if (!ladders) return
+  const sin = Math.sin(p.yaw),
+    cos = Math.cos(p.yaw)
+  for (const l of ladders) {
+    if (p.y < l.bottom - 0.02 || p.y >= l.top) continue
+    const across = (p.x - l.x) * l.dz - (p.z - l.z) * l.dx
+    const gap = (l.x - p.x) * l.dx + (l.z - p.z) * l.dz
+    if (Math.abs(across) <= 0.46 && gap >= 0.22 && gap <= reach && -l.dx * sin - l.dz * cos > 0.73)
+      return l
+  }
+}
+
+// A deliberate backstep at the lip can reverse the climb. Never grab
+// somebody falling past a landing or crossing it from the side.
+export function ladderTopAt(p, threshold = -0.55) {
+  if (!p.on || !(p.pitch < -0.36)) return
+  const ladders = maps[p.map]?.ladders
+  if (!ladders) return
+  const sin = Math.sin(p.yaw),
+    cos = Math.cos(p.yaw)
+  for (const l of ladders) {
+    if (Math.abs(p.y - l.top) > 0.001 || -l.dx * sin - l.dz * cos < 0.94) continue
+    const across = (p.x - l.x) * l.dz - (p.z - l.z) * l.dx
+    const gap = (l.x - p.x) * l.dx + (l.z - p.z) * l.dz
+    if (Math.abs(across) <= 0.29 && gap >= threshold && gap <= radius) return l
+  }
+}
+
+function climb(p, ladder, f, health, speed) {
+  const { x, z, dx, dz, bottom, top } = ladder
+  const gap = (x - p.x) * dx + (z - p.z) * dz
+  const across = (p.x - x) * dz - (p.z - z) * dx
+  const step = (value) => Math.max(-0.09, Math.min(0.09, value))
+  // A rung catches the hands first. Ease onto the centre line and bring
+  // the hips a little closer to the wall over the final half metre.
+  let y = Math.max(bottom, Math.min(top, p.y + f * 3.85 * dt))
+  if (y === top && gap > 0.37) y = p.y
+  const rising = Math.max(0, 1 - (top - y) / 0.5)
+  const nextGap = y === top ? 0.28 : p.y === top ? 0.334 : 0.4 - 0.04 * rising
+  const along = p.y === top ? gap - nextGap : step(gap - nextGap)
+  const side = step(across * 0.36)
+  const nx = p.x + dx * along - dz * side
+  const nz = p.z + dz * along + dx * side
+  if (floor(nx, nz, p.map, y, health) > y + 1e-6) return false
+  p.x = nx
+  p.z = nz
+  p.y = y
+  // As soon as the front of the feet has purchase, ordinary ground
+  // acceleration carries the next stride. Turning or jumping stays live.
+  const stride = y === top ? Math.min(5.2, speed) : 0
+  p.vx = stride * dx
+  p.vz = stride * dz
+  p.on = y === bottom || y === top
+  p.climbing = !p.on
+  p.vy = p.on ? 0 : 3.85 * f
+  p.clearance = p.on ? 0 : y - bottom
+  p.air = p.on ? 0 : 1
+  p.landingLoad = 0
+  return true
+}
+
+export function move(p, k, speed = 5.6, health) {
   const wasOn = p.on
   const a = +!!(k & 8) - !!(k & 4),
     f = +!!(k & 1) - !!(k & 2)
+  const arena = maps[p.map ?? 'spillway']
+  const swimming = arena.sea && p.y < arena.sea.level
+  if (swimming) speed = Math.min(3.05, speed * 0.56)
   const v = speed / Math.max(1, Math.hypot(a, f)),
     c = Math.cos(p.yaw),
     s = Math.sin(p.yaw)
-  // Enter either derrick ladder by facing the rungs and walking up
-  // while looking up. Use the same contact check on server and client.
-  // Releasing forward or strafing lets go without a latched input state.
-  if (p.map === 'flare' && f > 0 && !a && p.pitch > 0.24 && p.y < maps.flare.deck.top) {
-    const side = p.z < 0 ? 1 : -1
-    const across = p.x + side * 1.14
-    if (Math.abs(across) < 0.39 && -side * c > 0.84 && -side * p.z >= 3.31 && -side * p.z <= 3.73) {
-      p.x -= across * 0.2
-      p.z = -side * 3.5
-      p.y = Math.min(maps.flare.deck.top, p.y + 3.85 * dt)
-      p.vx = p.vz = 0
-      p.on = p.y === maps.flare.deck.top
-      p.vy = p.on ? 0 : 3.85
-      p.air = p.on ? 0 : 1
-      p.landingLoad = 0
-      if (p.on) p.z = -side * 3.06
-      return
+  if (arena.ladders) {
+    if (!a && !(k & 16)) {
+      if (p.climbing || (f > 0 && p.pitch > 0.13)) {
+        const ladder = ladderAt(p)
+        if (ladder && climb(p, ladder, f, health, speed)) return
+      } else if (f < 0 && p.pitch < -0.36) {
+        // Back up to the last supported step. Include carried momentum
+        // so a sprint never skips the edge after switching to Walk.
+        const stride = Math.max(speed, Math.hypot(p.vx, p.vz)) * dt
+        const ladder = ladderTopAt(p, radius - stride - 0.005)
+        if (ladder && climb(p, ladder, -1, health, speed)) return
+      }
+    }
+    if (p.climbing) {
+      p.climbing = false
+      if (k & 16) {
+        p.vy = 3.1
+        p.vx = 3.2 * s
+        p.vz = 3.2 * c
+      }
     }
   }
   const response = p.on ? 0.42 : 0.055
@@ -126,7 +217,7 @@ export function move(p, k, speed = 5.6) {
     dz = (-a * s - f * c) * v
   p.vx += (dx - p.vx) * response
   p.vz += (dz - p.vz) * response
-  if (k & 16 && p.on) {
+  if (k & 16 && p.on && !swimming) {
     p.vy = jumpSpeed
     p.on = false
   }
@@ -135,7 +226,7 @@ export function move(p, k, speed = 5.6) {
     if (!dx && !dz && wasOn) crateJump(p, p.vx, p.vz)
     else crateJump(p, dx, dz)
   }
-  const { deck: d, terrain } = maps[p.map ?? 'spillway']
+  const { deck: d, terrain, stairs } = arena
   const rise = Math.max(0.055, (Math.abs(p.vz) * dt * d.top) / (d.end - d.flat) + 1e-6)
   // Terrain uses the actual horizontal displacement, so a slow walk
   // cannot climb a steeper face than a sprint. Box ledges retain the same
@@ -144,26 +235,43 @@ export function move(p, k, speed = 5.6) {
   const canStep = p.y + (p.on ? rise : 0.001)
   const onSlope = hiking && Math.abs(p.y - ridgeHeight(p.x, p.z)) < 1e-6
   const grade = 0.62
-  const x = p.x + p.vx * dt,
-    z = p.z + p.vz * dt
-  const ledgeX = floor(x, p.z, p.map, p.y)
+  // A high drop can clear a low ship rail. Keep the entire collision
+  // cylinder in bounds even while airborne without adding an invisible
+  // bullet-stopping wall over the rail.
+  const maxX = arena.width / 2 - radius,
+    maxZ = arena.depth / 2 - radius
+  const x = Math.max(-maxX, Math.min(maxX, p.x + p.vx * dt)),
+    z = Math.max(-maxZ, Math.min(maxZ, p.z + p.vz * dt))
+  const step =
+    p.on &&
+    stairs.length &&
+    stairs.some(
+      (b) => Math.abs(b.y + b.h - p.y) <= 0.26001 && (overlap(x, z, b) || overlap(p.x, p.z, b)),
+    )
+  const limit = step ? p.y + 0.26001 : canStep
+  const ledgeX = floor(x, p.z, p.map, p.y, health)
   const limitX =
-    onSlope && ledgeX === ridgeHeight(x, p.z) ? p.y + grade * Math.abs(x - p.x) + 1e-6 : canStep
-  if (ledgeX <= limitX) p.x = x
+    onSlope && ledgeX === ridgeHeight(x, p.z) ? p.y + grade * Math.abs(x - p.x) + 1e-6 : limit
+  if (ledgeX <= limitX && fitsRise(p, x, p.z, ledgeX, health)) p.x = x
   else p.vx = edgeVelocity(p, ledgeX, p.vx, dx, speed)
-  const ledgeZ = floor(p.x, z, p.map, p.y)
+  const ledgeZ = floor(p.x, z, p.map, p.y, health)
   const limitZ =
     onSlope && ledgeZ === ridgeHeight(p.x, z)
       ? ridgeHeight(p.x, p.z) + grade * Math.abs(z - p.z) + 1e-6
-      : canStep
-  if (ledgeZ <= limitZ) p.z = z
+      : limit
+  if (ledgeZ <= limitZ && fitsRise(p, p.x, z, ledgeZ, health)) p.z = z
   else p.vz = edgeVelocity(p, ledgeZ, p.vz, dz, speed)
+  if (Math.abs(p.x) >= maxX && p.x * p.vx > 0) p.vx = 0
+  if (Math.abs(p.z) >= maxZ && p.z * p.vz > 0) p.vz = 0
   p.vy -= gravity * dt
   let nextHeight = p.y + p.vy * dt
   // Sweep up to the underside of a crossing after resolving horizontal
   // motion. A tall arc near a deck must end below it, even on a corner.
   if (p.vy > 0) {
-    for (const b of maps[p.map ?? 'spillway'].boxes) {
+    const obstacles = arena.obstacles ?? arena.boxes
+    for (let j = 0; j < obstacles.length; j++) {
+      if (j >= arena.boxes.length && health?.[j - arena.boxes.length] === 0) continue
+      const b = obstacles[j]
       const limit = b.y - bodyHeight
       if (limit < p.y - 1e-8 || limit > nextHeight || !overlap(p.x, p.z, b)) continue
       nextHeight = limit
@@ -171,8 +279,12 @@ export function move(p, k, speed = 5.6) {
     }
   }
   p.y = nextHeight
-  const h = floor(p.x, p.z, p.map, p.y)
-  const settle = hiking ? Math.max(rise, grade * Math.hypot(p.vx, p.vz) * dt + 1e-6) : rise
+  const h = floor(p.x, p.z, p.map, p.y, health)
+  const settle = step
+    ? 0.26001
+    : hiking
+      ? Math.max(rise, grade * Math.hypot(p.vx, p.vz) * dt + 1e-6)
+      : rise
   p.on = p.vy <= 0 && p.y <= h + (p.on ? settle : 0)
   // Shared body weight for the visible rig and the match pose. The feet
   // still meet the exact supporting plane, including the edge of a crate.
@@ -231,30 +343,32 @@ function headRay(o, d, center) {
 }
 export function trace(p, target, d = direction(p), boards, sniper = false) {
   const o = [p.x, p.y + eye, p.z]
-  const { boxes, sightBoxes, deck, terrain } = maps[p.map ?? 'spillway']
+  const { boxes, sightBoxes, deck, terrain, sea, boards: planks } = maps[p.map ?? 'spillway']
   const slope = deck.top / (deck.end - deck.flat)
   let wall = 100
   for (const b of sightBoxes ?? boxes) wall = Math.min(wall, ray(o, d, b))
-  let wood = Infinity, board, through = false
-  if (sightBoxes) {
+  let wood = Infinity,
+    board,
+    through = false
+  if (planks) {
     // A sniper can punch through just one occupied slat, never the frame
     // or the next slat on a grazing shot. Empty slots are ordinary air.
     let second = Infinity
-    for (let i = 0; i < vaultBoards.length; i++) {
+    for (let i = 0; i < planks.length; i++) {
       if (boards?.[i] === 0) continue
-      const t = ray(o, d, vaultBoards[i])
+      const t = ray(o, d, planks[i])
       if (t < wood) {
         second = wood
         wood = t
         board = i
       } else if (t > wood + 1e-7) second = Math.min(second, t)
     }
-    through = sniper && Math.abs(d[0]) >= 0.5 && wood < wall
+    through = sniper && wood < wall && Math.abs(d[planks[board].w > planks[board].d ? 2 : 0]) >= 0.5
     wall = Math.min(wall, through ? second : wood)
   }
   if (terrain) wall = ridgeTrace(o, d, wall)
   // Deck ramps are triangular prisms. Clip a ray against the two slopes and flat top.
-  else
+  else if (deck.top > 0)
     for (const s of [-1, 1]) {
       let lo = 0,
         hi = 100
@@ -275,7 +389,7 @@ export function trace(p, target, d = direction(p), boards, sniper = false) {
       }
       if (lo <= hi) wall = Math.min(wall, lo)
     }
-  if (d[1] < 0) wall = Math.min(wall, -o[1] / d[1])
+  if (d[1] < 0) wall = Math.min(wall, ((sea?.level ?? 0) - o[1]) / d[1])
   let body = Infinity,
     head = Infinity
   if (target) {

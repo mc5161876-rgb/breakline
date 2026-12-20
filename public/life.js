@@ -288,7 +288,8 @@ function flurries(group) {
 }
 
 export function life(group, map) {
-  if (map.id === 'solstice' || map.id === 'freighter') return passage(group, map)
+  if (map.id === 'oilrig' || map.id === 'solstice' || map.id === 'freighter')
+    return passage(group, map)
   if (map.id === 'noel') return snowfall(group)
   if (map.id === 'hollow' || map.id === 'blackout') {
     const manor = map.id === 'hollow'

@@ -7,13 +7,24 @@ import {
 } from './footsteps.js'
 import { ambience } from './sound-ambience.js'
 import { reflections } from './sound-spaces.js'
+import { blades } from './blade-catalog.js'
+import { bladePass, passesReady, hasPasses, panBlade } from './blade-pass.js'
+import { finaleSound } from './finale-sound.js'
+import { bladeSound } from './blade-sound.js'
 import { voiceFor, synthesize } from './sound-voices.js'
 
 const spasHandling = (name, style) => style === 'Spas' && (name === 'cycle' || name === 'reload')
-const canSuppress = (style) => style !== 'Spas' && style !== 'Deagle'
+const canSuppress = (style) => style !== 'Spas' && style !== 'Deagle' && style !== 'Tempest'
 
 function render(context, name, style, suppressed, variation) {
   const rate = context.sampleRate
+  const finish = finaleSound(rate, name)
+  if (finish || name === 'swing' || name === 'knife') {
+    const samples = finish || bladePass(rate, style, variation, name === 'knife')
+    const clip = context.createBuffer(1, samples.length, rate)
+    clip.copyToChannel(samples, 0)
+    return clip
+  }
   if (name === 'shot' || spasHandling(name, style)) {
     const samples = synthesize(rate, style, suppressed, variation, name)
     if (style === 'Spas') mixSpasDetail(samples, rate, name, variation)
@@ -22,7 +33,8 @@ function render(context, name, style, suppressed, variation) {
     clip.copyToChannel(samples, 0)
     return clip
   }
-  const samples = new Float32Array(rate * (name === 'inspectSpin' ? 5 : 1))
+  const blade = blades.find((b) => b.cue === name)
+  const samples = new Float32Array(rate * (blade ? 5 : 1))
   let length = 0
 
   function layer(at, duration, gain, attack, value) {
@@ -61,7 +73,67 @@ function render(context, name, style, suppressed, variation) {
     tone(at + 0.005, 0.105, 0.027 * gain, pitch * 1.86)
   }
 
-  if (name === 'impact-steel') {
+  if (name === 'splash') {
+    // Low entry slap, an outward sheet of spray, then a few air bubbles
+    // rising in pitch. Leave the long surf bed to the ambience mixer.
+    noise(0, 0.194, 0.81, 93, 1110, 0.007)
+    tone(0.007, 0.161, 0.091, 174, 61)
+    noise(0.012, 0.36, 0.79, 440, 4620, 0.041)
+    noise(0.095, 0.68, 0.55, 136, 1330, 0.079)
+    for (let i = 0; i < 21; i++) {
+      const t = i / 21
+      const at = 0.143 + 0.51 * t + Math.random() * 0.029
+      const pitch = 305 + Math.random() * 731
+      const size = 1 - 0.75 * t
+      tone(at, 0.076, 0.033 * size, pitch, pitch * 1.35)
+      noise(at + 0.009, 0.066, 0.11 * size, 1020, 6520)
+    }
+  } else if (name === 'shatter') {
+    // A short, low pop under the crack, then progressively smaller pieces
+    // rebounding off the sill. Keep the bright tail out of the next shot.
+    noise(0, 0.054, 0.94, 410, 6100)
+    tone(0.003, 0.072, 0.112, 267, 146)
+    noise(0.009, 0.137, 0.76, 1580, 9630, 0.005)
+    noise(0.034, 0.22, 0.39, 940, 7410, 0.03)
+    for (let i = 0; i < 25; i++) {
+      const size = 1 - i / 31
+      const at = 0.012 + 0.395 * (i / 25) ** 1.53 + Math.random() * 0.023
+      const pitch = 1320 + Math.random() * 2140 + 511 * (1 - size)
+      noise(at, 0.034, 0.36 * size, 2690, 10900)
+      tone(at, 0.079 + size * 0.038, 0.067 * size, pitch, pitch * 0.989)
+      tone(at + 0.002, 0.047, 0.032 * size, pitch * 1.64)
+    }
+    for (const [at, hz, level] of [
+      [0.075, 1423, 0.52],
+      [0.159, 1926, 0.83],
+      [0.22, 2724, 0.46],
+      [0.342, 2180, 0.39],
+      [0.418, 2482, 0.27],
+      [0.493, 3122, 0.18],
+    ]) {
+      noise(at, 0.032, 0.45 * level, 3300, 12500)
+      tone(at, 0.172, 0.069 * level, hz)
+      tone(at + 0.003, 0.113, 0.042 * level, hz * 1.81)
+      tone(at + 0.031, 0.096, 0.021 * level, hz * 1.09)
+    }
+  } else if (name === 'breach') {
+    // Initial fracture and two delayed splits, with a loose board tumbling
+    // against its frame. Short enough to preserve the next combat cue.
+    noise(0, 0.052, 0.79, 700, 6600)
+    noise(0.002, 0.147, 0.85, 80, 891)
+    tone(0.003, 0.15, 0.182, 273, 122)
+    for (const [at, frequency, gain] of [
+      [0.016, 610, 1],
+      [0.051, 411, 0.81],
+      [0.127, 295, 0.48],
+      [0.24, 339, 0.31],
+      [0.33, 224, 0.22],
+    ]) {
+      noise(at, 0.06, 0.69 * gain, 410, 3910)
+      tone(at + 0.002, 0.094, 0.106 * gain, frequency, frequency * 0.75)
+      noise(at + 0.008, 0.03, 0.49 * gain, 2300, 7440)
+    }
+  } else if (name === 'impact-steel') {
     // A small inharmonic scatter after the louder direct attack.
     noise(0.009, 0.041, 0.56, 1150, 6750)
     tone(0.011, 0.127, 0.057, 2409, 2228)
@@ -119,18 +191,9 @@ function render(context, name, style, suppressed, variation) {
   } else if (name === 'ready') {
     click(0, 630, 0.6)
     click(0.048, 980, 0.78)
-  } else if (name === 'knife') {
-    noise(0, 0.33, 0.65, 420, 3400, 0.055)
-    tone(0.056, 0.34, 0.057, 1180, 1540)
-    click(0.12, 1180, 0.36)
-  } else if (name === 'swing') {
-    noise(0.025, 0.34, 1.28, 130, 1150, 0.075)
-    noise(0.094, 0.25, 0.73, 540, 4300, 0.045)
-    tone(0.082, 0.21, 0.053, 320, 110)
   } else if (name.startsWith('inspect')) {
     // A quiet brush of fabric and brief contact accents at the pose changes.
     // Leave the held part of the animation silent.
-    const blade = name === 'inspectKnife' || name === 'inspectSpin'
     const compact = name === 'inspectHandgun'
     const softTap = (at, pitch, gain) => {
       noise(at, 0.033, 0.037 * gain, 630, 4350, 0.002)
@@ -140,20 +203,7 @@ function render(context, name, style, suppressed, variation) {
     noise(0.04, 0.22, blade ? 0.062 : 0.076, 180, 1750, 0.046)
     noise(0.079, 0.18, 0.031, 820, 3600, 0.036)
     if (blade) {
-      softTap(0.128, 1140, 0.67)
-      if (name === 'inspectSpin') {
-        noise(0.17, 0.32, 0.075, 190, 2240, 0.087)
-        noise(0.25, 0.18, 0.032, 1310, 5040, 0.051)
-        softTap(0.464, 1380, 1.06)
-        tone(0.47, 0.26, 0.004, 2050, 1900)
-        noise(0.52, 0.22, 0.035, 240, 1660, 0.033)
-        noise(3.87, 0.245, 0.043, 240, 1870, 0.068)
-        noise(4.029, 0.41, 0.095, 150, 1520, 0.09)
-        noise(4.12, 0.2, 0.047, 960, 3520, 0.04)
-        softTap(4.367, 1080, 1.12)
-        tone(4.368, 0.22, 0.005, 1610, 1320)
-        noise(4.412, 0.22, 0.044, 200, 1800, 0.032)
-      } else noise(0.54, 0.153, 0.036, 380, 2400, 0.026)
+      bladeSound(blade, softTap, tone, noise)
     } else {
       softTap(0.12, compact ? 735 : 510, compact ? 0.85 : 1)
       noise(0.42, 0.24, 0.047, 200, 1240, 0.04)
@@ -371,7 +421,7 @@ export function createSound(offlineContext) {
       }
       if (!offlineContext && context.state !== 'running') await context.resume()
       setAmbience(desiredMap)
-      await footstepsReady
+      await Promise.all([footstepsReady, passesReady])
       return !!offlineContext || context.state === 'running'
     } catch {
       return false
@@ -400,6 +450,7 @@ export function createSound(offlineContext) {
       rate = 1,
       offset = 0,
       preview = false,
+      reverse,
     } = {},
     when = 0,
   ) {
@@ -409,6 +460,14 @@ export function createSound(offlineContext) {
     if (inspect || (!pan && ['knife', 'equip', 'swing'].includes(name))) cancelInspect()
     let key = name,
       variation = 0
+    if ((name === 'noseHigh' || name === 'noseLow') && hasPasses()) key += '-foley'
+    if (name === 'knife' || name === 'swing') {
+      style = blades.find((b) => b.id === style)?.id ?? 'Knife'
+      key = name + style + (hasPasses() ? '-foley' : '-dry')
+      variation = variations.get(key) ?? 0
+      variations.set(key, (variation + 1) % (name === 'knife' ? 4 : 8))
+      key += variation
+    }
     if (name === 'shot' || spasHandling(name, style)) {
       style = voiceFor(style)
       suppressed = canSuppress(style) && suppressed
@@ -444,7 +503,10 @@ export function createSound(offlineContext) {
     const source = context.createBufferSource()
     source.buffer = takeClip ?? clips.get(key)
     if (foot && !takeClip) source.playbackRate.value = 0.98 + Math.random() * 0.04
-    if (!takeClip && name.startsWith('impact-'))
+    if (
+      !takeClip &&
+      (name.startsWith('impact-') || name === 'breach' || name === 'shatter' || name === 'splash')
+    )
       source.playbackRate.value = 0.915 + Math.random() * 0.17
     if (name === 'cycle' || name === 'reload' || name === 'ready') {
       // Distinct material pitch without affecting server timing or pose.
@@ -488,6 +550,18 @@ export function createSound(offlineContext) {
     if (context.createStereoPanner) {
       const direction = context.createStereoPanner()
       direction.pan.value = clamp(pan, -1)
+      // The local hand can cross the listener. Rival sounds must keep
+      // their real bearing, including when another player is straight ahead.
+      if (name === 'swing' && typeof reverse === 'boolean') {
+        panBlade(
+          direction.pan,
+          style,
+          reverse,
+          Math.max(context.currentTime, when),
+          source.playbackRate.value,
+          offset,
+        )
+      }
       level.connect(direction).connect(mix)
     } else level.connect(mix)
     if (inspect || preview) {

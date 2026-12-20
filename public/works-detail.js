@@ -1,5 +1,6 @@
 import * as T from './three.js'
 import { siding } from './maps.js'
+import { chase } from './spillway.js'
 
 // All dimensions in metres. These fixtures are baked into the scenery batches.
 const steel = 0x354751,
@@ -195,42 +196,6 @@ export function timberCrate({ box, local, label }, x, y, z, w, h, d) {
   }
 }
 
-export function freight(k, w, h, f, tint, side) {
-  const { box, add, label } = k
-  box(0, 0.33, f + 0.051, w, 0.66, 0.04, shadow)
-  box(0, 0.67, f + 0.063, w, 0.13, 0.057, steel)
-  box(0, 0.77, f + 0.063, w, 0.068, 0.057, ochre)
-  box(0, h - 0.29, f + 0.063, w, 0.078, 0.04, steel)
-  for (const s of both) {
-    if (!side) {
-      // End wall ribs and marker reflectors.
-      for (let i = 0; i < 4; i++)
-        box(s * (w / 2 - 0.24), 1.23 + i * 0.43, f + 0.077, 0.38, 0.07, 0.063, tint)
-      box(s * 0.98, 0.49, f + 0.089, 0.29, 0.19, 0.044, oxide)
-      box(s * 0.98, 0.49, f + 0.115, 0.2, 0.11, 0.018, paint)
-      continue
-    }
-    const x = s * (w / 2 - 1.27)
-    for (const u of [x - 0.61, x + 0.61]) {
-      for (const [size, offset, color] of [
-        [0.625, 0.08, zinc],
-        [0.56, 0.09, steel],
-        [0.25, 0.1, shadow],
-        [0.15, 0.11, zinc],
-      ])
-        add(disk, u, 0.32, f + offset, size, size, 1, color)
-    }
-    box(x, 0.36, f + 0.121, 1.22, 0.1, 0.03, steel)
-    for (let j = 0; j < 5; j++) box(x, 0.24 + j * 0.056, f + 0.143, 0.34, 0.022, 0.035, zinc)
-    box(x, 1.05, f + 0.065, 1.86, 0.18, 0.027, steel)
-    label(x, 1.05, f + 0.082, 1.54, 0.16, 'TARE 18 400 KG', paint)
-    for (let j = 0; j < 5; j++)
-      box(s * (w / 2 - 0.28), 1.19 + j * 0.42, f + 0.068, 0.43, 0.048, 0.05, zinc)
-    box(s * (w / 2 - 0.48), 1.95, f + 0.067, 0.045, 2.26, 0.049, zinc)
-    box(s * 0.86, 1.84, f + 0.115, 0.047, 2.53, 0.053, shadow)
-  }
-}
-
 export function shedFace({ box, label }, w, h, f, rail) {
   const x = w * 0.33
   for (const s of both) {
@@ -260,23 +225,32 @@ function gallery({ box }, x, y, z, w, color = ochre) {
 // the seaward side. The opposite deck looks out over the light station.
 function dockCrane({ box, pipe, add, local, label }) {
   const boom = 0xf7af2f
-  box(0, 1.4, 0, 9, 1.1, 4.7, 0x9a9993, 'cast')
-  for (const s of both) {
-    for (const end of both) {
-      pipe([s * 2.9, 1.9, end * 1.6], [s * 1.4, 6.9, end * 0.9], 0.34, steel)
-      pipe([s * 2.9, 1.9, end * 1.6], [-s * 1.4, 6.9, end * 0.9], 0.12, steel)
-    }
-    box(0, 2.3, s * 1.6, 6.8, 0.53, 0.59, boom)
+  // Turntable mounted directly above the playable west operator cabin.
+  add(drum, 0, 7.28, 0, 2.56, 0.26, 2.56, steel, 'steel')
+  for (let i = 0; i < 12; i++) {
+    const a = (i * Math.PI) / 6
+    box(Math.cos(a) * 1.17, 7.405, Math.sin(a) * 1.17, 0.085, 0.091, 0.085, zinc)
   }
-  add(drum, 0, 7, 0, 4.4, 0.9, 4.4, steel)
   box(-0.6, 7.65, 0, 6.9, 0.59, 4.4, boom)
   box(-2.15, 8.78, 0, 3.36, 1.81, 3.61, 0x45555b, 'steel')
   box(-2.15, 9.74, 0, 3.53, 0.16, 3.72, boom)
   for (let j = 0; j < 6; j++) box(-2.24, 8.27 + j * 0.151, 1.81, 2.29, 0.069, 0.1, zinc)
-  box(1.02, 8.09, 1.68, 2.42, 0.47, 1.34, boom)
-  box(1.02, 9, 1.68, 2.28, 1.4, 1.15, 0x254655)
-  for (let j = 0; j <= 3; j++) box(-0.11 + j * 0.75, 9, 2.27, 0.058, 1.51, 0.063, boom)
-  box(1.02, 9.84, 1.68, 2.51, 0.23, 1.49, boom)
+  // Twin cable drums with guide rails in place of the former sealed cab.
+  for (const s of both) {
+    for (let j = 0; j < 2; j++) {
+      const x = 0.11 + j * 0.66
+      add(drum, x, 8.36, s * 1.51, 0.62, 0.7, 0.62, steel, 'steel', 0, half)
+      for (const z of [1.18, 1.83])
+        add(drum, x, 8.36, s * z, 0.76, 0.07, 0.76, boom, 'steel', 0, half)
+      for (let u = 0; u < 7; u++)
+        add(drum, x, 8.36, s * (1.25 + u * 0.082), 0.626, 0.026, 0.626, zinc, 'steel', 0, half)
+      pipe([x, 8.59, s * 1.73], [-0.88, 13.88, s * 0.87], 0.031, shadow)
+    }
+    local(-2.5, 8.88, s * 1.89, s > 0 ? 0 : Math.PI, () => {
+      box(0, 0, 0, 1.62, 1.17, 0.1, steel, 'steel')
+      label(0, 0, 0.059, 1.38, 1.02, '07', paint)
+    })
+  }
   box(-2.81, 7.63, 2.23, 1.75, 0.48, 0.12, steel)
   label(-2.81, 7.63, 2.31, 1.5, 0.44, 'WHARF 7')
   for (const s of both) {
@@ -361,9 +335,145 @@ function tug({ box, pipe, add }) {
   box(-0.3, 9.19, 0, 0.052, 2.29, 0.05, steel)
 }
 
+function stationFittings(k) {
+  const { local, box, pipe, add, label } = k
+  // Backlit tide gauge and crane indicators sit on the desks. Nothing
+  // reaches into the ladder approach or the working window.
+  for (const side of both) {
+    const west = side === 1
+    const tint = west ? ochre : 0x39848b
+    local(0, 0, 0, west ? 0 : Math.PI, () => {
+      local(-12.76, 5.68, 0.9, half, () => {
+        for (const s of both) {
+          const x = s * 0.56
+          box(x, 0.106, 0, 0.478, 0.194, 0.33, shadow, 'steel')
+          box(x, 0.111, 0.171, 0.42, 0.161, 0.013, steel)
+          for (let j = 0; j < 2; j++) {
+            const cx = x + (j - 0.5) * 0.2
+            add(disk, cx, 0.113, 0.18, 0.147, 0.147, 1, paint)
+            const angle = (j ? 0.72 : -0.34) * s
+            box(
+              cx + Math.sin(angle) * 0.022,
+              0.113 + Math.cos(angle) * 0.022,
+              0.184,
+              0.013,
+              0.069,
+              0.006,
+              oxide,
+              'grain',
+              0,
+              0,
+              -angle,
+            )
+            add(disk, cx, 0.113, 0.19, 0.025, 0.025, 1, shadow)
+          }
+          pipe([s * 0.29, 0, 0.11], [s * 0.26, 0.18, 0.17], 0.02, zinc)
+          box(s * 0.26, 0.19, 0.17, 0.071, 0.057, 0.057, west ? oxide : shadow)
+        }
+        box(0, 0.25, -0.14, 0.425, 0.352, 0.122, shadow, 'steel')
+        box(0, 0.25, -0.073, 0.381, 0.303, 0.018, 0x133444)
+        label(0, 0.31, -0.06, 0.31, 0.127, west ? '14.7 T' : '+1.6 M', 0x8eebde)
+        for (let i = 0; i < 10; i++) {
+          const v = 0.026 + 0.067 * (west ? i / 10 : 0.5 + 0.5 * Math.sin(i * 0.8))
+          box(-0.153 + i * 0.034, 0.136 + v / 2, -0.056, 0.023, v, 0.009, i > 7 ? ochre : 0x6cd2bd)
+        }
+      })
+      // Footplates and over-door work lights frame both real entrances.
+      for (const dir of both) {
+        local(-11.61, 4.54, 0.9 + dir * 1.085, dir > 0 ? 0 : Math.PI, () => {
+          for (const i of [-2, -1, 0, 1, 2])
+            box(i * 0.193, 0.012, -0.232, 0.107, 0.015, 0.19, ochre, 'grain', 0.35)
+          box(0, 2.54, 0.169, 1.04, 0.176, 0.135, shadow)
+          box(0, 2.54, 0.242, 0.93, 0.095, 0.021, 0xffebb3)
+          for (const s of both) box(s * 0.659, 1.22, 0.056, 0.054, 2.43, 0.249, steel, 'steel')
+        })
+      }
+      if (!west) {
+        // VHF mast and anemometer above the gauge house.
+        add(drum, -11.5, 7.65, 0.9, 1.23, 0.3, 1.23, steel, 'steel')
+        pipe([-11.5, 7.6, 0.9], [-11.5, 11.73, 0.9], 0.073, paint)
+        pipe([-11.5, 11.37, 0.9], [-11.5, 11.72, 0.9], 0.076, oxide)
+        for (const s of both) {
+          pipe([-11.5, 10.43, 0.9], [-11.5, 10.43, 0.9 + s * 1.23], 0.04, steel)
+          box(-11.5, 10.43, 0.9 + s * 0.86, 0.44, 0.148, 0.58, paint)
+          box(-11.5, 10.43, 0.9 + s * 1.078, 0.47, 0.154, 0.124, oxide)
+          pipe([-11.5, 8.93, 0.9], [-11.5, 8.93, 0.9 + s * 0.86], 0.036, zinc)
+          pipe([-11.5, 8.7, 0.9 + s * 0.86], [-11.5, 9.56, 0.9 + s * 0.86], 0.058, steel)
+        }
+        for (const x of [-0.88, 0.88]) box(x - 11.5, 7.83, 0.9, 0.49, 0.66, 1.64, tint, 'steel')
+      }
+      // Rolled joints, lift points and inspection stripes make the whole
+      // pipe run legible from the cabin as well as under the crossover.
+      for (const x of [-6.38, -3.19, 0, 3.19, 6.38]) {
+        box(x, chase.top + 0.025, chase.z, 0.106, 0.054, chase.depth + 0.03, zinc, 'steel')
+        box(x, chase.bottom - 0.021, chase.z, 0.092, 0.045, chase.depth, steel, 'steel')
+      }
+      for (const s of both) {
+        box(0, chase.top + 0.017, chase.z + s * 0.85, 15.29, 0.042, 0.14, tint, 'steel')
+        box(0, chase.bottom - 0.021, chase.z + s * 0.85, 15.16, 0.046, 0.125, tint, 'steel')
+        const cx = s * 7.21
+        box(cx, 3.51, 9.596, 0.735, 1.692, 0.05, steel, 'steel')
+        for (const y of [2.84, 4.13]) {
+          box(cx, y, 9.621, 0.69, 0.168, 0.04, ochre)
+          for (let i = -2; i <= 2; i++)
+            box(cx + i * 0.124, y, 9.648, 0.06, 0.17, 0.011, shadow, 'grain', 0, 0, -0.36)
+        }
+        local(cx, 3.484, 9.625, 0, () => fan(k, 0, 0, 0.017, 0.63))
+        // Steel access panels on both outer faces of the return.
+        local(s * 7.652, 3.863, 7.482, s * half, () => {
+          box(0, 0, 0, 1.83, 1.21, 0.06, steel, 'steel')
+          for (let i = -3; i <= 3; i++)
+            box(0, i * 0.124, 0.041, 1.59, 0.053, 0.06, zinc, 'steel', 0, -0.35)
+          box(0, 0.67, 0, 1.88, 0.1, 0.13, tint)
+        })
+      }
+      for (const x of [-0.53, 1, 2.53, 4]) {
+        box(x, 2.84, 8.66, 0.107, 0.58, 0.17, steel)
+        box(x, 2.827, 8.76, 0.049, 0.502, 0.026, zinc)
+      }
+      // Conduits and service numbers break up the two overhead chases.
+      for (const s of both) {
+        local(
+          0,
+          (chase.bottom + chase.top) / 2,
+          chase.z + (s * chase.depth) / 2,
+          s > 0 ? 0 : Math.PI,
+          () => {
+            box(0, 0, 0.021, 15.22, 1.43, 0.047, steel, 'steel')
+            for (const y of [-0.46, 0.46]) {
+              const reach = s > 0 ? 6.79 : 7.46
+              pipe([-reach, y, 0.11], [reach, y, 0.11], 0.087, y > 0 ? zinc : tint, 'steel')
+              for (let i = -7; i <= 7; i += 2) box(i, y, 0.109, 0.092, 0.252, 0.218, shadow)
+            }
+            for (let j = -6; j <= 6; j += 3) {
+              box(j, 0, 0.084, 0.101, 1.413, 0.142, zinc, 'steel')
+              for (const y of [-0.64, 0.64]) box(j, y, 0.17, 0.056, 0.056, 0.02, shadow)
+            }
+            for (const v of [-4.45, 4.45]) {
+              box(v, 0, 0.07, 2.14, 0.532, 0.11, shadow)
+              label(v, 0, 0.132, 1.87, 0.4, v * s * side < 0 ? 'WEST  07' : 'EAST  02', paint)
+            }
+            box(0, 0, 0.16, 4.28, 0.614, 0.174, tint, 'steel')
+            label(
+              0,
+              0,
+              0.255,
+              3.7,
+              0.45,
+              west ? 'INTAKE    01' : 'OUTFLOW    02',
+              west ? shadow : paint,
+            )
+          },
+        )
+      }
+    })
+  }
+}
+
 export function port(k) {
   const { box, local, pipe, add } = k
-  local(-23.6, 0, -8, half, () => dockCrane(k))
+  local(-11.56, 0.35, 0.9, 0, () => dockCrane(k))
+  stationFittings(k)
   local(25, 0, 8, -half, () => tug(k))
   // Stacked gallery and lantern glazing on the solitary beacon.
   const cap = new T.ConeGeometry(0.5, 1, 28)
@@ -540,7 +650,7 @@ function cableway(k) {
   }
 }
 
-function clock({ add, box }, x, y, z) {
+export function clock({ add, box }, x, y, z) {
   for (const [size, offset, tint] of [
     [1.99, 0, shadow],
     [1.82, 0.025, paint],

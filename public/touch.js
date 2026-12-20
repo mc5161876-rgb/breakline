@@ -7,9 +7,11 @@ export function touchControls({ world, input, look, exit, change }) {
   const stick = find('stick')
   const tip = find('tip')
   const target = find('target')
+  const strike = find('melee')
   const held = new Map()
   const axes = new Set()
   let enabled = false
+  let menuTap
 
   // A tiny dead zone lets a thumb rest at centre. The dotted ring separates
   // walking and running. tan(22.5°) divides the plane into eight equal sectors.
@@ -63,6 +65,7 @@ export function touchControls({ world, input, look, exit, change }) {
   }
 
   function begin(e) {
+    menuTap = null
     if (root.hidden || e.pointerType !== 'touch') return
     const button = e.target.closest('[data-pad]')
     if (!button && e.target !== world) return
@@ -93,8 +96,29 @@ export function touchControls({ world, input, look, exit, change }) {
     surface.removeAttribute('data-down')
     if (key === 'move') move()
     else if (key === 'menu') {
-      if (e.type === 'pointerup') exit()
+      if (e.type === 'pointerup') {
+        menuTap = { x: e.clientX, y: e.clientY, until: performance.now() + 450 }
+        exit()
+      }
     } else if (key !== 'look') input(key, false)
+  }
+
+  // A browser can retarget the compatibility click to the newly exposed
+  // Loadout button after Menu's pointerup. Consume only this release.
+  // A fresh pointerdown clears the guard, even at the same coordinates.
+  function menuClick(e) {
+    const tap = menuTap
+    menuTap = null
+    if (
+      !tap ||
+      !e.detail ||
+      performance.now() > tap.until ||
+      Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 5 ||
+      !e.target.closest?.('#menu')
+    )
+      return
+    e.preventDefault()
+    e.stopImmediatePropagation()
   }
 
   function reset() {
@@ -110,6 +134,7 @@ export function touchControls({ world, input, look, exit, change }) {
     document.documentElement.toggleAttribute('data-touch', enabled)
     const listen = enabled ? 'addEventListener' : 'removeEventListener'
     window[listen]('pointerdown', begin)
+    window[listen]('click', menuClick, true)
     window[listen]('pointermove', drag)
     for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'])
       window[listen](event, finish)
@@ -140,7 +165,7 @@ export function touchControls({ world, input, look, exit, change }) {
     if (!enabled || !visible) {
       if (root.hidden) return
       reset()
-      root.hidden = target.hidden = true
+      root.hidden = target.hidden = strike.hidden = true
       return
     }
     root.hidden = false
@@ -152,7 +177,14 @@ export function touchControls({ world, input, look, exit, change }) {
     }
   }
 
-  function gear(name, knife, zoom, next, grenade, infected = false) {
+  function gear(name, knife, zoom, next, grenade, infected = false, emote) {
+    const dance = find('emote')
+    dance.hidden = !name || !!grenade || !emote
+    if (!dance.hidden) {
+      dance.textContent = emote.active ? 'Stop' : emote.name.length > 8 ? 'Dance' : emote.name
+      dance.setAttribute('aria-label', emote.name + ' emote')
+      dance.setAttribute('aria-pressed', String(emote.active))
+    }
     const swap = find('swap')
     swap.hidden = infected || !name || !!grenade?.until
     if (name) {
@@ -200,6 +232,14 @@ export function touchControls({ world, input, look, exit, change }) {
     show,
     gear,
     inventory,
+    breach(label) {
+      if (!enabled || root.hidden) return
+      if (strike.hidden !== !label) strike.hidden = !label
+      if (label && strike.lastElementChild.textContent !== label) {
+        strike.lastElementChild.textContent = label
+        strike.setAttribute('aria-label', label + ' with knife')
+      }
+    },
     reset,
   }
 }

@@ -2,11 +2,14 @@ import { dt } from './arena.js'
 import { equipped } from './duel.js'
 import {
   acousticSpace,
+  glassSounds,
+  timberBreach,
   movementSounds,
   spatial,
   playImpact,
   weaponHandling,
 } from './match-sound.js'
+import { swingStyle } from './blade-pass.js'
 import { createSound } from './sound.js'
 
 const sampleRate = 48000
@@ -42,6 +45,7 @@ async function mixReplay(frames, start, map, listenerSeat) {
     prevAt = (last.tick - start) * dt
     const listener = frame.players[listenerSeat]
     const space = acousticSpace(map, listener)
+    glassSounds(mix.play, map, listener, frame.boards, last.boards, at)
     for (const [i, raw] of frame.players.entries()) {
       const local = i === listenerSeat
       const p = equipped(raw),
@@ -74,7 +78,44 @@ async function mixReplay(frames, start, map, listenerSeat) {
       weaponHandling(mix.play, p, previous, location, at)
       if (local && (p.hp < previous.hp || p.armor < previous.armor)) mix.play('hurt', {}, at)
       if (local && p.armor > previous.armor) mix.play('armor', {}, at)
-      if (!local && p.swing > previous.swing) mix.play('swing', location, at)
+      const stroke = frame.strokes[i]
+      // Restore any trailing whoosh cut by the rolling replay window.
+      if (j === 1 && last.strokes[i]) {
+        const initial = last.strokes[i]
+        const when = (initial.start - start) * dt
+        if (when > -0.7)
+          mix.play(
+            'swing',
+            {
+              ...location,
+              style: initial.style ?? swingStyle(previous, last.appearance[i]),
+              reverse: local ? initial.reverse : undefined,
+              offset: Math.max(0, -when),
+            },
+            Math.max(0, when),
+          )
+      }
+      if (stroke && stroke.start !== last.strokes[i]?.start) {
+        const when = (stroke.start - start) * dt
+        mix.play(
+          'swing',
+          {
+            ...location,
+            style: swingStyle(p, appearance),
+            reverse: local ? stroke.reverse : undefined,
+            offset: Math.max(0, -when),
+          },
+          Math.max(0, when),
+        )
+      } else if (p.toss && !previous.toss) {
+        mix.play(
+          'swing',
+          { ...location, style: swingStyle(p, appearance), rate: 1.32, offset: 0.205 },
+          at,
+        )
+      }
+      if (timberBreach(map, p, previous)) mix.play('breach', location, at)
+      if (local && p.bladeHits > (previous.bladeHits ?? 0)) mix.play('hit', {}, at)
     }
   }
   return offline.startRendering()

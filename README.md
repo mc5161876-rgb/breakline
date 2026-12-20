@@ -1,29 +1,35 @@
-# Breakline
+# Breakline · 0.10.0
 
-## [Download Breakline](https://mc5161876-rgb.github.io/breakline/)
+## [Play in your browser](https://breakline-west.onrender.com/) · [Desktop downloads](https://mc5161876-rgb.github.io/breakline/)
 
-**Only the host needs the download.** If your friend is hosting, open their room link in desktop Chrome.
+Play from 1v1 to 4v4 with friends, practice solo or take on God Bot. You can start a browser match as a guest. Use a browser with WebGL 2. Desktop Chrome works best with a keyboard and mouse.
 
-1. Extract the whole ZIP. On Windows, right-click it and choose **Extract All**.
-2. Open **Play Breakline** in the new folder. Keep the launcher window open. Your browser will open a room automatically.
-3. Choose a team size and map before anyone joins. Click **Copy link** and send it privately to your friends. When the room is full, everyone clicks **Ready up**.
+**Try it now** · [Undertow swings](https://breakline-west.onrender.com/?map=solstice&watch&swing=Undertow) · [Undertow inspect](https://breakline-west.onrender.com/?map=solstice&watch&inspect=Undertow) · [Oil Rig tour](https://breakline-west.onrender.com/?map=oilrig&tour) · [Locker](https://breakline-west.onrender.com/?customize)
+
+1. Open the game. The shared server can take a minute to wake up.
+2. Choose a team size and arena. Click **Create room**, then **Copy link**. Send that link privately to your friends. If a friend is hosting, open their room link.
+3. Use **Locker** to equip a character, finishes and blades. When the room is full, everyone clicks **Ready up**.
 
 Players join Alpha and Bravo in turn, starting with the host on Alpha. Look for numbered markers above teammates. After an elimination you can follow a surviving teammate until the next round. First to five wins by default. Everyone can vote for a rematch.
 
-All fourteen arenas work at every size. Try these first.
+Filter the arena cards by **Best for 1v1** through **Best for 4v4**. A filter leaves your room size and selected map alone. Choose **All arenas** to see every option. All 15 maps support every team size.
 
-| Mode | Arenas |
+| Suggested teams | Arenas |
 | --- | --- |
-| 1v1 | Flare for the refinery tower, Mercato for tight alleys, Spillway for a quick duel |
-| 2v2 | Solstice for the yacht deck, Hollow for an abandoned mansion with raised library galleries, Canopy for greenhouse crossfire, Highline for rail lanes |
-| 3v3 | Noël for snowy market lanes, Blackout for hospital wards and operating rooms, Vault for bank corridors and a back route around the safe, Summit for the bridge |
-| 4v4 | Freighter for container lanes, Ridgeline for uneven hilltops and a low crossing, Breakwater for long port lanes |
+| 1v1 | Spillway, Mercato, Vault |
+| 2v2 | Highline, Canopy, Hollow, Solstice |
+| 3v3 | Summit, Flare, Blackout, Noël |
+| 4v4 | Breakwater, Ridgeline, Freighter, Oil Rig |
+
+Choose a map and open **Tour** to explore before starting a room. Use the arrows to visit each stop, or choose **Aerial** on outdoor maps to orbit, zoom and jump to a numbered viewpoint. In play, look up and move forward at a ladder. Back up at the landing to descend. **Space** lets go.
 
 After an elimination, the final shot plays out from your side of the fight. The recap shows the weapon, hit location and distance for gunfire. The next round starts on the same schedule. The final match recap can be skipped with Enter or Escape. System reduced-motion settings tone down the camera movement.
 
-**Updating?** After the match, stop the old launcher with **Game → Extras → Stop Online**. Extract the new download into a fresh folder and send a new room link.
+**Updating a download?** After the match, stop the old launcher with **Game → Extras → Stop Online**. Extract the new download into a fresh folder and send a new room link.
 
-## Host computer
+## Host from your computer
+
+Only the host needs a [download](https://mc5161876-rgb.github.io/breakline/). Extract the entire ZIP. On Windows, right-click it and choose **Extract All**. Open **Play Breakline** in the extracted folder to create a room. Keep the launcher window open.
 
 Use the Windows download for a Windows PC, including PCs with NVIDIA graphics. The Mac download works on both Apple silicon and Intel. The game uses WebGL 2 and requests high-performance graphics where available.
 
@@ -37,13 +43,28 @@ For a group, use **Game → Extras → Open Lobby** and choose **Copy lobby link
 
 ## Play solo
 
-Open **Game → Extras → Play Solo**. Choose **Free practice** for a stationary or moving dummy, or **God Bot** for one life against a fast opponent. In the challenge, beat the bot and survive within 45 seconds. God Bot carries a Gold Deagle. A red outline tracks God Bot through walls. Stripes mark the parts behind cover, where shots are blocked. Only the human player gets this view in the challenge. You can watch the final four seconds from either player's perspective.
+Use the browser lobby or open **Game → Extras → Play Solo** in a desktop download. Choose **Free practice** for a stationary or moving dummy, or **God Bot** for one life against a fast opponent. In the challenge, beat the bot and survive within 45 seconds. God Bot carries Tempest, a 24-round weapon that fires in quick pairs. Duck behind cover between volleys and use the reload to cross. A red outline tracks God Bot through walls. Stripes mark the parts behind cover, where shots are blocked. Only the human player gets this view in the challenge. You can watch the final four seconds from either player's perspective.
 
 ### SPAS-12
 
-Open **Loadout** with **B**, press **7**, then **Enter**. In play, **1** returns to your primary. The SPAS-12 holds eight shells and fires nine pellets per shot. Tap once per shot and allow 0.8 seconds for the pump. Body damage per pellet falls from 15 at 6 m to 4 at 21 m.
+Open **Loadout** with **B**, press **7**, then **Enter**. In play, **1** returns to your primary. The SPAS-12 holds eight shells and fires nine pellets per shot. Tap once per shot and allow 0.8 seconds for the pump. With a 3.85° spread at rest, each pellet deals 15 body damage through 3.5 m, falling to 5 at 10 m and 2 from 16 m onward.
 
 Press **R** to load one shell every half second. If you have a shell loaded, fire to interrupt. The shotgun has no silencer.
+
+### Customize your player
+
+Open **Locker** before you ready up. Both sides can equip their own look.
+
+- **Crew** has 30 character choices plus the original outfits. Try Tribe Member and switch between Ember, River, Dusk or no face paint. **Gear** changes the body, headgear, carrier, suit and gloves on the original outfits.
+- **Guns** lets you choose a different finish for each primary and the Glock. **Kits** stores three complete looks on this device. Choose **Save & equip** to use a look.
+- **Blades** has 11 choices. Try **Sabre** on **3** and **Undertow** on **6**. Choose **Inspect & swing** for an in-hand preview. Press **I** during play to inspect. With Undertow, the flourish belongs to the inspect. Each left click swings one blade and keeps both grips in your hands. The next swing uses the opposite hand. **Shear** is the unchained pair. Pause in first person and open **Camera → Compare blades** to see that same frame with another blade. This preview keeps your saved choices intact.
+- Open **Emotes** with **N** to preview and equip one of 134 moves. Press **G** to perform it. Move, attack or press **G** again to stop. At match end the winner celebrates, then the losing player gets the clown nose and two honks. Press **Enter** or **Esc** to skip.
+
+### Close combat
+
+Every blade has the same reach and timing. A clean strike deals 60 damage to an unarmored opponent within 1.8 m. Keep the target in reach through the cut. You can hold the attack or queue another click near the end of a swing.
+
+Aim at a breakable pane or a shutter and tap **V** to swing and switch back to your gun. With a blade already drawn, left-click. A hit shatters a whole glass pane or clears a vertical strip of boards. On touch, **Shatter** or **Breach** appears when you are close enough. Infected survivors use their guns to open a path.
 
 ### Infected
 
@@ -58,9 +79,9 @@ These rules follow [Activision’s Modern Warfare Infected guide](https://blog.a
 
 ### Vault and Hollow
 
-Look for the crossed boards over the two **Archive** windows in Vault. Three hits break one section. The SPAS-12 can land several pellets at once. A Ballista or DSR shot through one intact section breaks it and deals 65% body damage or 90% head damage. Glancing shots stop in the wood. Open gaps allow full damage. The surrounding masonry, spawn walls and vault door stay solid. New rounds restore the shutters.
+Look for the crossed boards over the two **Archive** windows in Vault. Three ordinary gun hits break one section. The SPAS-12 can land several pellets at once. A Ballista or DSR shot through one intact section breaks it and deals 65% body damage or 90% head damage. Glancing shots stop in the wood. Open gaps allow full damage. The surrounding masonry, spawn walls and vault door stay solid. New rounds restore the shutters.
 
-Hollow keeps its layout with aged wallpaper, woven runners, detailed book bindings and carved wood trim.
+In Hollow, climb to the organ loft or cross through the library galleries. Listen for footsteps on the wood beyond the runners.
 
 ### Rounds
 
@@ -81,8 +102,8 @@ Choose **Training** from the main menu. In an empty room, the host can open **Tr
 
 | Summit · 40 × 58 m | Breakwater · 44 × 64 m |
 | --- | --- |
-| ![Summit observatory](public/arena-summit.png) | ![Breakwater container port](public/arena-breakwater.png) |
-| Cross the high bridge to grab armor or flank underneath. | Take the elevated quays or cut between the container stacks for armor. |
+| ![Summit gondolas](public/arena-summit.png) | ![Breakwater container port](public/arena-breakwater.png) |
+| Take the cabin route above the armor bridge or flank through the underpass. | Climb onto the gantry from Customs or cut through Inspection to reach the yard. |
 
 | Flare | Canopy | Vault |
 | --- | --- | --- |
@@ -102,18 +123,16 @@ Hollow and Blackout feature animated horror scenes and unsettling sounds. Enable
 
 ### Capture the flag
 
-Select **Flare**, then turn on **Capture the flag** before inviting players. The standard elimination rules stay available when the switch is off. The flag replaces armor at the top of the central platform. Take a ramp or face the ladder, look up and hold W. Touch the flag and return to your own pad, **A** for Alpha or **B** for Bravo.
+Select **Flare**, then turn on **Capture the flag** before inviting players. The standard elimination rules stay available when the switch is off. The flag replaces armor on the service deck. The control room and the 14 m Crown are two levels above the objective. Take a ramp or face the ladder, look up and hold W. Touch the flag and return to your own pad, **A** for Alpha or **B** for Bravo.
 
 A capture wins the round. Eliminations drop the flag, and players respawn after three seconds. A dropped flag returns to the tower after ten seconds. If time runs out without a capture, neither team scores.
 
-### At sea and in the oilfield
+### At sea
 
-| Flare | Solstice | Freighter |
+| Oil Rig | Solstice | Freighter |
 | --- | --- | --- |
-| ![Derrick](public/arena-flare.png) | ![Yacht](public/arena-solstice.png) | ![Container ship](public/arena-freighter.png) |
-| Take a ramp or face a ladder, look up and hold W to climb to armor. | Run the teak promenades around the raised salon. | Cut between staggered stacks under the deck cranes. |
-
-Both ships travel through animated water. Players, shots and grenades use the same stable deck coordinates for everyone in the room.
+| ![Offshore processing platform with a crane and helipad](public/arena-oilrig.png) | ![Yacht with stepped decks](public/arena-solstice.png) | ![Container ship with deck cranes](public/arena-freighter.png) |
+| Swim to the launch, climb through the tank gallery or try the exposed walk out to the flare. Above the helipad, the crane offers a view back over the stack house. | Cross the spa to the atrium. Watch for a drop from the lounge or use the hatch at the helm. | Cross through the containers, scramble up the stacks or climb a crane from the deck. |
 
 ## Controls
 
@@ -125,6 +144,8 @@ Both ships travel through animated water. Players, shots and grenades use the sa
 | 4 · 5 | With Grenades enabled, equip a grenade. Aim and left-click to throw. Switch weapons to cancel. |
 | B · Enter | Open the loadout when available and confirm your selection. |
 | X · I | Toggle the silencer or inspect. |
+| V · Q | Quick melee or switch between your blade and primary. |
+| N · G | Browse emotes or perform the equipped move. |
 | P · T | Enter or leave solo practice and toggle dummy movement. |
 | Esc | Return to the menu. The round clock continues. |
 
@@ -132,18 +153,20 @@ Use **Keybinds** to change controls. If the pointer stays visible, click the gam
 
 ## Rejoin a match
 
-Keep the launcher running. If the game disconnects, wait for it to reconnect. If a tab closes, reopen the room link in the **same browser profile within 60 seconds**. The host can also reopen **Play Breakline**. All players can ready up again with the score intact. **Leave room** immediately releases the seat.
+If hosting from a download, keep the launcher running. If the game disconnects, wait for it to reconnect. If a tab closes, reopen the room link in the **same browser profile within 60 seconds**. The host can also reopen **Play Breakline**. All players can ready up again with the score intact. **Leave room** immediately releases the seat.
 
 ## Hosting and privacy
 
-Breakline uses [Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) for temporary play sessions. No game account, domain or payment is required. The relay handles the connection, and anyone with a complete link can open it. Treat invitations as private. Avoid posting them publicly. The address changes on a new hosting session.
+On the shared browser server, rooms and scores last for the session. Restarting the server ends active matches. Guests keep preferences in their browser. When the optional profile service is available, signed-in players can sync game preferences, including controls and their equipped look. The three saved kit slots stay on this device.
 
-The online host serves game resources and match traffic from a separate game process. Scores and rooms live in memory. To recognize a returning player after a tab closes, the online game uses a random cookie that expires after two hours. It only goes to that session’s game connection. If cookies are blocked, use the original tab to reconnect. Preferences stay in your browser. Replays and feedback files save to your device. A temporary lobby depends on its host computer and the relay service. A busy network, system sleep or a service interruption can end a session.
+The desktop host uses [Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) for temporary play sessions. No game account, domain or payment is required. The relay handles the connection, and anyone with a complete link can open it. Treat invitations as private. Avoid posting them publicly. The address changes on a new hosting session.
 
-The first online launch fetches the platform-specific [cloudflared 2026.12.0 release](https://github.com/cloudflare/cloudflared/releases/tag/2026.12.0) directly from GitHub. The game checks its SHA-256 before running it. The separate helper is distributed under [Apache 2.0](https://github.com/cloudflare/cloudflared/blob/2026.12.0/LICENSE). See [third-party credits](notices/THIRD-PARTY-NOTICES.md) for the game components. Playable ZIPs include the Node.js license.
+The online host serves game resources and match traffic from a separate game process. Scores and rooms live in memory. To recognize a returning player after a tab closes, the online game uses a random cookie that expires after two hours. It only goes to that session’s game connection. If cookies are blocked, use the original tab to reconnect. Replays and feedback files save to your device. A temporary lobby depends on its host computer and the relay service. A busy network, system sleep or a service interruption can end a session.
+
+The desktop launcher’s first online session fetches the platform-specific [cloudflared 2026.12.0 release](https://github.com/cloudflare/cloudflared/releases/tag/2026.12.0) directly from GitHub. The game checks its SHA-256 before running it. The separate helper is distributed under [Apache 2.0](https://github.com/cloudflare/cloudflared/blob/2026.12.0/LICENSE). See [third-party credits](notices/THIRD-PARTY-NOTICES.md) for the game components. Playable ZIPs include the Node.js license.
 
 ## Run from source
 
-With Node.js 26 and npm installed, run `npm ci`, then `npm start`. Open [the local game](http://127.0.0.1:4181/). Use `node online.js --open --host-room` to host a room, `npm run online` for a temporary internet lobby, `npm run stop:online` to stop it, or `npm run lan` for a trusted local network.
+With Node.js 26 and npm installed, run `npm ci`, then `npm start`. Open [the local game](http://127.0.0.1:4193/). Use `node online.js --open --host-room` to host a room, `npm run online` for a temporary internet lobby, `npm run stop:online` to stop it, or `npm run lan` for a trusted local network.
 
 Run `npm test` for the simulation and server tests. Install the browser for local integration tests with `npx playwright install chromium`. Then use `npm run playtest` for a match or `npm run review:online` to test two isolated rooms on loopback. Use `npm run review:host` for the automatic room and invitation flow. The browser tests mute audio. See the [build instructions](packaging/README.md) for desktop ZIPs.

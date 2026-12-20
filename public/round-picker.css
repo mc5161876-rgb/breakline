@@ -16,7 +16,7 @@
 }
 .pick-body {
   margin: auto;
-  width: min(100%, 1360px);
+  width: min(100%, 1480px);
 }
 #round-picker header,
 #round-picker footer {
@@ -111,7 +111,7 @@
   border-radius: 5px;
   text-align: left;
   background:
-    radial-gradient(ellipse 100% 47% at 52% 44%, var(--glow), transparent),
+    radial-gradient(ellipse 100% 40% at 52% 46%, var(--glow), transparent),
     linear-gradient(148deg, #304650, #203039 56%, #111e25);
   transition:
     border-color 0.12s,
@@ -139,6 +139,39 @@
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
+.pick-labels {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  column-gap: 7px;
+  text-shadow: 0 1px 3px #10212c;
+}
+.pick-finish {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #fff8d6;
+  font:
+    700 13px/1 Barlow,
+    sans-serif;
+  letter-spacing: 0.025em;
+  white-space: nowrap;
+}
+.pick-finish::before {
+  content: '';
+  width: 8px;
+  height: 10px;
+  background: linear-gradient(90deg, currentColor 35%, transparent 35% 55%, currentColor 55%);
+  transform: skewX(-20deg);
+}
+@media (min-width: 760px) {
+  .pick-labels {
+    flex-direction: column;
+    align-items: start;
+    row-gap: 1px;
+  }
+}
 .pick-type svg {
   flex: none;
   margin-left: auto;
@@ -155,15 +188,25 @@
   visibility: visible;
 }
 .pick-art {
+  position: relative;
   margin: clamp(5px, 1.2vh, 13px) -3%;
   height: min(9.6vw, 21vh, 142px);
 }
-.pick-art img {
+.pick-art img,
+.pick-art canvas {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
   filter: drop-shadow(0 10px 6px #07101680);
+}
+.pick-art:not([data-painted]) canvas,
+#round-picker .pick-art[data-painted] img {
+  visibility: hidden;
+}
+.pick-art canvas {
+  position: absolute;
+  inset: 0;
 }
 .pick-art img + img,
 #round-picker[data-quiet] [aria-pressed='true'] .pick-art img:first-child {
@@ -360,6 +403,22 @@
   padding: 4px 5px;
   margin-right: 2px;
 }
+@media (min-width: 1481px) {
+  #round-picker {
+    --pad: 12px;
+  }
+  .pick-type {
+    gap: 7px;
+    letter-spacing: 0.02em;
+  }
+  .pick-stats {
+    font-size: clamp(12px, 0.83vw, 14px);
+    gap: 6px;
+  }
+  .pick-stats span + span {
+    padding-left: 6px;
+  }
+}
 @media (max-width: 1480px) {
   #round-picker {
     padding-inline: 3vw;
@@ -554,6 +613,23 @@
   #round-picker footer button {
     min-height: 42px;
     padding: 6px 12px;
+  }
+}
+@media (min-width: 760px) and (max-width: 1023px) and (max-height: 629px) {
+  .pick-labels {
+    font-size: 12px;
+  }
+  #round-picker .pick-type kbd {
+    min-width: 17px;
+    padding: 2px;
+    font-size: 11px;
+  }
+  .pick-finish {
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+  .pick-finish::before {
+    display: none;
   }
 }
 @media (min-width: 480px) and (max-width: 759px) and (max-height: 629px) {
@@ -838,7 +914,7 @@
     position: absolute;
   }
   .pick-art {
-    height: clamp(22px, calc(15vh - 69px), 95px);
+    height: clamp(33px, calc(15vh - 69px), 95px);
   }
   .pick-play {
     display: none;
@@ -853,17 +929,28 @@
   #round-picker [data-pick] {
     padding-block: 3px;
   }
+  .pick-labels {
+    font-size: 12px;
+    column-gap: 4px;
+  }
+  .pick-finish {
+    font-size: 12px;
+  }
+  .pick-art {
+    margin-block: -2px -3px;
+  }
   #round-picker .pick-hit-details {
     display: none;
   }
 }
 @media (min-width: 480px) and (max-width: 759px) and (max-height: 340px) {
   #round-picker {
-    padding-block: 3px;
+    padding-block: 2px;
+    --space: 4px;
     --pad: 2px;
   }
 }
-@media (min-width: 480px) and (max-width: 759px) and (max-height: 700px) {
+@media (min-width: 480px) and (max-width: 849px) and (max-height: 700px) {
   .pick-play {
     display: none;
   }

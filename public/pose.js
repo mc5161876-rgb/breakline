@@ -1,3 +1,6 @@
+import { dancePose } from './dance-pose.js'
+import { griddy, isEmote } from './emotes.js'
+import { griddyPose } from './griddy-pose.js'
 import { bodyDip, flightWeight, absorption } from './gait.js'
 
 export const strideRate = 0.01247
@@ -35,6 +38,8 @@ export function cycleMotion(progress, reloadProgress = 1) {
 
 // Both browser and server use the same upper-body pose in metres and radians.
 export function torsoPose(p, phase = p.gait ?? 0) {
+  if (p.emote && isEmote(p.emote) && p.hp !== 0 && Number.isFinite(p.emoteTick))
+    return p.emote === griddy.id ? griddyPose(p) : dancePose(p)
   const { flowX: vx = p.vx ?? 0, flowZ: vz = p.vz ?? 0, yaw = 0 } = p
   const velocity = p.pace ?? Math.hypot(vx, vz)
   const speed = Math.min(1, velocity / 5.6)
@@ -84,7 +89,7 @@ export function torsoPose(p, phase = p.gait ?? 0) {
 // Shared center measured on both exported meshes. Apply the rig's YXZ rotation
 // about the Torso joint, then the player's facing, without a renderer on Node.
 export function headCenter(p) {
-  const { dip, lean, twist, roll } = torsoPose(p)
+  const { dip, lean, twist, roll, hip = 0, dance } = torsoPose(p)
   const pivot = 0.916
   const x = 0.026,
     y = 1.665 - pivot,
@@ -92,10 +97,22 @@ export function headCenter(p) {
   const side = x * Math.cos(roll) - y * Math.sin(roll)
   const up = x * Math.sin(roll) + y * Math.cos(roll)
   const depth = up * Math.sin(lean) + z * Math.cos(lean)
-  const yaw = (p.yaw ?? 0) + twist
+  const facing = (p.yaw ?? 0) + (dance?.spin ?? 0)
+  const forward = dance?.forward ?? 0
+  const yaw = facing + twist
   return {
-    x: p.x + side * Math.cos(yaw) + depth * Math.sin(yaw),
+    x:
+      p.x +
+      hip * Math.cos(facing) -
+      forward * Math.sin(facing) +
+      side * Math.cos(yaw) +
+      depth * Math.sin(yaw),
     y: p.y + pivot - dip + up * Math.cos(lean) - z * Math.sin(lean),
-    z: p.z - side * Math.sin(yaw) + depth * Math.cos(yaw),
+    z:
+      p.z -
+      hip * Math.sin(facing) -
+      forward * Math.cos(facing) -
+      side * Math.sin(yaw) +
+      depth * Math.cos(yaw),
   }
 }

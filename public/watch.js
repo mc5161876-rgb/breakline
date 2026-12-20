@@ -3,6 +3,12 @@ import { walkBit } from './gait.js'
 import { shotPulse } from './balance.js'
 import { dt, eye, spawn } from './arena.js'
 import { curvedMs } from './inspect.js'
+import { inspectMs } from './gestures.js'
+import { bladeCue, blades } from './blade-catalog.js'
+import { cosmetics } from './cosmetics.js'
+import { rigIndex, roleFor, roleName, sexes } from './wardrobe.js'
+import { wardrobeEditor } from './wardrobe-ui.js'
+import { rolePreview } from './role-preview.js'
 import { maps } from './maps.js'
 import { gearName } from './gear-names.js'
 import { characters, looks } from './loadout.js'
@@ -16,6 +22,8 @@ import {
   shotTicks,
   burstSize,
   stepPlayer,
+  strikeTick,
+  swingTicks,
 } from './duel.js'
 
 // Scripted inputs, measured in game ticks. Cache only the movement so changing
@@ -35,7 +43,13 @@ const actions = [
 ]
 const povJump = 179
 const inspect = { label: 'Inspect', start: 240, pose: 240 + 48 }
-const povLength = inspect.start + Math.ceil(curvedMs / (1000 * dt)) + 10
+const swingStart = inspect.start + Math.ceil(curvedMs / (dt * 1000)) + 10
+const swing = { label: 'Swing', start: swingStart, pose: swingStart + strikeTick }
+const strokes = Array.from({ length: 4 }, (_, i) => swingStart + i * swingTicks)
+const swingEnd = swingStart + strokes.length * swingTicks
+const gunStart = inspect.start + Math.ceil(inspectMs / (1000 * dt)) + 10
+const gunShoot = { label: 'Shoot', start: gunStart, pose: gunStart }
+const gunReload = { label: 'Reload', start: gunStart + (reload - shoot) }
 const povActions = [
   { label: 'Walk', start: 0, pose: 48 },
   { label: 'Run', start: 102, pose: 135 },
@@ -43,7 +57,7 @@ const povActions = [
   inspect,
 ]
 
-function movement(map, pov) {
+function movement(map, pov, blade) {
   const p = { ...spawn(0, map), yaw: pov ? -0.3 : Math.PI, pitch: pov ? -0.06 : 0, bloom: 0 }
   // Leave room for the forward stride and front camera on shorter maps.
   if (!pov) p.z = Math.min(p.z - 1.45, maps[map].depth / 2 - 4.8)
@@ -72,14 +86,22 @@ function movement(map, pov) {
       ]
   for (const [until, keys] of path) {
     while (frames.length < until) {
-      stepPlayer(p, keys | (frames.length === (pov ? povJump : jump) ? 16 : 0), config, pov)
+      stepPlayer(p, keys | (frames.length === (pov ? povJump : jump) ? 16 : 0), config, blade)
       frames.push({ ...p })
     }
   }
   return frames
 }
 
-function pose(frames, tick, seat, style) {
+// One tap for burst and pump/bolt weapons, a few deliberate handgun
+// shots and one short automatic burst. Leave time for recoil to settle.
+function shotLimit(style) {
+  if (isSniper(style) || style === 'Spas') return 1
+  if (style === 'Surge') return burstSize
+  return style === 'Cove' ? 3 : 6
+}
+
+function pose(frames, tick, seat, style, firstPerson) {
   const frame = Math.floor(tick)
   const p = { ...frames[Math.min(frame, frames.length - 1)], seat, hp: 100 }
   const next = frames[frame + 1]
@@ -90,18 +112,19 @@ function pose(frames, tick, seat, style) {
   if (!style) return p
   p.appearance = { style }
   p.cycleProgress = p.reloadProgress = 1
-  if (tick >= shoot && tick < reload) {
-    const since = tick - shoot
+  const since = tick - (firstPerson ? gunStart : shoot)
+  const loading = tick - (firstPerson ? gunReload.start : reload)
+  if (since >= 0 && loading < 0) {
     const gap = shotTicks(config, style)
-    const limit = style === 'Surge' ? burstSize : isSniper(style) || style === 'Spas' ? 1 : Infinity
-    const last = Math.min(limit - 1, Math.floor(since / gap)) * gap
+    p.shot = Math.min(shotLimit(style), 1 + Math.floor(since / gap))
+    const last = (p.shot - 1) * gap
     p.kick = shotPulse(style, (since - last) * dt * 1000)
     if (style === 'Spas') p.cycleProgress = Math.min(1, since / spasCycleTicks)
     if (isSniper(style)) p.cycleProgress = Math.min(1, since / cycleTicks)
   }
-  if (tick >= reload) {
+  if (loading >= 0) {
     const total = reloadTicks(config, style)
-    p.reloadProgress = Math.min(1, (tick - reload) / total)
+    p.reloadProgress = Math.min(1, loading / total)
     p.reloadTail = finishFraction(config, total)
   }
   return p
@@ -134,9 +157,9 @@ function camera(p, yaw, top, bottom) {
   }
 }
 
-export function characterPreview({ scene, sound, close }) {
+export function characterPreview({ scene, sound, close, equip }) {
   const query = new URLSearchParams(location.search)
-  let direct = query.has('watch') && query.has('inspect')
+  let direct = query.has('watch') && (query.has('inspect') || query.has('swing'))
   const root = document.createElement('section')
   root.id = 'watch-view'
   root.hidden = true
@@ -145,6 +168,7 @@ export function characterPreview({ scene, sound, close }) {
     <header>
       <div class="watch-heading">
         <div class="eyebrow">Scripted preview · Local</div>
+        <strong class="watch-guest" hidden></strong>
         <div role="group" aria-label="Character" class="watch-cast">
           ${characters.map((name) => `<button data-character="${name}">${name}</button>`).join('')}
         </div>
@@ -166,13 +190,27 @@ export function characterPreview({ scene, sound, close }) {
             <option value="0">Front</option>
             <option value="${-Math.PI / 2}">Side</option>
             <option value="pov">Karambit POV</option>
+            <option value="blade">Knife POV</option>
+            <option value="gun">Primary POV</option>
+            <option value="sidearm">Glock POV</option>
+            <optgroup label="Compare blades">
+              ${blades.map(({ id, name }) => `<option value="${id}">${name}</option>`).join('')}
+            </optgroup>
           </select>
         </label>
       </div>
-      <button id="watch-close" aria-keyshortcuts="Escape">Back <kbd>Esc</kbd></button>
+      <button id="watch-close" aria-keyshortcuts="Escape"><span>Back</span><kbd>Esc</kbd></button>
     </header>
     <footer>
-      <div class="watch-caption"><small></small><button id="watch-audio" type="button" aria-pressed="false">Enable sound</button><span></span></div>
+      <div class="watch-caption">
+        <small></small>
+        <b id="watch-stroke" hidden></b>
+        <label class="watch-tempo" hidden>Speed
+          <input id="watch-tempo" type="range" min=".25" max="1" step=".25" value="1">
+        </label>
+        <button id="watch-audio" type="button" aria-pressed="false">Enable sound</button>
+        <span></span>
+      </div>
       <div class="watch-player">
         <button id="watch-play"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
            <path d="M5 3h5v18H5zM14 3h5v18h-5z"/><path d="M6 3l15 9-15 9z"/>
@@ -190,6 +228,8 @@ export function characterPreview({ scene, sound, close }) {
   const audio = find('#watch-audio')
   const seek = find('#watch-seek')
   const speed = find('#watch-speed')
+  const tempo = find('#watch-tempo')
+  const stroke = find('#watch-stroke')
   const primary = find('#watch-primary')
   const view = find('#watch-camera')
   const repeat = find('#watch-repeat')
@@ -198,9 +238,36 @@ export function characterPreview({ scene, sound, close }) {
   const cast = [...root.querySelectorAll('[data-character]')]
   const header = find('header'),
     footer = find('footer')
-  let map, frames, seat, tick, paused, slow, current, top, bottom
-  let pov, timeline, duration, bodyTick, origin
+  let map, frames, seat, tick, paused, playbackRate, current, top, bottom
+  let pov, timeline, duration, bodyTick, origin, inspectLength
+  let draft, editor, customizing, focusAction
+  const firearm = () => view.value === 'gun' || view.value === 'sidearm'
+  const previewGun = () => (view.value === 'sidearm' ? 'Cove' : primary.value)
+  // A comparison belongs to this preview only. Keep both the equipped
+  // kit and any unsaved Locker draft intact, even when opening a link.
+  const trial = () => blades.find((blade) => blade.id === view.value)
+  const previewBlade = () => trial()?.id ?? (view.value === 'pov' ? draft.ring : draft.blade)
+  const wardrobe = () => {
+    const look = { ...draft.wardrobe, rig: characters[seat] }
+    if (look.role) look.sex = sexes[seat]
+    return look
+  }
+  function cameraLabels() {
+    const role = roleFor(draft.wardrobe)
+    const guest = find('.watch-guest')
+    find('.watch-cast').hidden = !!role?.guest
+    guest.hidden = !role?.guest
+    guest.textContent = role?.guest ? role.name : ''
+    cast.forEach((button, i) => (button.textContent = role ? sexes[i] : characters[i]))
+    find('[value="pov"]').textContent = draft.ring + ' POV'
+    find('[value="blade"]').textContent = draft.blade + ' POV'
+    find('[value="gun"]').textContent = gearName(primary.value) + ' POV'
+  }
   let dirty = true
+  const request = rolePreview(root, () => {
+    silence()
+    dirty = true
+  })
   let borrowed = false
   // Animate and score the preview from one playhead, including scrubs and
   // speed changes. Never queue a contact that happened while the tab was away.
@@ -208,8 +275,7 @@ export function characterPreview({ scene, sound, close }) {
     lastAudioTick,
     previous,
     audioLabel
-  const cue = (name, options) =>
-    sound.play(name, { ...options, preview: true, rate: slow ? 0.5 : 1 })
+  const cue = (name, options) => sound.play(name, { ...options, preview: true, rate: playbackRate })
   const steps = movementSounds(cue)
   function silence() {
     if (lastAudioTick !== undefined) sound.stopPreview()
@@ -242,7 +308,7 @@ export function characterPreview({ scene, sound, close }) {
     }
     labelSound()
   }
-  function score(p) {
+  function score(p, strokeAt, reverse) {
     if (!labelSound() || paused || document.hidden || !document.hasFocus()) {
       silence()
       return
@@ -250,7 +316,8 @@ export function characterPreview({ scene, sound, close }) {
     if (tick < lastAudioTick) silence()
     const before = lastAudioTick ?? tick - 0.0001
     const cross = (t) => before < t && tick >= t
-    const location = { space: acousticSpace(map, p), gain: pov ? 1 : 0.83, style: primary.value }
+    const style = previewGun()
+    const location = { space: acousticSpace(map, p), gain: pov ? 1 : 0.83, style }
     previous ??=
       tick < 1
         ? { ...p, x: p.x - p.vx * dt, z: p.z - p.vz * dt, gait: 0 }
@@ -258,28 +325,46 @@ export function characterPreview({ scene, sound, close }) {
           ? { ...frames[Math.floor(tick) - 1], hp: 100 }
           : p
     steps(0, p, previous, location, map, tick * dt * 1000)
-    if (pov) {
+    if (strokeAt !== undefined) {
+      // Resuming after a seek or rate change starts at the current sample.
+      // A late render only scores the last stroke it actually displayed.
+      const offset = (tick - strokeAt) * dt
+      if ((cross(strokeAt) || lastAudioTick === undefined) && tick < strokeAt + swingTicks)
+        cue('swing', {
+          ...location,
+          style: previewBlade(),
+          reverse,
+          offset,
+        })
+    } else if (pov && (!firearm() || tick < gunStart)) {
       const offset = (tick - inspect.start) * dt
       if (
         (cross(inspect.start) || lastAudioTick === undefined) &&
         offset >= 0 &&
-        offset < curvedMs * 0.001
+        offset < inspectLength * 0.001
       )
-        cue('inspectSpin', { ...location, offset })
+        cue(
+          firearm()
+            ? view.value === 'sidearm'
+              ? 'inspectHandgun'
+              : 'inspectGun'
+            : bladeCue(previewBlade()),
+          { ...location, offset },
+        )
     } else {
-      const style = primary.value,
-        gap = shotTicks(config, style)
-      const limit = style === 'Surge' ? burstSize : isSniper(style) || style === 'Spas' ? 1 : Infinity
-      const n = Math.floor((tick - shoot) / gap)
-      if (n >= 0 && n < limit && tick < reload && cross(shoot + n * gap))
-        cue('shot', { ...location, gain: 0.46 })
-      if (isSniper(style) && cross(shoot + cycleTicks * 0.34)) cue('cycle', location)
+      const first = pov ? gunStart : shoot
+      const loading = pov ? gunReload.start : reload
+      const gap = shotTicks(config, style)
+      const n = Math.floor((tick - first) / gap)
+      if (n >= 0 && n < shotLimit(style) && cross(first + n * gap))
+        cue('shot', { ...location, gain: 0.46, suppressed: p.lastSuppressed })
+      if (isSniper(style) && cross(first + cycleTicks * 0.34)) cue('cycle', location)
       if (style === 'Spas') {
-        if (cross(shoot + 9)) cue('cycle', location)
-        if (cross(reload + 9)) cue('reload', location)
+        if (cross(first + 9)) cue('cycle', location)
+        if (cross(loading + 9)) cue('reload', location)
       } else {
-        if (cross(reload)) cue('reload', location)
-        if (cross(reload + reloadTicks(config, style))) cue('ready', location)
+        if (cross(loading)) cue('reload', location)
+        if (cross(loading + reloadTicks(config, style))) cue('ready', location)
       }
     }
     lastAudioTick = tick
@@ -302,8 +387,13 @@ export function characterPreview({ scene, sound, close }) {
   resize.observe(footer)
 
   function select(i) {
-    seat = i
-    cast.forEach((button, j) => button.setAttribute('aria-pressed', i === j))
+    const role = roleFor(draft.wardrobe)
+    seat = role?.guest ? 0 : i
+    if (!root.hidden && !editor?.active) request.show(wardrobe())
+    find('.watch-heading .eyebrow').textContent = role
+      ? (role.guest ? 'Guest' : roleName(role, sexes[seat])) + ' · Preview'
+      : 'Scripted preview · Local'
+    cast.forEach((button, j) => button.setAttribute('aria-pressed', seat === j))
     dirty = true
   }
   function pause(value) {
@@ -315,42 +405,60 @@ export function characterPreview({ scene, sound, close }) {
   }
   function rate(value) {
     silence()
-    slow = value
-    speed.setAttribute('aria-pressed', slow)
-    speed.textContent = slow ? '0.5×' : '1×'
+    playbackRate = value
+    tempo.value = value
+    tempo.setAttribute('aria-valuetext', value + '×')
+    speed.setAttribute('aria-pressed', value !== 1)
+    speed.title = value === 1 ? 'Play at half speed' : 'Return to normal speed'
+    speed.textContent = value + '×'
+    dirty = true
   }
   function chapter(action) {
     silence()
-    const preview = action.start === reload && primary.value === 'Spas'
-      ? reload + Math.round(reloadTicks(config, primary.value) * 0.46)
+    if (focusAction && action !== focusAction) focusAction = null
+    const loading = action === gunReload || action.start === reload
+    const heldAt = view.value === 'sidearm' ? 0.55 : 0.46
+    const preview = loading
+      ? action.start + Math.round(reloadTicks(config, previewGun()) * heldAt)
       : action.pose
     tick = paused ? preview : action.start
     dirty = true
   }
-  function cameraMode(firstPerson) {
+  function cameraMode(firstPerson, opening = inspect) {
     silence()
+    focusAction = null
+    request.show(wardrobe())
     if (!firstPerson) restoreHands()
+    if (firstPerson && !pov) bodyTick = tick
     pov = firstPerson
     root.toggleAttribute('data-pov', pov)
+    root.toggleAttribute('data-firearm', pov && firearm())
     primary.parentElement.hidden = pov
     repeat.hidden = !pov
-    timeline = pov ? povActions : actions
-    duration = pov ? povLength : length
+    const melee = pov && !firearm()
+    tempo.parentElement.hidden = !melee
+    timeline = melee ? [...povActions, swing] : pov ? [...povActions, gunShoot, gunReload] : actions
+    inspectLength = firearm() ? inspectMs : curvedMs
+    duration = melee
+      ? swingEnd + Math.ceil(0.6 * swingTicks) // let the last follow-through settle before looping
+      : pov
+        ? gunReload.start + reloadTicks(config, previewGun()) + 14
+        : length
     seek.max = duration - 1
-    frames = movement(map, pov)
+    frames = movement(map, pov, pov && !firearm())
     current = null
     track.replaceChildren(
       ...timeline.map((action, i) => {
         const button = document.createElement('button')
         button.textContent = button.dataset.action = action.label
         button.style.flex = (timeline[i + 1]?.start ?? duration) - action.start
+        if (action === swing) button.title = 'Four alternating swings'
         button.onclick = () => chapter(action)
         return button
       }),
     )
     if (pov) {
-      bodyTick = tick
-      chapter(inspect)
+      chapter(opening)
     } else {
       tick = bodyTick
     }
@@ -367,40 +475,95 @@ export function characterPreview({ scene, sound, close }) {
     const rig = scene.view
     const saved = rig.status()
     const curved = rig.karambit
+    const swap = view.value === 'gun' && saved.style !== primary.value
     // Borrow the actual first-person rig just for this draw. Room events and
     // menu actions between frames must always see the player's own equipment.
     // Anchor the gesture to the playhead, including when scrubbing backwards.
     try {
+      rig.setWardrobe(wardrobe())
       rig.setSeat(p.seat)
-      rig.setKnife(true, -1000, true)
-      rig.inspect(origin + inspect.start * dt * 1000)
-      scene.render({ ...p, y: p.y + eye }, null, origin + ms, 0, null)
+      const sample = trial()
+      rig.setBlades(
+        sample && !sample.curved ? sample.id : draft.blade,
+        sample?.curved ? sample.id : draft.ring,
+        -1000,
+      )
+      if (swap) rig.select(primary.value, saved.suppressed)
+      rig.setKnife(!firearm(), -1000, sample?.curved ?? view.value === 'pov')
+      rig.setSidearm(view.value === 'sidearm', -1000)
+      // setKnife resets gesture state on each borrowed frame. Reconstruct
+      // the short combo in order so reverse cuts and follow-through use
+      // the same timing as play, even after seeking directly to cut four.
+      let strokeAt
+      if (current === swing) {
+        for (const at of strokes) {
+          if (at > tick) break
+          rig.swing(origin + at * dt * 1000)
+          strokeAt = at
+        }
+      } else if (current === inspect) rig.inspect(origin + inspect.start * dt * 1000)
+      if (firearm()) p.lastSuppressed = rig.status().suppressed
+      score(p, strokeAt, rig.swingReverse)
+      scene.render({ ...p, y: p.y + eye }, null, origin + ms, p.kick ?? 0, null)
     } finally {
-      rig.setSeat(characters.indexOf(saved.character))
+      rig.setWardrobe(saved.wardrobe)
+      rig.setSeat(saved.seat)
+      rig.setBlades(saved.blade, saved.ring, -1000)
+      if (swap) rig.select(saved.style, saved.suppressed)
       rig.setKnife(saved.knife, -1000, curved)
-      if (saved.sidearm) rig.setSidearm(true, -1000)
+      rig.setSidearm(saved.sidearm, -1000)
       borrowed = true
     }
   }
+  function preview(camera, style) {
+    editor.hide()
+    origin = performance.now() + 500
+    select(rigIndex(draft.wardrobe, scene.view.status().seat))
+    if (looks.includes(style)) primary.value = style
+    cameraLabels()
+    view.selectedIndex = 0
+    if (camera) view.value = camera
+    pause(matchMedia('(prefers-reduced-motion: reduce)').matches)
+    tick = bodyTick = paused ? actions[0].pose : 0
+    cameraMode(!!camera)
+    play.focus({ preventScroll: true })
+  }
+  function back() {
+    if (!customizing || editor.active) return close()
+    request.show(null)
+    silence()
+    restoreHands()
+    editor.resume()
+  }
   cast.forEach((button, i) => (button.onclick = () => select(i)))
-  find('#watch-close').onclick = close
+  find('#watch-close').onclick = back
   play.onclick = () => pause(!paused)
-  speed.onclick = () => rate(!slow)
+  speed.onclick = () => rate(playbackRate === 1 ? 0.5 : 1)
+  tempo.oninput = () => rate(tempo.valueAsNumber)
   repeat.onclick = () => {
     pause(false)
-    chapter(inspect)
+    chapter(current === swing || current === gunShoot || current === gunReload ? current : inspect)
   }
   primary.onchange = () => {
     silence()
+    cameraLabels()
     dirty = true
   }
   view.onchange = () => {
-    const firstPerson = view.value === 'pov'
-    if (firstPerson !== pov) cameraMode(firstPerson)
+    const firstPerson = Number.isNaN(Number(view.value))
+    // Both melee slots use the same timeline. Hold the exact frame and
+    // speed for side-by-side pose checks, including a paused backhand.
+    if (firstPerson && pov && !firearm() && timeline.includes(swing)) silence()
+    else if (firstPerson || firstPerson !== pov) cameraMode(firstPerson)
     dirty = true
   }
   seek.oninput = () => {
     tick = seek.valueAsNumber
+    if (
+      focusAction &&
+      (tick < focusAction.start || (focusAction === inspect && tick >= swingStart))
+    )
+      focusAction = null
     pause(true)
     dirty = true
   }
@@ -409,46 +572,88 @@ export function characterPreview({ scene, sound, close }) {
     get active() {
       return !root.hidden
     },
-    open(id, style) {
+    back,
+    open(id, style, customize = false) {
       map = id
+      customizing = customize
+      const saved = scene.view.status()
+      draft = cosmetics(saved)
       // Start past any in-flight equipment transition from the live room.
       origin = performance.now() + 500
       find('.watch-caption small').textContent = maps[map].name
       primary.value = looks.includes(style) ? style : 'Delta'
+      cameraLabels()
+      find('#watch-close span').textContent = customize ? 'Locker' : 'Back'
       view.selectedIndex = 0
-      if (direct) view.value = 'pov'
-      select(0)
-      rate(false)
+      if (direct && !customize) {
+        const name = (query.get('swing') ?? query.get('inspect') ?? '').toLowerCase()
+        view.value = blades.find((blade) => blade.id.toLowerCase() === name)?.id ?? 'pov'
+      }
+      select(rigIndex(draft.wardrobe, saved.seat))
+      rate(1)
       pause(matchMedia('(prefers-reduced-motion: reduce)').matches)
       tick = bodyTick = paused ? actions[0].pose : 0
       root.hidden = false
-      cameraMode(direct)
+      if (customize) {
+        editor ??= wardrobeEditor(root, { scene, preview, close, equip })
+        editor.open(draft, saved)
+        return
+      }
+      const opening = direct && query.has('swing') ? swing : inspect
+      cameraMode(direct, opening)
+      // A named blade link is a study of one action. Loop only that
+      // section until the viewer chooses another chapter or camera.
+      if (direct && trial()) focusAction = opening
       direct = false
       play.focus({ preventScroll: true })
     },
     hide() {
       silence()
+      request.show(null)
       restoreHands()
+      editor?.hide()
       root.hidden = true
     },
     render(elapsed) {
-      if (root.hidden || (paused && !dirty)) return
-      if (!paused && !dirty) tick = (tick + (elapsed / dt) * (slow ? 0.5 : 1)) % duration
+      if (editor?.active) return editor.render()
+      if (root.hidden || !request.ready || (paused && !dirty)) return
+      if (!paused && !dirty) {
+        const start = focusAction?.start ?? 0
+        const end = focusAction === inspect ? swingStart : duration
+        tick = start + ((tick - start + (elapsed / dt) * playbackRate) % (end - start))
+      }
       dirty = false
       const action = timeline.findLast((a) => tick >= a.start)
       if (action !== current) {
         current = action
+        repeat.title =
+          action === swing
+            ? 'Replay swings'
+            : action === gunShoot
+              ? 'Replay firing'
+              : action === gunReload
+                ? 'Replay reload'
+                : 'Replay inspection'
+        repeat.setAttribute('aria-label', repeat.title)
+        stroke.hidden = action !== swing
         Array.from(track.children).forEach((button, i) =>
           button.setAttribute('aria-current', timeline[i] === action),
         )
       }
       seek.value = Math.floor(tick)
-      seek.setAttribute('aria-valuetext', action.label + ', frame ' + seek.value)
+      let label = action.label
+      if (action === swing) {
+        const index = Math.min(strokes.length, 1 + Math.floor((tick - swingStart) / swingTicks))
+        label = 'Swing ' + index + ' of ' + strokes.length
+        if (stroke.textContent !== label) stroke.textContent = label
+      }
+      seek.setAttribute('aria-valuetext', label + ', frame ' + seek.value)
       clock.textContent = (tick * dt).toFixed(2) + ' / ' + (duration * dt).toFixed(2) + ' s'
-      const p = pose(frames, tick, seat, pov ? undefined : primary.value)
-      score(p)
+      const p = pose(frames, tick, seat, pov && !firearm() ? undefined : previewGun(), pov)
       if (pov) return renderPov(p, tick * dt * 1000)
+      score(p)
       p.preview = paused
+      p.appearance.wardrobe = wardrobe()
       scene.render(camera(p, +view.value, top, bottom), p, tick * dt * 1000, 0, null, true)
     },
   }

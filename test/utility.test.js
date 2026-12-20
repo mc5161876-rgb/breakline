@@ -142,7 +142,7 @@ test('arcs land on sloped terrain and stay in bounds even above the walls', () =
       }
     advance(h, Math.ceil(3 / dt))
     for (const item of h.effects) {
-      assert.ok(item.active && item.y >= -1e-6)
+      assert.ok(item.active && item.y >= (maps[map].sea?.level ?? 0) - 1e-6, map + ' at ' + item.y)
       assert.ok(Math.abs(item.x) <= maps[map].width / 2 && Math.abs(item.z) <= maps[map].depth / 2)
     }
   }

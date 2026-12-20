@@ -1,4 +1,5 @@
 import { observationWindows, operatingTheatre } from './ward-horror.js'
+import { wardSigns } from './blackout-signs.js'
 import * as T from './three.js'
 import { canvas, texture, seeded } from './land-surface.js'
 import { timberCrate } from './works-detail.js'
@@ -139,10 +140,11 @@ function partition(k, b) {
             3.18,
             0.114,
             3.35,
-            outward ? 'EMERGENCY' : z > 0 ? 'WARD   04' : 'WARD   06',
+            outward ? (z > 0 ? 'EMERGENCY' : 'QUARANTINE') : z > 0 ? 'WARD   04' : 'WARD   06',
             outward ? red : teal,
           )
-          for (const t of sides) emblem(k, t * 2.22, 3.18, 0.045, 0.68, outward ? alert : tile)
+          if (!outward || z > 0)
+            for (const t of sides) emblem(k, t * 2.22, 3.18, 0.045, 0.68, outward ? alert : tile)
           box(0, 3.63, 0.14, 1.2, 0.09, 0.14, outward ? alert : cold, 'far')
           // Folded evacuation bulletins and empty fire-hose cases.
           for (const t of sides) {
@@ -401,7 +403,7 @@ function room(k, map) {
   box(0, 5.31, 0, map.width, 0.12, map.depth, 0x646e68, 'cast')
   for (let z = -23; z <= 23; z++) box(0, 5.226, z, 36, 0.05, 0.035, black)
   for (let x = -17; x <= 17; x++) box(x, 5.23, 0, 0.037, 0.04, 48, black)
-  for (const x of [-12, 7.7, -7.7, 13]) {
+  for (const x of [-12, 7.7, -8.428, 13]) {
     pipe([x, 4.85, -24], [x, 4.85, 24], 0.102, 0x594643, 'steel')
     for (let z = -22; z < 24; z += 4) {
       box(x, 5.02, z, 0.062, 0.46, 0.055, black, 'steel')
@@ -412,10 +414,31 @@ function room(k, map) {
     const x = Math.floor(rand() * 34) - 16.5,
       z = Math.floor(rand() * 46) - 22.5
     box(x, 5.235, z, 0.964, 0.034, 0.963, black)
-    if (i % 3) box(x + 0.006, 4.89, z, 0.931, 0.048, 0.91, putty, 'cast', 0, 0.65, 0.067)
+    const aboveGallery = x >= -12 && x <= -6 && Math.abs(z) < 10
+    if (i % 3)
+      box(
+        x + 0.006,
+        aboveGallery ? 5.164 : 4.89,
+        z,
+        0.931,
+        0.048,
+        0.91,
+        putty,
+        'cast',
+        0,
+        aboveGallery ? 0.071 : 0.65,
+        0.067,
+      )
     else
-      for (const s of sides)
-        pipe([x + s * 0.15, 5.23, z], [x + 0.21 * s, 3.87 + rand(), z + 0.14], 0.017, black)
+      for (const s of sides) {
+        const end = 3.87 + rand()
+        pipe(
+          [x + s * 0.15, 5.23, z],
+          [x + 0.21 * s, aboveGallery ? 5.048 : end, z + 0.14],
+          0.017,
+          black,
+        )
+      }
   }
   box(13, 5.07, -3.4, 1.94, 0.16, 0.47, cold, 'far')
   // Power lines sag in the open lintels above player and crate headroom.
@@ -432,21 +455,7 @@ function room(k, map) {
           pipe(linePoint(i / 6), linePoint((i + 1) / 6), 0.024, j === 2 ? 0x572c20 : black)
       }
     }
-  for (const s of sides)
-    for (const a of [-6.03, 6.03, -13, 13]) {
-      local(a, 0, 12.7 * s, s > 0 ? 0 : pi, () => {
-        board(
-          k,
-          0,
-          3.35,
-          0.07,
-          2.39,
-          Math.abs(a) > 10 ? (a < 0 ? 'SURGERY' : 'MORGUE') : 'TRAUMA   +',
-          a > 10 ? red : teal,
-        )
-        for (const t of sides) pipe([t * 0.93, 3.66, 0.07], [t * 0.93, 5.25, 0.07], 0.022, chrome)
-      })
-    }
+  wardSigns(k)
   // A flat-line monitor under the stalled operating lamps.
   local(-17.99, 0, -1.52, half, () => {
     box(0, 2, 0.06, 3.2, 2, 0.115, black, 'steel')
@@ -467,6 +476,134 @@ function room(k, map) {
   surgicalLamp(k, -13, 3.75, -0.85)
 }
 
+// Both sides of the theatre fascia are visible. Directional warning bars
+// and grille blades keep the active windows distinct from solid wall bays.
+function gallery(k) {
+  const { box, add, pipe, local } = k
+  const warning = 0xefaa44
+  for (const s of sides) {
+    local(-6.21, 0, 0, s * half, () => {
+      const f = 0.134
+      for (const [a, b] of [
+        [-9.14, -2.72],
+        [-0.34, 9.14],
+      ])
+        box((-(a + b) * s) / 2, 2.648, f, b - a, 0.227, 0.058, teal, 'steel')
+      box(0, 5.061, f, 18.28, 0.11, 0.049, mint, 'steel')
+      for (const [lo, hi, sill, top] of [
+        [-7.7, -4.26, 3.28, 4.77],
+        [-2.72, -0.34, 2.53, 4.86],
+        [1.41, 4.92, 3.18, 4.77],
+        [6.01, 7.72, 3.36, 4.77],
+      ]) {
+        const x = (-(lo + hi) * s) / 2,
+          w = hi - lo
+        const tape = sill === 2.53
+        for (const t of sides)
+          box(
+            x + (t * (w + 0.062)) / 2,
+            (sill + top) / 2,
+            f,
+            0.071,
+            top - sill,
+            0.101,
+            black,
+            'steel',
+          )
+        box(x, top + 0.045, f, w + 0.14, 0.097, 0.108, teal, 'steel')
+        if (!tape) box(x, sill - 0.046, f, w + 0.14, 0.087, 0.146, chrome, 'steel')
+        else
+          for (let i = -4; i <= 4; i++)
+            box(
+              x + i * 0.234,
+              top + 0.042,
+              f + 0.066,
+              0.113,
+              0.084,
+              0.015,
+              warning,
+              'steel',
+              0,
+              0,
+              -0.54,
+            )
+      }
+      board(k, -0.536 * s, 4.28, 0.169, 1.53, 'SURGERY')
+      emblem(k, -0.536 * s, 3.51, 0.174, 0.552, teal)
+      for (const a of [-8.45, -3.5, 5.46, 8.45]) {
+        const x = -a * s
+        box(x, 4.03, 0.149, 0.741, 1.16, 0.053, teal, 'steel')
+        box(x, 4.03, 0.18, 0.676, 1.08, 0.032, black, 'steel')
+        for (let i = -5; i <= 5; i++)
+          box(x, 4.035 + i * 0.09, 0.203, 0.63, 0.049, 0.047, chrome, 'steel', 0, 0.48)
+        box(x, 3.17, 0.148, 0.573, 0.237, 0.057, black, 'steel')
+        for (let i = 0; i < 3; i++)
+          box(
+            x + (i - 1) * 0.147,
+            3.17,
+            0.188,
+            0.075,
+            0.125,
+            0.031,
+            i === 1 ? (a > 0 ? alert : cold) : putty,
+            i === 1 ? 'far' : 'steel',
+          )
+      }
+    })
+  }
+  // Filter cartridges and an extraction fan above each trauma entrance.
+  for (const s of sides) {
+    local(-6.05, 0, 12 * s, s > 0 ? pi : 0, () => {
+      box(0, 2.412, 0.31, 3.11, 0.284, 0.075, teal, 'steel')
+      for (let i = -5; i <= 5; i++)
+        box(i * 0.264, 2.414, 0.355, 0.143, 0.19, 0.027, warning, 'steel', 0, 0, -0.43)
+      box(0, 3.81, 0.319, 2.82, 1.88, 0.078, chrome, 'steel')
+      box(0, 3.81, 0.37, 2.69, 1.77, 0.052, black, 'steel')
+      for (const t of sides) {
+        const x = t * 0.67
+        add(hazardRing, x, 3.81, 0.41, 0.57, 0.57, 1, mint, 'steel')
+        for (let i = 0; i < 6; i++) {
+          const a = (i * pi) / 3
+          box(
+            x + Math.sin(a) * 0.237,
+            3.81 + Math.cos(a) * 0.237,
+            0.423,
+            0.142,
+            0.4,
+            0.036,
+            putty,
+            'steel',
+            0,
+            0.23,
+            -a + 0.26,
+          )
+        }
+        add(disc, x, 3.81, 0.464, 0.143, 0.086, 0.143, teal, 'steel', 0, half)
+        for (let i = -4; i <= 4; i++)
+          box(x + i * 0.132, 3.81, 0.525, 0.016, 1.58, 0.021, chrome, 'steel')
+      }
+      pipe([-1.4, 3.81, 0.557], [1.4, 3.81, 0.557], 0.019, chrome, 'steel')
+    })
+  }
+  // Under-deck work lights mark the lower route. No additional dynamic
+  // lights are needed, even when the whole gallery is in the camera frustum.
+  for (const z of [-8, -4, 0, 4, 8]) {
+    box(-7.35, 2.219, z, 1.64, 0.099, 0.32, black, 'steel')
+    box(-7.35, 2.163, z, 1.55, 0.024, 0.188, cold, 'far')
+  }
+  for (const [z, width] of [
+    [-7.08, 1.92],
+    [3.42, 2.8],
+  ]) {
+    local(-11.7, 2.53, z, -half, () => {
+      box(0, -0.137, 0.029, width, 0.168, 0.077, teal, 'steel')
+      for (const s of sides) box(s * (width / 2 - 0.24), -0.139, 0.075, 0.29, 0.064, 0.034, warning)
+      for (const s of sides)
+        pipe([s * 0.789, -0.25, -0.1], [s * 0.789, -0.025, -0.48], 0.031, chrome)
+    })
+  }
+}
+
 export function blackoutScenery(k, map, scene) {
   if (scene) {
     quarantine(scene)
@@ -474,6 +611,7 @@ export function blackoutScenery(k, map, scene) {
   }
   curtains(k)
   room(k, map)
+  gallery(k)
   operatingTheatre(k, scene)
   for (const b of map.boxes) {
     const { x, y, z, w, h, d, material: m } = b

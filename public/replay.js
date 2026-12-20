@@ -1,9 +1,11 @@
+import { applyCosmetics, cosmetics } from './cosmetics.js'
 import { dt, eye } from './arena.js'
 import { interpolateBody } from './jump.js'
 import { shotPulse } from './balance.js'
 import { cycleTicks, spasCycleTicks, equipped, finishFraction, swingTicks } from './duel.js'
 import { maps } from './maps.js'
 import { replaySound } from './replay-sound.js'
+import { recordStroke, activeStroke } from './replay-melee.js'
 
 const tickMs = dt * 1000
 const historyTicks = Math.round(4 / dt)
@@ -21,7 +23,11 @@ function pose(a, b, tick, seat, config) {
   p.reloadProgress = progress(p.reload, p.reloadTotal)
   p.reloadTail = finishFraction(config, p.reloadTotal)
   p.cycleProgress = progress(p.cycle, p.appearance?.style === 'Spas' ? spasCycleTicks : cycleTicks)
-  p.swingProgress = progress(p.swing, swingTicks)
+  p.stroke = activeStroke(a, b, tick, seat)
+  p.swingReverse = p.stroke?.reverse
+  p.swingProgress = p.stroke
+    ? Math.min(1, (tick - p.stroke.start) / swingTicks)
+    : progress(p.swing, swingTicks)
   const between = b.shots[seat] > a.tick && b.shots[seat] <= tick
   if (between) {
     p.shot = next.shot
@@ -292,17 +298,26 @@ export function challengeReplay({ scene, world, close }) {
 
   // A seek can skip several slot changes. Use the recorded item and
   // appearance even when the menu selection has changed since the match.
-  function foreground(player, now) {
-    const { style, suppressed } = player.appearance
+  function foreground(player) {
+    const { style = 'Delta', suppressed = false } = player.appearance ?? {}
     const current = view.status()
+    const kit = cosmetics(player.appearance)
+    if (
+      kit.blade !== current.blade ||
+      kit.ring !== current.ring ||
+      Object.keys(kit.wardrobe).length !== Object.keys(current.wardrobe).length ||
+      Object.keys(kit.wardrobe).some((key) => current.wardrobe[key] !== kit.wardrobe[key])
+    )
+      applyCosmetics(view, kit)
     if (current.style !== style || current.suppressed !== suppressed) view.select(style, suppressed)
     const knife = !!player.knife
     if (current.knife !== knife || (knife && current.karambit !== !!player.karambit))
       view.setKnife(knife, -1000, !!player.karambit)
     if (view.sidearm !== !!player.sidearm) view.setSidearm(!!player.sidearm, -1000)
     if (knife) {
-      view.cancelGesture()
-      if (player.swingProgress < 1) view.swing(now - player.swingProgress * swingTicks * tickMs)
+      const cut = player.stroke
+      if (cut) view.seekSwing(cut.start * tickMs, cut.reverse, cut.previous * tickMs)
+      else view.cancelGesture()
     }
   }
   function draw(delta) {
@@ -326,7 +341,7 @@ export function challengeReplay({ scene, world, close }) {
       yaw: player.yaw + lag('recoilYaw'),
       pitch: Math.min(1.5, player.pitch + lag('recoil')),
     }
-    foreground(player, tick * tickMs)
+    foreground(player)
     scene.render(
       camera,
       other,
@@ -526,6 +541,7 @@ export function challengeReplay({ scene, world, close }) {
     playing = false
     root.hidden = true
     view.setSeat(saved.seat)
+    applyCosmetics(view, saved)
     view.select(saved.style, saved.suppressed)
     // Explicitly restore false as well. The human replay can end in a
     // different slot from the player's post-match menu.
@@ -559,7 +575,8 @@ export function challengeReplay({ scene, world, close }) {
       // Capture the material while this arena is loaded. Both replay seats
       // hear the same point, with their own pan, cover and distance.
       const surfaces = players.map((p, i) => (events[i] === null ? null : scene.surface(p)))
-      frames.push({ tick, players, appearance, boards, armorSpot, shots, surfaces })
+      const strokes = players.map((p, i) => recordStroke(p, tick, prev?.strokes[i], appearance[i]))
+      frames.push({ tick, players, appearance, boards, armorSpot, shots, surfaces, strokes })
       // Keep the snapshot just before the cut for a fractional opening frame.
       while (frames.length > 1 && frames[1].tick < tick - historyTicks) frames.shift()
     }

@@ -4,7 +4,10 @@ export const groups = {
     ['fire', 'Fire / swing / throw', 'Mouse0', 'KeyJ'],
     ['zoom', 'Sniper zoom', 'Mouse2', 'KeyZ'],
     ['inspect', 'Inspect', 'KeyI'],
+    ['emote', 'Play or stop emote', 'KeyG'],
+    ['emoteMenu', 'Choose emote', 'KeyN'],
     ['reload', 'Reload', 'KeyR'],
+    ['melee', 'Quick melee', 'KeyV'],
     ['swap', 'Quick swap', 'KeyQ'],
     ['suppressor', 'Toggle silencer', 'KeyX'],
   ],
@@ -112,9 +115,11 @@ function load() {
         if (!data[id]) data[id] = pair.map((code) => (taken.has(code) ? null : code))
       }
     }
-    if (Array.isArray(data?.primary) && !Object.hasOwn(data, 'walk')) {
+    if (Array.isArray(data?.primary)) {
       const used = new Set(Object.values(data).flat())
-      data.walk = result.walk.map((key) => (used.has(key) ? null : key))
+      for (const id of ['walk', 'melee', 'emote', 'emoteMenu'])
+        if (!Object.hasOwn(data, id))
+          data[id] = result[id].map((key) => (used.has(key) ? null : key))
     }
     const seen = new Set()
     for (const id of Object.keys(result)) {

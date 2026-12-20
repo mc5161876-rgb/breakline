@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { move, spawn, trace, boxes, radius } from '../public/arena.js'
+import { move, spawn, trace, boxes, radius, bodyHeight } from '../public/arena.js'
 function walk(p, n, k = 1) {
   for (let j = 0; j < n; j++) move(p, k)
   return p
@@ -50,8 +50,9 @@ test('random traversal never penetrates a solid or leaves arena', () => {
     p.yaw = random() * Math.PI * 2
     walk(p, 30, random() < 0.3 ? 17 : 1)
     assert(Math.abs(p.x) <= 14 - radius && Math.abs(p.z) <= 19 - radius)
+    // Cabs and pipework can clear a runner, including the top of a jump.
     for (const b of boxes)
-      if (p.y < b.y + b.h)
+      if (p.y < b.y + b.h - 1e-7 && p.y + bodyHeight > b.y + 1e-7)
         assert(
           Math.hypot(
             Math.max(0, Math.abs(p.x - b.x) - b.w / 2),

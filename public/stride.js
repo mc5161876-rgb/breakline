@@ -1,3 +1,5 @@
+import { danceFoot } from './dance-pose.js'
+import { griddyFoot } from './griddy-pose.js'
 import { ease, footCurve } from './gait.js'
 
 const xAxis = { x: 1, y: 0, z: 0 },
@@ -10,6 +12,7 @@ export function rigLeg(T, body, side) {
   const thigh = body.getObjectByName(prefix + 'UpLeg')
   const shin = body.getObjectByName(prefix + 'Leg')
   const boot = body.getObjectByName(prefix + 'Foot')
+  const rig = !!body.getObjectByName('Flint')
   const heel = shin.position.clone().add(boot.position)
   const hip = thigh.position.clone()
   const thighLength = shin.position.length(),
@@ -42,6 +45,7 @@ export function rigLeg(T, body, side) {
       sin = Math.sin(yaw)
     const dt = now - last
     const follow =
+      !p.dance &&
       dt >= 0 &&
       (dt <= 115 || wasStill) &&
       p.phase >= before &&
@@ -52,7 +56,10 @@ export function rigLeg(T, body, side) {
     last = now
     before = p.phase
     const { across, forward, hip: weight, pivot, amount, tuck, grounded } = p
-    const { offset, height, pitch, planted } = footCurve(p, side)
+    const tap =
+      p.dance &&
+      (p.dance.values ? danceFoot : griddyFoot)(p.dance, side, hip.x + heel.x, hip.z + heel.z, rig)
+    const { offset = 0, height, pitch, planted } = tap || footCurve(p, side)
     // Narrow the running stance. A sideways step keeps its two tracks
     // offset in depth, so the returning shoe passes the supporting leg.
     const sideTravel = Math.abs(across)
@@ -103,6 +110,11 @@ export function rigLeg(T, body, side) {
       )
       direction += Math.max(-0.72, Math.min(0.72, diff)) * ease(0.02, 0.61, p.speed)
     }
+    if (tap) {
+      x = tap.x
+      z = tap.z
+      direction = tap.yaw
+    }
     lastAngle = yaw + direction
     const soleZ = z * cos - x * sin
     const slope = p.slope
@@ -123,11 +135,12 @@ export function rigLeg(T, body, side) {
     const soleHeight = hip.y + heel.y
     const lift = soleHeight * (Math.hypot(1, surface) - 1)
     const rise = Math.max(levelOfContact, recovery) + (0.17 - side * (0.035 + 0.054 * lead)) * tuck
-    const toe = pitch * amount - (side < 0 ? 0.31 : 0.46) * tuck
+    const toe = tap ? pitch : pitch * amount - (side < 0 ? 0.31 : 0.46) * tuck
     let clearance = Math.max(
       rise,
       (toe < 0 ? 0.205 : 0.094) * Math.abs(Math.sin(toe)) - soleHeight * (1 - Math.cos(toe)),
     )
+    if (tap) clearance = tap.height
     // The pelvis drops during the stride, then straightens in flight.
     const dip = p.dip
     target.set(
@@ -135,6 +148,15 @@ export function rigLeg(T, body, side) {
       heel.y + dip + clearance + grade + lift - rock,
       z - thigh.position.z,
     )
+    if (tap?.target) {
+      const [lateral, height, forward] = tap.target
+      const d = p.dance
+      center
+        .set(lateral - weight, height - 0.916 + dip, d.forward - forward)
+        .applyAxisAngle(xAxis, -d.rootPitch)
+      center.y += 0.916
+      target.lerp(center.sub(thigh.position), d.balance)
+    }
     // Stay a fraction short of a straight knee at full extension.
     const reach = thighLength + shinLength - 0.0016
     if (follow && grounded && target.lengthSq() > reach * reach && p.speed > 0.8) {
@@ -144,7 +166,8 @@ export function rigLeg(T, body, side) {
       target.y += lift
       clearance += lift
     }
-    if (target.lengthSq() > reach * reach) {
+    if (tap?.target) target.clampLength(Math.abs(thighLength - shinLength) + 0.001, reach)
+    else if (target.lengthSq() > reach * reach) {
       // Intersect the leg's reach sphere with the current support plane.
       // A horizontal clamp would push the downhill foot through the ramp.
       center.set(sin * surface, 1, -cos * surface)
@@ -174,7 +197,7 @@ export function rigLeg(T, body, side) {
     level.setFromAxisAngle(axis.set(cos, 0, sin), -Math.atan(surface))
     level.multiply(turn.setFromAxisAngle(yAxis, direction))
     boot.quaternion.multiply(level).multiply(turn.setFromAxisAngle(xAxis, toe))
-    pad.visible = grounded && clearance < 0.036
+    pad.visible = grounded && !tap?.target && clearance < 0.036
     pad.position.set(
       actualX - 0.05 * Math.sin(direction),
       0.009 + grade + surface * (lockZ - rootZ - soleZ - 0.05 * Math.cos(yaw + direction)),

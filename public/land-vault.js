@@ -1,4 +1,5 @@
 import * as T from './three.js'
+import { reserve } from './arena-posters.js'
 import { vaultFrame, vaultPanels } from './vault-panels.js'
 import { timberCrate } from './works-detail.js'
 
@@ -205,8 +206,24 @@ function furnishing({ box, label, local, add }, b) {
   }
 }
 
-function hall({ box, add, label, local }, map) {
+function hall({ box, add, label, local, poster }, map) {
   const { width, depth } = map
+  // Backlit brass frames in the vestibules and the safe-deposit wing.
+  for (const [x, z, angle] of [
+    [8.61, 11.576, 0],
+    [-8.9, -11.576, Math.PI],
+    [14.915, 0, -half],
+    [14.915, 9.78, -half],
+    [14.915, -9.78, -half],
+  ]) {
+    local(x, 3.06, z, angle, () => {
+      box(0, 0, 0, 1.84, 2.47, 0.077, iron, 'steel')
+      box(0, 0, 0.045, 1.79, 2.42, 0.045, brass, 'steel')
+      poster(0, 0, 0.07, 1.736, 2.364, reserve)
+      box(0, 1.286, 0.068, 1.51, 0.112, 0.195, brass, 'steel')
+      box(0, 1.226, 0.125, 1.4, 0.033, 0.079, lit, 'far')
+    })
+  }
   box(0, -0.075, 0, width, 0.15, depth, cream, 'slab')
   for (const s of sides) {
     // Colour and typography both identify the wing.

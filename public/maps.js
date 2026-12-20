@@ -1,6 +1,10 @@
+import { panelBoards, vaultBoards } from './vault-panels.js'
+import { pumpStations } from './spillway.js'
+import { highline } from './highline.js'
 import { ridgeline } from './ridgeline.js'
 import { vault } from './vault.js'
 import { noel } from './noel.js'
+import { oilrig } from './oilrig.js'
 import { solstice } from './solstice.js'
 import { freighter } from './freighter.js'
 import { hollow } from './hollow.js'
@@ -24,9 +28,7 @@ function layout(id, name, width, depth, deck, spawnX, spawnZ, dummyZ, build) {
   return { id, name, width, depth, boxes, deck, spawnX, spawnZ, dummyZ }
 }
 
-// A mirrored pair of sidings. Keep the freight cars, visible rails and
-// footstep materials aligned while leaving a run through the middle.
-export const siding = { center: 2.8, halfGauge: 0.72 }
+export { siding } from './highline.js'
 
 export const maps = {
   spillway: layout(
@@ -84,28 +86,7 @@ export const maps = {
       box(8.44, -1.85, 1.66, 1.17, 1.08, 'pale', top)
     },
   ),
-  highline: layout(
-    'highline',
-    'Highline',
-    34,
-    48,
-    { inner: 11.5, outer: 17, flat: 7, end: 16.5, top: 2.5 },
-    3,
-    20,
-    12,
-    (box, zone, s, top) => {
-      // Railcars run lengthwise. The centre gap opens onto two through tracks.
-      box(-siding.center, 5.1, 3.1, 7.8, 3.6, zone)
-      box(2.15, 14.2, 3.7, 2.4, 2.55, 'stone')
-      box(4.05, 1.95, 1.9, 1.9, 1.12, 'pale')
-      box(-8.95, 12.35, 3.3, 4.2, 2.9, zone)
-      box(8.45, 6.4, 1.8, 4.1, 1.05, 'pale')
-      box(9.8, -1, 3.4, 3.5, 3.15, 'stone')
-      box(12.7, 4.9, 2.4, 3.8, 2.6, 'stone', top)
-      box(15.95, -3.75, 2.1, 4.25, 1.15, 'pale', top)
-      box(12.35, 19.8, 3.6, 2.2, 2.75, zone)
-    },
-  ),
+  highline: highline(layout),
   summit: summit(layout),
   breakwater: breakwater(layout),
   flare: flare(layout),
@@ -117,10 +98,22 @@ export const maps = {
   noel: noel(),
   solstice: solstice(),
   freighter: freighter(),
+  oilrig: oilrig(),
+}
+
+// Static geometry is shared. Hit points are room-owned and never written
+// to a shared map, including during prediction, replay or a bot search.
+pumpStations(maps.spillway)
+maps.vault.boards = vaultBoards
+for (const map of Object.values(maps)) {
+  if (map.panels?.length) map.boards = panelBoards(map.panels)
+  map.stairs = map.boxes.filter((b) => b.step)
+  if (map.panels) map.obstacles = map.boxes.concat(map.boards)
 }
 
 // A contested pickup, collected only at the specified walking level.
 export const armorSpots = {
+  oilrig: { x: 0, y: 0, z: 0 },
   solstice: { x: 0, y: 0, z: 0 },
   freighter: { x: 0, y: 0, z: 0 },
   noel: { x: 0, y: 0, z: 0 },
@@ -132,7 +125,7 @@ export const armorSpots = {
   canopy: { x: 0, y: 0, z: 0 },
   summit: { x: 0, y: maps.summit.deck.top, z: 0 },
   breakwater: { x: 0, y: 0, z: 0 },
-  spillway: { x: 3.22, y: 0, z: 0 },
+  spillway: { x: 3.24, y: 0, z: -0.85 },
   mercato: { x: 0, y: maps.mercato.deck.top, z: 0 },
   highline: { x: 0, y: 0, z: 0 },
 }

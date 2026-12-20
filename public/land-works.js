@@ -1,10 +1,10 @@
+import { railDetails } from './highline-art.js'
 import * as T from './three.js'
 import {
   pumpFace,
   pumpLid,
   vault,
   timberCrate,
-  freight,
   shedFace,
   port,
   controlRoom,
@@ -117,14 +117,12 @@ export function worksScenery(k, map, pilot, scene) {
     box(x, y + h / 2, z, w, h, d, tint, painted ? 'steel' : 'cast')
     box(x, y + 0.075, z, w + 0.025, 0.15, d + 0.025, iron)
     box(x, y + h - 0.045, z, w + 0.034, 0.088, d + 0.034, painted ? tint : 0xe2dacb)
-    const car = rail && d > 7
     for (let i = 0; i < 4; i++) {
       const width = i % 2 ? d : w,
         depth = i % 2 ? w : d
       local(x, y, z, i * half, () => {
         const face = depth / 2
         if (painted && !rail) pumpFace(k, width, h, face, i % 2 === 0, tint)
-        if (car) freight(k, width, h, face, tint, i % 2 === 1)
         if (painted || rail) {
           for (const s of [-1, 1]) {
             const u = s * (width / 2 - 0.08)
@@ -135,22 +133,7 @@ export function worksScenery(k, map, pilot, scene) {
             for (let u = -width / 2 + 0.28; u < width / 2 - 0.16; u += 0.36)
               box(u, h / 2, face + 0.012, 0.085, h - 0.28, 0.036, tint)
             box(0, h - 0.2, face + 0.04, width, 0.075, 0.06, cream)
-            if (!car) box(0, 0.32, face + 0.04, width, 0.17, 0.06, amber)
-            if (car && i % 2) {
-              box(0, 1.83, face + 0.05, 2.35, 2.85, 0.055, iron)
-              box(0, 1.83, face + 0.085, 2.16, 2.68, 0.036, tint, 'steel')
-              for (const s of [-1, 1]) {
-                box(s * 0.95, 1.8, face + 0.12, 0.043, 2.64, 0.048, silver)
-                if (s === 1) label(s * 2.42, 2.25, face + 0.041, 1.62, 1.65, id)
-                else {
-                  box(-2.48, 1.95, face + 0.052, 1.73, 0.77, 0.042, cream)
-                  label(-2.48, 1.95, face + 0.079, 1.5, 0.63, 'H–741', iron)
-                }
-                box(s * 0.95, 1, face + 0.15, 0.37, 0.095, 0.041, iron)
-              }
-              label(0, 1.93, face + 0.111, 1.56, 0.51, 'FREIGHT')
-              return
-            }
+            box(0, 0.32, face + 0.04, width, 0.17, 0.06, amber)
           }
         }
         if (painted && width > 1.9) {
@@ -202,8 +185,10 @@ export function worksScenery(k, map, pilot, scene) {
       })
     }
   }
-  if (rail) station(k)
-  else coast(k)
+  if (rail) {
+    station(k)
+    railDetails(k)
+  } else coast(k)
 }
 
 function coast(k) {
@@ -305,7 +290,21 @@ function station(k) {
           label(0, 7.7, z + 0.12, 5.2, 1.45, 'HIGHLINE')
         }
       }
-      for (const x of [5.65, 6.65]) pipe([x, 7.7, -27], [x, 7.7, 27], 0.034, iron)
+      // Lift the cables clear of heads over the playable signal bridge.
+      // Short cantilevers on the signal cabin take the raised span.
+      for (const end of [-1, 1]) {
+        const z = end * 2.29
+        box(4.55, 9.36, z, 0.16, 1.32, 0.16, iron)
+        pipe([4.55, 8.88, z], [6.19, 10.01, z], 0.059, silver)
+        box(5.76, 10.01, z, 2.59, 0.12, 0.134, iron)
+        for (const x of [5.65, 6.65]) {
+          box(x, 9.85, z, 0.102, 0.35, 0.113, silver)
+          for (let i = 0; i < 3; i++) box(x, 9.742 + i * 0.072, z, 0.215, 0.034, 0.189, iron)
+          pipe([x, 7.72, 27 * end], [x, 7.72, 10 * end], 0.034, iron)
+          pipe([x, 7.72, 10 * end], [x, 9.69, z], 0.034, iron)
+          pipe([x, 9.69, z], [x, 9.56, 0], 0.034, iron)
+        }
+      }
       // Signal cabin, pitched eaves and glazed upper storey.
       box(-9, 4, -28, 9.4, 8, 6, 0x936144, 'oak')
       box(-9, 8.2, -28, 10.3, 2.65, 6.5, 0x304b58)

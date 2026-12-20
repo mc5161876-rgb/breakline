@@ -1,4 +1,5 @@
 import * as T from './three.js'
+import { orchids } from './arena-posters.js'
 import { timberCrate } from './works-detail.js'
 import { seeded } from './land-surface.js'
 
@@ -18,7 +19,7 @@ const ring = new T.RingGeometry(0.95, 1, 56)
 
 // Fold both sides of a leaf down from a curved midrib. Each palm leaflet
 // droops from a different point on that arc, leaving real slots for sunlight.
-function blade(palm) {
+function blade(palm, skyline = false) {
   const positions = [],
     indices = []
   const count = palm ? 11 : 4
@@ -31,7 +32,8 @@ function blade(palm) {
         point(t + (palm ? 0.15 : 0), s * (0.009 + 0.2 * Math.sin(Math.PI * t) ** 0.67))
       const start = positions.length / 3
       const verts = [point(a, 0), point(b, 0), tip(b), tip(palm ? a + 0.018 : a)]
-      for (let face = 0; face < 2; face++) {
+      // Distant leaves share one non-shadowing batch with the skyline.
+      for (let face = 0; face < (skyline ? 2 : 1); face++) {
         positions.push(...verts.flat())
         const j = start + 4 * face
         indices.push(
@@ -47,6 +49,7 @@ function blade(palm) {
   return g
 }
 const leaf = blade(false),
+  distant = blade(false, true),
   frond = blade(true)
 function garden(k) {
   const { add, pipe } = k,
@@ -65,7 +68,7 @@ function garden(k) {
         l,
         l,
         green(),
-        'grain',
+        'foliage',
         turn + i * 2.4,
         rand() * 0.28,
         -0.18 + rand() * 1.2,
@@ -87,7 +90,7 @@ function garden(k) {
         l,
         l,
         green(),
-        'grain',
+        'foliage',
         i * 2.4,
         rand() * 0.35,
         -0.62 + 0.126 * i,
@@ -107,7 +110,7 @@ function garden(k) {
         0.17,
         0.2,
         i < 2 ? 0xffad13 : 0xff4221,
-        'grain',
+        'foliage',
         s * 1.4,
         0,
         0.83,
@@ -185,7 +188,7 @@ function forest({ add }, span) {
     for (let i = 0; i < 11; i++) {
       const scale = 2 + rand() * 1.5
       add(
-        leaf,
+        distant,
         x + rand() * 6 - 3,
         y + rand() * 0.72,
         z + 4,
@@ -230,7 +233,7 @@ function border(k, g, span, h, side, warm) {
           width,
           width * 1.6,
           greens[Math.floor(rand() * greens.length)],
-          'grain',
+          'foliage',
           -0.43,
           0.16,
           -1.5 + (j % 2) * 0.88,
@@ -244,7 +247,7 @@ function border(k, g, span, h, side, warm) {
           width,
           width * 1.6,
           greens[Math.floor(rand() * greens.length)],
-          'grain',
+          'foliage',
           Math.PI + 0.43,
           0.16,
           -0.74 - (j % 2) * 0.57,
@@ -378,9 +381,336 @@ function room(k, b) {
     })
 }
 
+const seedPod = new T.IcosahedronGeometry(1, 0)
+const lamplight = new T.Color(2.3, 1.94, 0.88)
+
+// Clusters of lobed leaves on split branches. Keep the fork and the hanging
+// root tips overhead so nothing crosses an eye line on the high walk.
+function kapok(k, g, id) {
+  const { box, local, add, pipe, label } = k
+  const { shrub, orchid, rand } = g
+  const bark = [0x593c2b, 0x674832, 0x7b5140]
+  const gold = 0xfdcc61
+  const point = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r]
+  local(3.07, 0, 3.06, 0, () => {
+    // The rectangular core remains the physical trunk. Braided cambium
+    // follows its perimeter nearly flush except where the roots spread.
+    for (let i = 0; i < 24; i++) {
+      const a = (i * Math.PI) / 12
+      const edge = 1 / Math.max(Math.abs(Math.cos(a)) / 0.759, Math.abs(Math.sin(a)) / 0.548)
+      const elbow = point(a, edge, 1.8 + rand() * 0.76)
+      pipe(point(a, 1.03 + rand() * 0.17, 1.06), elbow, 0.11, bark[i % 3], 'oak')
+      const bend = point(a + 0.025, edge, 5.3 + rand())
+      const tip = point(a - 0.036, edge, 9.7 + rand() * 0.64)
+      pipe(elbow, bend, 0.087, bark[(i + 1) % 3], 'oak')
+      pipe(bend, tip, 0.093, bark[i % 3], 'oak')
+      if (i % 3 === 1) {
+        shrub(1.04 * Math.cos(a), 1.035, 1.03 * Math.sin(a), 0.32, 6)
+        orchid(0.91 * Math.cos(a + 0.3), 1.02, 0.92 * Math.sin(a + 0.3), 0.58)
+      }
+    }
+    for (let i = 0; i < 9; i++) {
+      const a = 2.4 * i
+      const root = point(a, 0.38, 8.91 + rand() * 0.53)
+      const bend = point(a, 1.36 + rand() * 0.42, 9.61 + rand() * 0.78)
+      pipe(root, bend, 0.23, bark[1], 'oak')
+      for (const s of sides) {
+        const angle = a + s * (0.17 + rand() * 0.22)
+        const [x, y, z] = point(angle, 2.36 + rand() * 1.7, 10.37 + rand() * 1.03)
+        pipe(bend, [x, y, z], 0.126, bark[0], 'oak')
+        add(
+          crown,
+          x,
+          y + 0.24,
+          z,
+          0.76 + rand() * 0.45,
+          0.33,
+          0.84,
+          greens[(i + (s > 0 ? 2 : 0)) % 6],
+          'grain',
+          a,
+        )
+        shrub(x, y + 0.02, z, 1.76, 7)
+        for (let j = 0; j < 3; j++)
+          add(
+            leaf,
+            x,
+            y + 0.01,
+            z,
+            1.33 + rand() * 0.72,
+            0.88,
+            1.9,
+            greens[(i + j) % 7],
+            'foliage',
+            a + j * 2.4,
+            0,
+            -0.33 - rand() * 0.27,
+          )
+        if (i % 3) {
+          const length = 0.64 + rand() * 0.68
+          pipe([x, y, z], [x, y - length, z + 0.09], 0.022, cypress)
+          for (let j = 0; j < 4; j++)
+            add(
+              leaf,
+              x,
+              y - j * length * 0.25,
+              z + 0.026 * j,
+              0.47,
+              0.41,
+              0.83,
+              greens[(i + j) % 6],
+              'foliage',
+              a + j * 2.4,
+              0.06,
+              -0.84,
+            )
+        }
+      }
+    }
+    shrub(0, 10.8, 0, 2.81, 13)
+    for (let i = 0; i < 4; i++)
+      local(0, 0, 0, i * half, () => {
+        const front = i % 2 ? 1.305 : 1.26
+        box(0, 0.92, front, 2.59, 0.093, 0.055, brass, 'steel')
+        box(0, 0.51, front, 2.51, 0.62, 0.036, jade, 'steel')
+        for (let j = -5; j <= 5; j++) box(j * 0.218, 0.51, front + 0.025, 0.029, 0.62, 0.019, brass)
+        box(0, 0.52, front + 0.05, 1.49, 0.51, 0.042, cypress, 'steel')
+        label(0, 0.52, front + 0.078, 1.16, 0.27, 'KAPOK', ivory)
+        for (const h of [2.13, 2.48, 6.92, 7.25])
+          box(0, h, 0.662, 1.26, 0.09, 0.045, h < 5 ? jade : gold, 'steel')
+        if (i % 2 === 0) {
+          box(0, 7.09, 0.69, 0.53, 0.55, 0.041, cypress, 'steel')
+          label(0, 7.09, 0.722, 0.34, 0.29, id, ivory)
+        }
+      })
+  })
+}
+
+function growBed(k, g, x, y, z, n, span) {
+  const { add } = k
+  for (let j = 0; j < n; j++) {
+    const u = x + span * ((j + 0.5) / n - 0.5)
+    add(terrazzo, u, y + 0.106, z, 0.33, 0.212, 0.33, j % 2 ? coral : jade, 'cast')
+    add(terrazzo, u, y + 0.207, z, 0.355, 0.047, 0.355, ivory, 'cast')
+    add(terrazzo, u, y + 0.234, z, 0.296, 0.011, 0.296, basalt)
+    g.shrub(u, y + 0.24, z, 0.175, 5)
+    g.orchid(u, y + 0.24, z, 0.32 + (j % 3) * 0.072)
+  }
+}
+
+// Firefly lanterns under the hanging paths provide a fixed visual rhythm.
+// The map's batched geometry handles the glow without extra point lights.
+function lamp({ pipe, add }, x, y, z, h) {
+  pipe([x, y, z], [x, y - h, z], 0.021, cypress, 'steel')
+  pipe([x, y - h, z], [x, y - h - 0.087, z], 0.115, brass, 'steel')
+  add(seedPod, x, y - h - 0.147, z, 0.103, 0.147, 0.103, lamplight)
+}
+
+function conservatory(k, g, s) {
+  const { local, box, pipe, add, label } = k
+  const hue = s === 1 ? coral : jade
+  const id = s === 1 ? '01' : '02'
+  local(0, 0, 0, s === 1 ? 0 : Math.PI, () => {
+    kapok(k, g, id)
+    // Trellis at the outer edge of the hanging walk. Tie the stay cables
+    // to the arched glasshouse, not to an invisible flat ceiling.
+    for (const [x, z] of [
+      [-6.065, 2.24],
+      [-4.16, 0.38],
+      [0.3, 4.17],
+      [3.72, 6.05],
+      [6.05, 3.81],
+      [5.94, 6.05],
+    ]) {
+      const top = 14.9 - 0.024 * x * x
+      pipe([x, 5.57, z], [x, top, z], 0.033, cypress, 'steel')
+      pipe([x, 5.57, z], [x, 6.49, z], 0.067, brass, 'steel')
+      pipe([x, 8.96, z], [x, 9.36, z], 0.076, brass, 'steel')
+      pipe([x, top - 0.6, z], [x, top, z], 0.078, cypress, 'steel')
+    }
+    for (const x of [-5.89, -2.16]) {
+      pipe([x, 8.86, 6.3], [x, 9.48, 7.07], 0.052, brass)
+      pipe([x, 9.48, 7.07], [x, 8.86, 7.98], 0.052, brass)
+    }
+    for (const t of sides) {
+      const z = 7.07 + t * 0.64
+      box(-4.03, 9.27, z, 4.34, 0.052, 1.44, s === 1 ? 0x93cdad : 0x86d3ce, 'glass', 0, t * 0.443)
+      box(-4.03, 9.012, 7.07 + t * 1.27, 4.43, 0.115, 0.082, brass, 'steel')
+      for (let j = -3; j <= 3; j++) {
+        pipe(
+          [-4.03 + j * 0.69, 9.57, 7.07],
+          [-4.03 + j * 0.69, 8.99, 7.07 + t * 1.27],
+          0.048,
+          cypress,
+          'steel',
+        )
+      }
+    }
+    box(-4.03, 9.55, 7.07, 4.55, 0.124, 0.13, cypress, 'steel')
+    box(-4.03, 9.629, 7.07, 4.61, 0.041, 0.144, brass, 'steel')
+    for (const x of [-5.69, -2.36]) {
+      for (const y of [8.39, 8.59]) box(x, y, 6.147, 0.27, 0.081, 0.04, brass)
+      lamp(k, x, 8.775, 6.89, 0.17)
+      // Drop a hanging basket just below the glazed eave, outside
+      // the sightline through the open side of the shelter.
+      for (const t of sides) pipe([x, 8.91, 8.12], [x + 0.137 * t, 8.34, 8.26], 0.011, brass)
+      add(terrazzo, x, 8.27, 8.26, 0.34, 0.168, 0.34, coral, 'cast')
+      g.shrub(x, 8.32, 8.26, 0.32, 8)
+      for (let i = 0; i < 5; i++) {
+        const a = i * 2.41
+        add(
+          seedPod,
+          x + 0.188 * Math.cos(a),
+          8.31 + 0.054 * Math.sin(2 * a),
+          8.26 + 0.18 * Math.sin(a),
+          0.065,
+          0.071,
+          0.073,
+          i === 1 ? 0xfbe372 : 0xff5d26,
+        )
+      }
+    }
+    for (const [x, z, w, d, top] of [
+      [-1.02, 4.25, 2.57, 0.28, 6.85],
+      [2.18, 5.96, 3.58, 0.31, 6.63],
+      [5.96, 1.54, 0.31, 2.53, 6.96],
+      [4.24, -1.58, 0.24, 1.93, 6.7],
+    ]) {
+      box(x, top + 0.012, z, w, 0.052, d, brass, 'steel')
+      if (w > d) {
+        for (let j = 0; j < 9; j++) {
+          const u = x + ((j - 4) * w) / 10
+          g.shrub(u, top + 0.037, z, 0.12, 4)
+          if (j % 2 === 0)
+            add(seedPod, u, top + 0.089, z, 0.056, 0.051, 0.061, j % 4 ? coral : 0xffad13)
+        }
+      }
+    }
+    for (const x of [-5.97, -4.24, 4.24, 5.97]) {
+      box(x, 5.62, 0, 0.078, 0.17, 8.31, cypress, 'steel')
+      box(x, 5.531, 0, 0.095, 0.028, 8.31, brass)
+    }
+    for (const z of [4.21, 6.03]) {
+      box(0, 5.59, z, 12.12, 0.21, 0.089, cypress, 'steel')
+      box(0, 5.48, z, 12.12, 0.028, 0.112, brass)
+      for (let x = -5.64; x < 5.99; x += 1.43) {
+        box(x, 5.605, z, 0.146, 0.22, 0.11, hue)
+        if (z < 5) lamp(k, x, 5.48, z, 0.104)
+        if (x > 1 || x < -1.9) {
+          for (let j = 0; j < 5; j++)
+            add(
+              leaf,
+              x + 0.17 * j,
+              5.63 - g.rand() * 0.18,
+              z - 0.05,
+              0.32,
+              0.56,
+              0.66,
+              greens[Math.floor(g.rand() * 6)],
+              'foliage',
+              1.13 + g.rand(),
+              0,
+              -0.78,
+            )
+        }
+      }
+    }
+    for (const t of sides) {
+      const z = 4.53 + t * 0.82
+      pipe([-10.45, 2.67, z], [-6.1, 5.74, z], 0.086, cypress, 'steel')
+      pipe([-10.45, 2.51, z], [-6.1, 5.58, z], 0.063, brass, 'steel')
+    }
+    label(-11.22, 2.662, 4.53, 1.41, 0.5, 'SKYWALK', ivory, half, -half)
+    // Two-sided arboretum wall plaques with an inlaid seven-leaf relief.
+    local(-1.43, 0, 10.129, 0, () => {
+      box(0, 1.55, 0, 2.67, 2.56, 0.056, hue, 'steel')
+      for (const v of [-1, 1])
+        for (let j = 0; j < 3; j++)
+          box(v * (1.02 + j * 0.103), 1.55, 0.041, 0.051, 2.56, 0.029, brass)
+      add(ring, 0, 1.83, 0.041, 0.75, 0.75, 1, ivory)
+      for (let j = -3; j <= 3; j++) {
+        const a = j * 0.45
+        box(
+          -Math.sin(a) * 0.32,
+          1.47 + Math.cos(a) * 0.33,
+          0.044,
+          0.088,
+          0.602,
+          0.027,
+          ivory,
+          'grain',
+          0,
+          0,
+          a,
+        )
+      }
+      label(0, 0.705, 0.041, 0.76, 0.36, id, ivory)
+    })
+    growBed(k, g, -3.39, 0.88, 6.71, 5, 2.35)
+    growBed(k, g, -1.24, 1.15, 9.38, 4, 1.98)
+    for (const x of [-4.89, -2.48, 0.51]) {
+      box(x, 2.899, 8.13, 0.068, 0.16, 3.51, cypress, 'steel')
+      box(x, 2.803, 8.13, 0.077, 0.045, 2.31, ivory)
+    }
+    for (const x of [-5.26, -2.87, 0.92]) {
+      box(x, 1.5, 10.148, 0.086, 2.91, 0.04, brass, 'steel')
+      box(x, 0.64, 10.174, 0.119, 0.33, 0.032, jade)
+    }
+    for (const z of [6.16, 10.1]) {
+      box(-2.16, 3.16, z, 6.53, 0.097, 0.067, brass, 'steel')
+    }
+    for (const x of [-5.17, -1.17]) {
+      box(x, 3.287, 6.98, 0.38, 0.094, 1.54, brass, 'steel')
+      for (let j = 0; j < 5; j++) {
+        g.shrub(x, 3.34, 6.42 + j * 0.274, 0.22, 6)
+        if (!(j % 2)) g.orchid(x, 3.34, 6.42 + j * 0.274, 0.39)
+      }
+    }
+    for (const [x, z, a] of [
+      [7.975, 13.62, -half],
+      [8.265, 9.698, half],
+      [8.265, 13.62, half],
+    ]) {
+      local(x, 1.615, z, a, () => {
+        box(0, 0, 0, 0.968, 1.596, 0.053, brass, 'steel')
+        box(0, 0, 0.025, 0.917, 1.548, 0.036, cypress)
+        k.poster(0, 0, 0.046, 0.854, 1.47, orchids)
+      })
+    }
+    // Orchid tunnel. A pair of brass arches wraps each doorway without
+    // blocking the opening or the board that can be shot out from the aisle.
+    for (const z of [9.06, 10.29, 13.04, 14.27]) {
+      for (const t of sides) {
+        box(9.17 + t * 1.05, 1.46, z, 0.27, 2.92, 0.111, brass, 'steel')
+        pipe([9.17 + t * 0.98, 2.29, z], [9.17 + t * 0.52, 2.79, z], 0.051, cypress, 'steel')
+      }
+      lamp(k, 9.17, 2.84, z, 0.15)
+    }
+    for (let j = 0; j < 9; j++) {
+      const x = 8.47 + 1.41 * (j % 2),
+        z = 9.36 + j * 0.58
+      g.shrub(x, 3.05, z, 0.46, 6)
+      g.orchid(x, 3.05, z, 0.68)
+    }
+    for (let j = 0; j < 7; j++) {
+      const z = 13.04 + j * 1.375
+      box(-1.69, 2.83, z, 9.24, 0.16, 0.112, cedar, 'oak')
+      box(-1.69, 2.733, z, 9.24, 0.034, 0.133, brass)
+      if (j % 2) for (const x of [-4.42, -1.73, 1.04]) lamp(k, x, 2.72, z, 0.12)
+    }
+    for (const x of [-6.11, 2.72]) box(x, 2.81, 17.32, 0.148, 0.19, 9.15, cedar, 'oak')
+    for (let i = 0; i < 17; i++) {
+      const x = -6.07 + i * 0.547
+      g.shrub(x, 3.13, 13.01, 0.435, 5)
+      if (i % 3 === 0) g.orchid(x, 3.13, 12.95, 0.64)
+    }
+  })
+}
+
 export function canopyScenery(k, map) {
   const g = garden(k)
   vault(k)
+  for (const s of sides) conservatory(k, g, s)
   for (const b of map.boxes) {
     const { x, y, z, w, h, d, material } = b
     if (w > map.width || d === map.depth) {

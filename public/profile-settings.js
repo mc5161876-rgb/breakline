@@ -2,6 +2,7 @@
 // and other applications' storage are never part of this allowlist.
 import { defaults, isColor, loadAim, movementModes, ranges, storageKey as aimKey } from './aim.js'
 import { bindings, names, supported, storageKey as bindKey } from './bindings.js'
+import { cosmeticsKey, cosmetics } from './cosmetics.js'
 import { primaryChoices } from './gear-names.js'
 
 const active = 'breakline.profile.active'
@@ -45,7 +46,13 @@ function aim(v) {
   )
 }
 function controls(v) {
-  if (!shape(v, Object.keys(names))) return false
+  // Older cloud saves and guest backups can predate quick melee or emotes.
+  // The bindings reader fills missing actions without taking an occupied key.
+  if (!record(v)) return false
+  const actions = Object.keys(names).filter(
+    (id) => !['melee', 'emote', 'emoteMenu'].includes(id) || Object.hasOwn(v, id),
+  )
+  if (!shape(v, actions)) return false
   const seen = new Set()
   for (const pair of Object.values(v)) {
     if (!Array.isArray(pair) || pair.length !== 2) return false
@@ -63,6 +70,17 @@ const series = (v) => ['1', '3', '5'].includes(v)
 const json = (check) => (raw) => check(JSON.parse(raw))
 const checks = {
   [aimKey]: json(aim),
+  [cosmeticsKey]: json((v) => {
+    if (!shape(v, ['wardrobe', 'blade', 'ring'])) return false
+    const clean = cosmetics(v)
+    const fields = Object.keys(clean.wardrobe)
+    return (
+      v.blade === clean.blade &&
+      v.ring === clean.ring &&
+      shape(v.wardrobe, fields) &&
+      fields.every((key) => v.wardrobe[key] === clean.wardrobe[key])
+    )
+  }),
   [bindKey]: json(controls),
   'breakline.freeCursor': (v) => v === 'true' || v === 'false',
   'breakline.sound': json(

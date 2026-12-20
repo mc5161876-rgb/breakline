@@ -2,8 +2,8 @@
 // resolved separately by the match, before body damage is applied.
 const singleHit = (style) => style === 'Ridge' || style === 'Quarry'
 // Distances are in arena units. The chooser and the match use the same curve.
-export const spasRange = { near: 6, far: 21 }
-export const spasSpread = 2.75
+export const spasRange = { near: 3.5, far: 10 }
+export const spasSpread = 3.85
 export const smgRange = { near: 8, far: 28 }
 export const quietRange = { near: 16, far: 30 }
 function progression(distance, range) {
@@ -22,12 +22,20 @@ export function damageFor(
 ) {
   // Each pellet scores only its own contact, even for a headshot.
   if (style === 'Spas') {
-    const pellet = 15 - 11 * progression(distance, spasRange)
-    return Math.round(pellet * (headshot ? 1.55 : legshot ? 0.75 : 1))
+    // Keep a reliable close center-mass hit. The damage knee also limits
+    // lucky clusters at the far edge of a room and through long alleys.
+    const pellet =
+      15 -
+      10 * progression(distance, spasRange) -
+      3 * progression(distance, { near: spasRange.far, far: 16 })
+    return Math.round(pellet * (headshot ? 1.4 : legshot ? 0.75 : 1))
   }
   let damage = baseDamage
   if (singleHit(style)) damage = legshot ? 85 : 100
-  else if (style === 'Deagle') damage = legshot ? 41 : 58
+  else if (style === 'Tempest') {
+    const power = 37 - 7 * progression(distance, { near: 13, far: 31 })
+    damage = Math.round(legshot ? power * 0.75 : power)
+  } else if (style === 'Deagle') damage = legshot ? 41 : 58
   else if (style === 'Cove') damage = 25
   else if (style === 'Swift') damage = Math.round(22 - 10 * progression(distance, smgRange))
   if (!suppressed) return damage
@@ -49,6 +57,12 @@ export function shotBloom(style, scoped = false, movementBloom = 0) {
 // above each knee and let successive accents pull it both up and down.
 // The opening plays once. The longer phrases keep their own lateral rhythm.
 const automatic = {
+  Tempest: {
+    knee: 55,
+    damping: 0.3,
+    rise: [9, 13, 10, 16, 11, 15, 9, 17, 12, 15, 11, 14],
+    side: [-4, 5, -5, 4, -7, 2, -6, 4, -3, 8, -2, 6],
+  },
   Delta: {
     knee: 65,
     damping: 0.24,
@@ -94,7 +108,18 @@ const coveRise = [0.017, 0.013, 0.016, 0.012]
 const coveSide = [0.004, 0.006, 0.004, -0.003, -0.006, -0.006, -0.004, 0.003]
 const returnTicks = 22
 // Faster visual recovery keeps adjacent pulses separate at the new cadence.
-const pulseMs = { Spas: 185, Swift: 68, Surge: 78, Ridge: 115, Quarry: 152, Cove: 105, Deagle: 175, Ember: 110, Delta: 92 }
+const pulseMs = {
+  Spas: 185,
+  Swift: 68,
+  Surge: 78,
+  Ridge: 115,
+  Quarry: 152,
+  Cove: 105,
+  Deagle: 175,
+  Tempest: 68,
+  Ember: 110,
+  Delta: 92,
+}
 export function shotPulse(style, ageMs) {
   const duration = pulseMs[style] ?? 110
   return Math.min(1, Math.max(0, 1 - ageMs / duration))

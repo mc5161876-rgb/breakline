@@ -1,4 +1,5 @@
 import * as T from './three.js'
+import { dress } from './outfit.js'
 
 const shell = 0x18202c,
   slate = 0x334055,
@@ -354,6 +355,9 @@ export function champion(flint, show = true) {
   const outfit = flint?.getObjectByName('Flint')
   const torso = flint?.getObjectByName('Torso')
   if (!outfit?.isSkinnedMesh || !torso || torso.getObjectByName('Champion')) return
+  // This duel rig may still be wearing the last opponent's costume. Build
+  // the champion finish from Flint's own texture and binding geometry.
+  dress(flint)
   const trim = panels(),
     lens = panels()
   for (const side of [-1, 1]) {

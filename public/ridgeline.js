@@ -1,3 +1,5 @@
+import { ridgeRoutes } from './ridgeline-routes.js'
+
 // A 2 m triangulated survey. The west face falls sharply into the saddle,
 // while the long north and south approaches are gentle enough to run up.
 const halfX = 26,
@@ -17,7 +19,10 @@ for (let z = -halfZ; z <= halfZ; z += step)
       5.6 -
       Math.hypot(Math.max(0, Math.abs(x - 14) - 2) * 0.51, Math.max(0, Math.abs(z - 6) - 3) * 0.47)
     const spur = 3.7 - Math.hypot(x - 18, z + 10) * 0.36
-    survey.push(Math.max(0, west, east, spur))
+    // Keep the saddle level between the lodge exits so the east ridge
+    // doesn't slow the south approach. The main ascent still reaches 5.6 m.
+    const creekBank = Math.max(0, (x - 4) * 0.58)
+    survey.push(Math.max(0, west, Math.min(east, creekBank), spur))
   }
 
 // Cell diagonal always joins the two opposite equal-sum corners of
@@ -71,16 +76,19 @@ export function ridgeline() {
   const box = (x, z, w, d, h, material) => boxes.push({ x, z, w, d, h, y: 0, material })
   for (const s of [1, -1]) {
     box(0, s * 34.3, 53.2, 0.6, 4.3, 'boundary')
-    box(s * 26.3, 0, 0.6, 68, 8, 'boundary')
-    box(-2 * s, 19 * s, 9, 3.2, 3.45, 'lodge')
+    // The creek face is low while the west rim runs beside the upper
+    // slope. Both leave over 2.7 m above the highest adjacent terrain.
+    box(s * 26.3, 0, 0.6, 68, s > 0 ? 3.66 : 8, 'boundary')
     box(3.5 * s, 25 * s, 2.5, 2, 1.06, 'pale')
     box(-8.9 * s, 27 * s, 2.75, 2.55, 1.08, 'pale')
     box(12.3 * s, 28 * s, 2.75, 2.75, 1.1, 'pale')
     box(-16 * s, 26 * s, 5.2, 3.2, 2.95, 'logs')
     box(7.1 * s, 17 * s, 3.6, 4, 3.3, 'rock')
     box(-2.85 * s, 4.5 * s, 3.6, 3.1, 2.7, 'rock')
+    // Stagger timber stacks across the two approach lanes. The first
+    // exchange happens below the ridge, clear of the lodge windows.
+    box(1.28 * s, 10.87 * s, 3.72, 2.28, 2.28, 'logs')
   }
-  box(-18, -2, 2.3, 3.8, 11.55, 'lookout')
   box(-13, -9, 3.3, 3.4, 8.55, 'rock')
   box(-14.8, 6, 3.5, 3, 8.65, 'rock')
   box(15, 8, 2.85, 2.1, 7.2, 'rock')
@@ -88,7 +96,7 @@ export function ridgeline() {
   box(19, -8, 3.85, 3.55, 6.08, 'rock')
   box(4, -10, 3, 3.2, 2.63, 'logs')
   box(-6, 11.4, 3.25, 2.3, 2.3, 'logs')
-  return {
+  return ridgeRoutes({
     id: 'ridgeline',
     name: 'Ridgeline',
     terrain: true,
@@ -99,5 +107,5 @@ export function ridgeline() {
     dummyZ: 23.4,
     boxes,
     deck: { inner: 26, outer: 26, flat: 2, end: 3, top: 0 },
-  }
+  })
 }
