@@ -1493,22 +1493,90 @@
 .locker-choices:not(.locker-cards) button[aria-pressed='true'] {
   padding-right: 13px;
 }
-.locker-cloth button {
-  flex-direction: column;
-  gap: 5px;
-  padding: 6px 3px;
+
+#locker-Gear {
+  --section-height: clamp(58px, 10vh, 80px);
+  scroll-padding-top: var(--section-height);
 }
-.locker-cloth i {
-  width: 76%;
-  height: 10px;
-  transform: skew(-15deg);
-  background: linear-gradient(90deg, var(--dark) 0 22%, var(--main) 22% 78%, var(--trim) 78%);
+.locker-sections {
+  height: var(--section-height);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: #11242e;
+  padding: clamp(10px, 2vh, 22px) 0 10px;
+  gap: 4px;
 }
-.locker-cloth [data-option='Standard'] i {
-  background: repeating-linear-gradient(45deg, #b2b6af 0 4px, #344648 4px 8px);
+.locker-sections button {
+  background: #091a22;
+  color: var(--muted);
+  border: 0;
+  padding: 11px 2px;
+  font: 650 13px system-ui;
+  gap: 7px;
 }
-.locker-cloth svg {
+.locker-sections button:hover {
+  background: #28434e;
+  color: white;
+}
+.locker-sections button[aria-pressed='true'] {
+  background: var(--paper);
+  color: var(--base);
+}
+#locker-Gear .locker-label {
+  font-size: 13px;
+  margin: 16px 0 11px;
+}
+#locker-Gear .locker-label small {
+  font-size: 13px;
+  font-weight: 600;
+}
+#locker-Gear .locker-cards span {
+  padding: 7px 1px 8px;
+}
+#gear-Outfit canvas {
+  aspect-ratio: 5/4;
+}
+.locker-glove {
   display: block;
+  width: 100%;
+  aspect-ratio: 108/66;
+  background: url('./glove-portraits.jpg') no-repeat;
+  background-size: 300% 400%;
+}
+#locker-Gear .locker-cards [aria-pressed='true'] span {
+  background: var(--bright);
+  color: var(--base);
+}
+#locker-Gear .locker-choices:not(.locker-cards) button {
+  min-height: 46px;
+}
+#locker-Gear .locker-marks button {
+  min-height: 62px;
+}
+#locker-Gear .locker-skin button {
+  flex-direction: column;
+  min-height: 72px;
+}
+#locker-Gear .locker-skin i {
+  width: 28px;
+  height: 28px;
+}
+#locker-Gear .locker-choices:not(.locker-cards) button[aria-pressed='true'] {
+  padding-inline: 3px;
+}
+#gear-Gloves .locker-label {
+  position: sticky;
+  z-index: 1;
+  top: var(--section-height);
+  background: #11242e;
+  padding-block: 5px 9px;
+  margin: 0;
+}
+#locker-Gear:has(#gear-Gloves:not([hidden])) {
+  scroll-padding-top: calc(var(--section-height) + 50px);
 }
 #locker-stitch {
   vertical-align: middle;
@@ -1529,13 +1597,6 @@
 }
 [data-touch] #locker-try {
   min-height: 36px;
-}
-@media (max-width: 459px) and (max-height: 630px) {
-  #locker-Gear [data-field='gloves'] {
-    min-height: 39px;
-    padding-block: 3px;
-    gap: 3px;
-  }
 }
 .locker-cards button {
   display: grid;
@@ -1638,40 +1699,69 @@
     padding: 6px 10px;
   }
 }
-@media (min-width: 701px) and (max-height: 974px) {
+@media (max-width: 1024px), (max-height: 700px) {
+  .locker-sections button {
+    font-size: 12px;
+    gap: 4px;
+    padding-block: 9px;
+  }
+  .locker-sections svg {
+    width: 17px;
+    height: 17px;
+  }
   #locker-Gear .locker-label {
-    margin-block: 10px 5px;
+    margin: 9px 0 7px;
+  }
+  #locker-Gear .locker-cards span {
+    font-size: 15px;
+    padding-block: 5px;
+  }
+  #locker-Gear .locker-choices {
+    gap: 7px;
+  }
+}
+@media (max-width: 700px), (max-height: 540px) {
+  #locker-Gear {
+    --section-height: 49px;
+  }
+  .locker-sections {
+    padding-block: 7px;
+  }
+  #locker-Gear .locker-label {
+    margin: 6px 0;
+    font-size: 11px;
+  }
+  #locker-Gear #gear-Gloves .locker-label {
+    margin: 0;
+    padding-block: 0 6px;
+  }
+  #locker-Gear .locker-label small {
+    font-size: 11px;
+  }
+  #locker-Gear .locker-choices:not(.locker-cards) button {
+    min-height: 34px;
+  }
+  #locker-Gear .locker-skin i {
+    width: 18px;
+    height: 18px;
   }
   #locker-Gear .locker-choices {
     gap: 6px;
   }
-  #locker-Gear .locker-choices:not(.locker-cloth) button {
-    min-height: 33px;
-    padding-block: 5px;
-  }
-  #locker-Gear .locker-cloth button {
-    min-height: 33px;
-    padding-block: 3px;
-    gap: 3px;
-  }
-  #locker-standard .locker-group:nth-child(2) .locker-choices {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  #locker-standard .locker-group:nth-child(2) button {
-    font-size: 12px;
+  #locker-Gear .locker-cards span {
+    font-size: 14px;
+    padding-block: 4px;
   }
 }
-@media (min-width: 701px) and (max-height: 707px) {
-  #locker-Gear .locker-label {
-    margin-block: 8px 4px;
+@media (max-height: 480px) and (max-width: 780px) {
+  .locker-sections svg {
+    display: none;
   }
-  #locker-Gear .locker-cloth button {
-    min-height: 30px;
-    padding-block: 2px;
-    gap: 2px;
+  .locker-sections button {
+    font-size: 11px;
   }
-  #locker-Gear .locker-cloth i {
-    height: 9px;
+  #locker-stitch {
+    display: none;
   }
 }
 @media (max-width: 700px) and (min-height: 481px), (max-width: 459px) {

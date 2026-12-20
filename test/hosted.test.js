@@ -25,7 +25,13 @@ test('a lobby reload reuses only the current build’s static game files', async
   assert.equal(page.headers.get('cache-control'), 'no-store')
   assert.equal(page.headers.get('etag'), null)
   const bucket = new URL(path, url)
-  for (const file of ['client.js', 'props.glb', 'blade-passes.wav', 'wardrobe-portraits.jpg']) {
+  for (const file of [
+    'client.js',
+    'props.glb',
+    'blade-passes.wav',
+    'wardrobe-portraits.jpg',
+    'glove-portraits.jpg',
+  ]) {
     const item = new URL(file, bucket)
     const initial = await fetch(item, { method: 'HEAD' })
     assert.equal(initial.status, 200)

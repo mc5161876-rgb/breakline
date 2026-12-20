@@ -4,7 +4,6 @@ import { gearName, primaryChoices } from './gear-names.js'
 import { finishSample } from './gun-finish.js'
 import { localKits } from './locker-kits.js'
 import { rolePreview } from './role-preview.js'
-import { dyes } from './outfit-gear.js'
 import { gloveStyles } from './glove-embroidery.js'
 import {
   characterPoses,
@@ -134,43 +133,51 @@ function group(label, choices, kind = '', hint = '') {
 function option(field, id, icon = '', title = id, caption = id) {
   return `<button data-field="${field}" data-option="${id}" title="${title}">${icon}<span>${caption}</span></button>`
 }
-function gloveSample(id) {
-  const { name, colors } = gloveStyles[id]
-  const [dark, main, trim, accent] = colors.map(swatch)
-  const shapes = {
-    Relay: `<path fill="${dark}" d="M0 0h64v10H0z"/>
-      <path stroke="${accent}" stroke-width="2" d="M0 3h14l4 4h9m37 0H50l-4-4h-9"/>
-      <path stroke="${trim}" stroke-width="2" d="M0 8h12M64 2H52"/>
-      <path fill="${trim}" d="M31 0h7l-5 4h4l-8 6 2-4h-4z"/>`,
-    Breaker: `<circle cx="40" cy="5" r="4" fill="${accent}"/>
-      <path fill="${trim}" d="M0 5Q12 12 22 4Q28 -3 32 4C21 2 40 17 64 3V10H0Z"/>
-      <path stroke="#ffefcf" stroke-width="1.6" d="M0 4Q10 12 22 4Q28 -2 32 4M34 7Q46 13 64 3"/>`,
-    Apex: `<path fill="${dark}" d="M12 0h40v10H12z"/>
-      <path stroke="${accent}" stroke-dasharray="5 5" stroke-width="5" d="M12 2.5h40m-35 5h35"/>
-      <path stroke="${trim}" stroke-width="3" d="M9 0v10M55 0v10"/>`,
-  }
-  const pattern = `<i aria-hidden="true" style="background:${main}"><svg viewBox="0 0 64 10" width="100%" height="100%" preserveAspectRatio="none" fill="none">${shapes[id]}</svg></i>`
-  return option('gloves', id, pattern, id + ' · ' + name)
+const gearSections = {
+  Character: 'M17 7a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM3 21v-2c0-3 4-5 9-5s9 2 9 5v2Z',
+  Outfit: 'm8 3-6 3-1 6 4 1 1-3v11h12V10l1 3 4-1-1-6-6-3a4 4 0 0 1-8 0Z',
+  Gloves:
+    'M6 20v-2l-4-6q-1-3 2-2l3 3V5a1.7 1.7 0 0 1 3.4 0v5-7a1.7 1.7 0 0 1 3.4 0v7-5a1.7 1.7 0 0 1 3.4 0v6-3a1.7 1.7 0 0 1 3.4 0v5l-2 5v3H6Zm0-3h12',
 }
-function swatches(field) {
-  const cloth = field === 'suit' || field === 'gloves'
+function gearMenu() {
+  return `<div class="locker-sections" role="group" aria-label="Gear sections">
+    ${Object.entries(gearSections)
+      .map(
+        ([name, path]) => `<button data-gear="${name}" aria-controls="gear-${name}">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>
+      ${name}</button>`,
+      )
+      .join('')}
+  </div>`
+}
+function gearChoices(field) {
+  const outfit = field === 'suit'
+  const gloves = field === 'gloves'
   return group(
     fields[field],
-    wardrobeOptions[field].map((id) => {
-      if (field === 'gloves' && Object.hasOwn(gloveStyles, id)) return gloveSample(id)
-      let pattern = ''
-      if (cloth) {
-        const [dark, main, trim] = dyes[id].map(swatch)
-        pattern = `<i aria-hidden="true" style="--dark:${dark};--main:${main};--trim:${trim}"></i>`
+    wardrobeOptions[field].map((id, i) => {
+      if (outfit)
+        return option(field, id, '<canvas width="240" height="192" aria-hidden="true"></canvas>')
+      if (gloves) {
+        const x = (i % 3) * 50,
+          y = (Math.floor(i / 3) * 100) / 3
+        return option(
+          field,
+          id,
+          `<i class="locker-glove" aria-hidden="true" style="background-position:${x}% ${y}%"></i>`,
+          gloveStyles[id] ? id + ' · ' + gloveStyles[id].name : id,
+        )
       }
-      return option(field, id, pattern)
+      return option(field, id)
     }),
-    cloth ? 'locker-cloth' : '',
+    outfit || gloves ? 'locker-cards' : '',
     field === 'rig'
       ? 'Auto follows your seat'
-      : field === 'gloves'
+      : gloves
         ? '<span id="locker-stitch"></span><button id="locker-try">Try on</button>'
-        : '',
+        : outfit
+          ? '<span id="locker-dye"></span>'
+          : '',
   )
 }
 function bladesFor(curved) {
@@ -246,19 +253,23 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
         )}
       </div>
       <div class="locker-shelf" id="locker-Gear">
-        <div id="locker-standard">
-          ${['rig', 'head', 'vest'].map(swatches).join('')}
+        ${gearMenu()}
+        <div id="gear-Character">
+          <div id="locker-standard">
+            ${['rig', 'head', 'vest'].map(gearChoices).join('')}
+          </div>
+          <div id="locker-avatar" hidden>
+            ${group(
+              'Body',
+              sexes.map((id) => option('sex', id)),
+              'locker-sex',
+            )}
+            ${facePaint()}
+            ${complexions()}
+          </div>
         </div>
-        <div id="locker-avatar" hidden>
-          ${group(
-            'Character',
-            sexes.map((id) => option('sex', id)),
-            'locker-sex',
-          )}
-          ${facePaint()}
-          ${complexions()}
-        </div>
-        ${swatches('suit')}${swatches('gloves')}
+        <div id="gear-Outfit">${gearChoices('suit')}</div>
+        <div id="gear-Gloves">${gearChoices('gloves')}</div>
       </div>
       <div class="locker-shelf" id="locker-Guns">
         <div class="locker-weapon">
@@ -322,6 +333,58 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
   const castControls = all('#locker-Crew [data-field=sex]')
   const castGroups = all('#locker-Crew > :not(.locker-roster)')
   const guestTag = get('.locker-roster > span')
+  const gear = get('#locker-Gear')
+  const gearButtons = all('[data-gear]')
+  const portraits = all('#gear-Outfit canvas')
+  let gearSection,
+    portraitKey,
+    pending = []
+  function showGear(name) {
+    gearSection = name
+    for (const button of gearButtons) {
+      const selected = button.dataset.gear === name
+      button.setAttribute('aria-pressed', String(selected))
+      get('#gear-' + button.dataset.gear).hidden = !selected
+    }
+    gear.scrollTop = 0
+    if (tab === 'Gear') {
+      autoStance()
+      showSelection()
+    }
+    dirty = true
+  }
+  for (const button of gearButtons) button.onclick = () => showGear(button.dataset.gear)
+
+  // Use the loaded actor, including custom skin and gear. Keep the nine
+  // previews while trying colors and spread readbacks over separate frames.
+  function queueOutfits() {
+    const look = draft.wardrobe
+    const { role, sex, rig, skin, markings, head, vest, gloves } = look
+    const key = [role, sex, rig, seat, skin, markings, head, vest, gloves].join('/')
+    if (key !== portraitKey) {
+      portraitKey = key
+      pending = [...portraits]
+      for (const canvas of pending) canvas.style.visibility = 'hidden'
+    }
+  }
+  function outfitPreview() {
+    const thumbnail = pending.shift()
+    if (!thumbnail) return
+    scene.view.fittingRoom({
+      area: thumbnail,
+      thumbnail,
+      portrait: 'outfit',
+      seat,
+      style: 'Delta',
+      wardrobe: { ...draft.wardrobe, suit: thumbnail.parentElement.dataset.option },
+      angle: 0.34,
+      tilt: 0,
+      zoom: 1,
+      relaxed: 1,
+      time: 0,
+    })
+    thumbnail.style.visibility = ''
+  }
   function versions() {
     const role = roleFor(draft.wardrobe)
     const fixed =
@@ -372,7 +435,17 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
     stance.textContent = hidden ? 'Show gun' : 'Hide gun'
     dirty = true
   }
-  stance.onclick = () => rest(!restTo)
+  // Clear the chest for comparing outfits. A deliberate pose choice
+  // takes precedence for the rest of this visit to the Locker.
+  let manualStance = false
+  function autoStance() {
+    const hide = tab === 'Gear' && gearSection === 'Outfit'
+    if (!manualStance && hide !== !!restTo) rest(hide)
+  }
+  stance.onclick = () => {
+    manualStance = true
+    rest(!restTo)
+  }
   const prop = () => tab === 'Guns' || tab === 'Blades'
   const held = () => (tab === 'Guns' ? gun.value : tab === 'Blades' ? draft[slot] : undefined)
   function fit() {
@@ -396,9 +469,10 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
     dirty = true
   }
   function showSelection() {
-    if (editor.hidden || !['Blades', 'Crew', 'Guns'].includes(tab)) return
+    if (editor.hidden || tab === 'Kits' || (tab === 'Gear' && gearSection === 'Character')) return
     const shelf = get('#locker-' + tab)
-    const choice = shelf.querySelector(
+    const choices = tab === 'Gear' ? get('#gear-' + gearSection) : shelf
+    const choice = choices.querySelector(
       tab === 'Blades'
         ? '[data-showing]'
         : '.locker-cards [aria-pressed=true]:not([data-option=Auto])',
@@ -406,7 +480,12 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
     if (!choice?.offsetWidth) return
     const box = choice.getBoundingClientRect()
     const viewport = shelf.getBoundingClientRect()
-    const header = shelf.querySelector('.locker-roster, .locker-weapon')
+    const header =
+      tab === 'Gear'
+        ? gearSection === 'Gloves'
+          ? get('#gear-Gloves .locker-label')
+          : get('.locker-sections')
+        : shelf.querySelector('.locker-roster, .locker-weapon')
     const top = header?.getBoundingClientRect().bottom ?? viewport.top
     let start = box.top
     if (tab === 'Blades' || choice.matches(':nth-child(-n+3)')) {
@@ -462,6 +541,7 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
   function sync() {
     const look = draft.wardrobe
     const role = roleFor(look)
+    queueOutfits()
     request.show(look)
     if (role && !role.guest) roster.dataset.sex = look.sex
     versions()
@@ -478,6 +558,7 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
     const name = titleFor(look)
     const base = wardrobeOptions.rig[1 + rigIndex(look, seat)]
     const blade = blades.find((b) => b.id === draft[slot])
+    get('#locker-dye').textContent = look.suit
     stitch.textContent = gloveStyles[look.gloves]?.name ?? ''
     tryOn.setAttribute('aria-label', 'Try on ' + look.gloves + ' gloves with ' + blade.name)
     tryOn.title = 'View gloves in hand · ' + blade.name
@@ -553,6 +634,7 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
     }
     const refit = tab !== next && (prop() || next === 'Guns' || next === 'Blades')
     tab = next
+    autoStance()
     editor.toggleAttribute('data-prop', prop())
     stance.hidden = prop()
     if (refit) fit()
@@ -661,6 +743,8 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
       request.show(null)
       collection.value = ''
       collection.onchange()
+      manualStance = false
+      showGear('Outfit')
       setTab('Crew')
       fit()
       for (const shelf of all('.locker-shelf')) shelf.scrollTop = 0
@@ -685,6 +769,8 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
       )
         return
       if (tab === 'Kits') kits.portraits(scene.view)
+      const comparing = tab === 'Gear' && gearSection === 'Outfit'
+      if (comparing) outfitPreview()
       const duration = Math.abs(restTo - restFrom) * 590
       const progress = reduced.matches || !duration ? 1 : clamp((now - restAt) / duration, 0, 1)
       relaxed = restFrom + (restTo - restFrom) * progress
@@ -700,7 +786,7 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
         time: reduced.matches ? 0 : now,
       })
       drawnAt = now
-      dirty = false
+      dirty = comparing && pending.length > 0
     },
   }
 }

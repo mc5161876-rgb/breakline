@@ -47,8 +47,15 @@ async function player(link, name, paint, blade, ring) {
   if (useRoles) {
     await p.click(`#locker [data-field=role][data-option="${wardrobe.role}"]`)
     await p.click('#locker [data-tab=Gear]')
-    for (const field of ['sex', 'skin', 'suit', 'gloves', ...(tracker ? ['markings'] : [])])
-      await p.click(`#locker-Gear [data-field=${field}][data-option="${wardrobe[field]}"]`)
+    for (const [section, fields] of [
+      ['Character', ['sex', 'skin', ...(tracker ? ['markings'] : [])]],
+      ['Outfit', ['suit']],
+      ['Gloves', ['gloves']],
+    ]) {
+      await p.click(`[data-gear=${section}]`)
+      for (const field of fields)
+        await p.click(`#locker-Gear [data-field=${field}][data-option="${wardrobe[field]}"]`)
+    }
   } else await p.click(`#locker [data-field=crew][data-option="${name}"]`)
   await p.click('#locker [data-tab=Guns]')
   await p.click(`#locker [data-option="${paint}"]`)

@@ -83,7 +83,9 @@ try {
   for (const [i, style] of ['Relay', 'Breaker', 'Apex'].entries()) {
     const [width, height] = sizes[i]
     await p.setViewportSize({ width, height })
+    await tap('[data-gear=Character]')
     await select('rig', i === 1 ? 'Flint' : 'Harbor')
+    await tap('[data-gear=Gloves]')
     await select('gloves', style)
     await check(style, 'Body')
     const exposed = await p.evaluate(() => {
@@ -121,6 +123,7 @@ try {
   assert.equal(result.blade, 'Butterfly')
   await tap('#customize')
   await category('Gear')
+  await tap('[data-gear=Gloves]')
   await select('gloves', 'Relay')
   await check('Relay', 'Body')
   await tap('#locker-back')

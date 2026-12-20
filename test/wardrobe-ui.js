@@ -52,9 +52,27 @@ try {
   assert.notDeepEqual((await frame()).pose, initial.pose)
   await p.click('#locker-zoom')
   await category('Gear')
+  assert.equal(
+    await p.locator('[data-gear][aria-pressed=true]').getAttribute('data-gear'),
+    'Outfit',
+  )
+  await p.waitForFunction(() => {
+    const cards = [...document.querySelectorAll('#gear-Outfit canvas')]
+    return (
+      cards.length === 9 &&
+      cards.every((c) => c.style.visibility !== 'hidden') &&
+      new Set(cards.map((c) => c.toDataURL())).size === 9
+    )
+  })
+  assert.equal((await frame()).armed, false)
+  await p.click('[data-gear=Character]')
+  assert.equal((await frame()).armed, true)
+  assert.equal(await p.locator('#locker-Gear [data-field=suit]:visible').count(), 0)
   await edit('head', 'Diver')
   await edit('vest', 'Signal')
+  await p.click('[data-gear=Outfit]')
   await edit('suit', 'Marine')
+  await p.click('[data-gear=Gloves]')
   await edit('gloves', 'Glacier')
   await p.click('#locker-preview')
   const cast = await frame()

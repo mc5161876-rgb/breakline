@@ -38,6 +38,7 @@ test('the temporary lobby serves only the game and each room needs its own invit
   for (const [asset, mime] of [
     ['blade-passes.wav', 'audio/wav'],
     ['wardrobe-portraits.jpg', 'image/jpeg'],
+    ['glove-portraits.jpg', 'image/jpeg'],
   ]) {
     const art = await fetch(lobby + asset)
     assert.equal(art.status, 200, asset)

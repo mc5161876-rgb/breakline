@@ -95,10 +95,10 @@ const cuts = {
     bool arm=ax>.218 && h>.86;
     if(feminine>.5 && forward<-.105 && h>1.305) { skin=0.; }
     else if(arm && h<1.365) {
-      if(feminine>.5 && src.r>4.*src.g && src.r>5.*src.b) dyed=swatch(src,stitch,4.);
+      if(feminine>.5 && src.r>5.*src.g && src.r>5.*src.b && h<1.1) dyed=swatch(src,stitch,4.);
       else skin=1.;
-    } else if(h<.161) dyed=swatch(src,ax>.12?jersey:edge,6.);
-    else if(h<.916) dyed=swatch(src,denim,23.);
+    } else if(h<.462) dyed=swatch(src,jersey,6.);
+    else if(h<.916) dyed=denim*(.84+.14*smoothstep(.01,.09,value));
     else if(h<1.52) {
       if(flesh>.3 && ax<.12 && h>1.416) skin=1.;
       else dyed=swatch(src,jersey,feminine>.5?4.:8.);
@@ -193,6 +193,22 @@ const cuts = {
         float plaid = smoothstep(.93,1.43,src.r/(src.b+.001))*smoothstep(1.02,1.095,h);
         vec3 fresh=swatch(src,mix(denim,jersey,plaid),4.);
         dyed=mix(src,fresh,.89);
+      }
+    }
+  `,
+  Executive: `
+    // The coat tails extend over the trousers. Cut both from matching
+    // cloth and reserve the accent for the tie and silk pocket square.
+    bool beard=feminine<.5 && h>1.488 && ax<.088 && forward>.038;
+    bool neck=h>mix(1.488,1.363,feminine) && ax<.083 && src.r>1.36*src.g && value>.075;
+    if(h<1.543) skin=neck?smoothstep(1.36,1.62,src.r/(src.g+.0001)):0.;
+    if(!beard && !neck && dipped>.5 && h<1.543) {
+      bool leather=h<.143 && (h<.05 || src.r>1.24*src.b);
+      bool silk=feminine<.5 && h>.93 && h<1.488 && src.r>2.1*src.g && src.r>.023;
+      if(silk) dyed=mix(src,swatch(src,edge,5.),.88);
+      else if(!leather && value<.38) {
+        vec3 wool=mix(jersey,denim,.32);
+        dyed=mix(src,swatch(src,wool,mix(27.,18.,feminine)),.93);
       }
     }
   `,

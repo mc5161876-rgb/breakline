@@ -67,7 +67,10 @@ for (const [sex, file] of [
         const variant = { ...kit, suit }
         const changed = piecesFor(replay, variant)
         const torso = changed.find(([joint]) => joint.name === 'Torso')[1]
-        assert.equal(torso.geometry === top.geometry, !field || suit !== 'Glacier')
+        // Recolouring must preserve fitted pieces, including the player number.
+        for (const [joint, item] of changed) {
+          assert.equal(item.geometry, live.get(joint.name).geometry)
+        }
         assert.equal(torso.material === top.material, suit === 'Standard')
         assert.ok(Object.values(streetPalette(variant)).every(Number.isInteger))
       }
@@ -137,6 +140,15 @@ test('Home and away colours stay readable and unknown dyes fall back cleanly', (
   const home = streetPalette(kit)
   const away = streetPalette({ ...kit, suit: 'Glacier' })
   assert.deepEqual(home, streetPalette({ ...kit, suit: 'constructor' }))
+  const light = (hex) => {
+    const { r, g, b } = new T.Color(hex)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  for (const { shirt, trim } of [home, away]) {
+    const [dark, bright] = [light(shirt), light(trim)].sort((a, b) => a - b)
+    assert.ok((bright + 0.05) / (dark + 0.05) > 4.5)
+  }
+  assert.ok(light(home.pants) < light(home.shirt))
   assert.equal(home.shirt, away.pants)
   assert.equal(home.trim, away.shirt)
   assert.equal(home.accent, away.accent)

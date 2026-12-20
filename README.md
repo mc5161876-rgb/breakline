@@ -1,4 +1,4 @@
-# Breakline · 0.17.0
+# Breakline · 0.17.1
 
 ## [Play in your browser](https://breakline-west.onrender.com/) · [Desktop downloads](https://mc5161876-rgb.github.io/breakline/)
 
@@ -61,7 +61,8 @@ Press **R** to load one shell every half second. If you have a shell loaded, fir
 
 Open **Locker** before you ready up. Both sides can equip their own look.
 
-- **Crew** has 30 character choices plus the original outfits. Try Tribe Member and switch between Ember, River, Dusk or no face paint. **Gear** changes the body, headgear, carrier, suit and gloves on the original outfits.
+- **Crew** has 30 character choices plus the original outfits. Try the Executive’s tailored suit or Football’s blue home jersey and white Glacier uniform.
+- **Gear** opens on **Outfit**. Compare nine looks on your character with the gun out of the way. **Character** changes body, skin tone and available face paint, or body, headgear and carrier for original outfits. **Gloves** shows all twelve pairs. Select **Try on** to see them in first person.
 - **Guns** lets you choose a different finish for each primary and the Glock. To change your starting weapon, choose **Set primary**, then **Save & equip**. **Kits** stores three complete looks on this device. Choose **Save & equip** to use a look.
 - **Blades** has 11 choices. Try **Sabre** on **3** and **Undertow** on **6**. Choose **Inspect & swing** for an in-hand preview. Compare another blade and select **Use in Locker** to try it before saving. Press **I** during play to inspect. With Undertow, the flourish belongs to the inspect. Each left click swings one blade and keeps both grips in your hands. The next swing uses the opposite hand. **Shear** is the unchained pair. Pause in first person and open **Camera → Compare blades** to see that same frame with another blade. This preview keeps your saved choices intact.
 - Open **Emotes** with **N** to preview and equip one of 134 moves. Press **G** to perform it. Move, attack or press **G** again to stop. At match end the winner celebrates, then the losing player gets the clown nose and two honks. Press **Enter** or **Esc** to skip.

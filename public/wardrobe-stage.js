@@ -425,7 +425,12 @@ export function wardrobeStage(renderer, assets, actor) {
         : shell
           ? Math.max(0, (shell.geometry.boundingBox?.max.y ?? 1.81) - 1.81)
           : 0
-      if (portrait) {
+      if (portrait === 'outfit') {
+        // The swim and forest outfits carry most of the dye below the belt.
+        const lower = wardrobe.role === 'Tracker' || wardrobe.role === 'Swimmer'
+        center = lower ? 0.94 : 1.175
+        height = 0.78
+      } else if (portrait) {
         center = shell ? 1.532 + above * 0.68 : 1.572
         height = shell ? 0.744 + above * 0.84 : 0.603
       } else {

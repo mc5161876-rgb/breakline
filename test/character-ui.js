@@ -97,6 +97,7 @@ try {
   await edit('role', 'Tracker')
   assert.equal(await title(), 'Tribe Member')
   await category('Gear')
+  await page.click('[data-gear=Character]')
   const paints = new Set()
   for (const paint of markings) {
     await edit('markings', paint)
@@ -175,8 +176,11 @@ try {
     assert.equal(await page.locator('[data-field=skin][aria-pressed=true]').textContent(), tone)
   }
   assert.equal(materials.size, Object.keys(tones).length)
+  await page.click('[data-gear=Outfit]')
   await edit('suit', 'Forest')
+  await page.click('[data-gear=Gloves]')
   await edit('gloves', 'Canyon')
+  await page.click('[data-gear=Character]')
   await edit('skin', 'Honey')
   assert.deepEqual(new Set((await frame()).cloth), new Set(['Forest', 'Canyon']))
   await page.click('#locker-preview')

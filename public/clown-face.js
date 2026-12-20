@@ -91,7 +91,7 @@ function cropped(source, [x, y, z], details) {
   return shape
 }
 
-const accents = new Set(['Commando', 'DrDisrespect', 'xQc', 'Tracker', 'Rapper', 'Executive'])
+const accents = new Set(['Commando', 'DrDisrespect', 'xQc', 'Tracker', 'Rapper'])
 const fullBeard = new Set(['ranger', 'santa', 'hammer', 'harvest'])
 
 // dress() still owns the original model, including late loads and cache

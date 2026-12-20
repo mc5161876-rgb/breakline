@@ -48,6 +48,10 @@ for (const [rig, sex] of ['Male', 'Female'].entries()) {
         assert.ok(min.x + x > -0.4 && max.x + x < 0.4)
         assert.ok(min.z + z > -0.35 && max.z + z < 0.32)
         assert.ok(min.y + y > 0.9 && max.y + y < (highHat(kit) ? 1.94 : 1.84))
+        if (role === 'Executive' && joint.name === 'Torso') {
+          assert.ok(min.y + y > 1.33 && max.y + y < 1.4, 'only the lapel pin above the waist')
+          assert.ok(max.x - min.x < 0.025, 'pin stays inside the lapel')
+        }
       }
       const [[, piece]] = attachments
       const variants = new Set()

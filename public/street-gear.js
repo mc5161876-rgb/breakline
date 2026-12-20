@@ -7,9 +7,9 @@ import { stageGear } from './street-stage.js'
 // Shirt and trousers are also used by the underlying skinned garments.
 // The Glacier jersey is the matching away strip, with dark block numbers.
 const football = {
-  Standard: [0x075260, 0xeee7cb, 0xf5f3e6, 0xff7b34],
+  Standard: [0x083495, 0x071a3a, 0xf6f6eb, 0xffa81c],
   Marine: [0x075968, 0x113544, 0xf8f1d3, 0x61e8dc],
-  Glacier: [0xf5f3e6, 0x075260, 0x06424f, 0xff7b34],
+  Glacier: [0xf6f6eb, 0x083495, 0x10296a, 0xffa81c],
   Canyon: [0xd25128, 0xe5dece, 0xffeac4, 0x153141],
   Violet: [0x513687, 0x241d43, 0xffdc86, 0xe6a5df],
   Forest: [0x225340, 0xe7b447, 0xfff5db, 0xffbf37],
@@ -160,8 +160,7 @@ export function streetGear(body, kit) {
 export function fittedGear(body, kit, design, palette) {
   const field = kit.role === 'Football'
   const female = kit.sex === 'Female'
-  const away = field && kit.suit === 'Glacier'
-  const key = [kit.role, female, away].join()
+  const key = [kit.role, female].join()
   if (!patterns.has(key)) {
     const bindPose = bind(female)
     const panels = new Map()
@@ -169,7 +168,7 @@ export function fittedGear(body, kit, design, palette) {
       if (!panels.has(name)) panels.set(name, sewing())
       return panels.get(name)
     }
-    design(part, bindPose, female, away)
+    design(part, bindPose, female)
     patterns.set(
       key,
       Array.from(panels, ([name, panel]) => [name, panel.finish(bindPose[name])]),

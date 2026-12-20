@@ -34,7 +34,8 @@ async function gameFiles(hosted) {
       /^ambience-(mercato|spillway|highline)\.m4a$/.test(name) ||
       name === 'footsteps.wav' ||
       name === 'blade-passes.wav' ||
-      name === 'wardrobe-portraits.jpg'
+      name === 'wardrobe-portraits.jpg' ||
+      name === 'glove-portraits.jpg'
     )
       source.set('/' + name, 'public/' + name)
   }

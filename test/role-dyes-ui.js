@@ -76,6 +76,9 @@ try {
       cheek: [286, 256],
     })
     await check('Claus', 'Female', 'arms', { sleeve: [146, 469, 52, 34] })
+    await check('Executive', 'Male', 'portrait', { cheek: [231, 273], beard: [265, 371] })
+    await check('Executive', 'Female', 'portrait', { cheek: [281, 261], lapel: [354, 515] })
+    await check('Executive', 'Male', 'side', { hem: [264, 374], boot: [311, 676] })
     await check('Farmer', 'Male', 'side', { boot: [255, 601, 28, 37] })
     await check('Claus', 'Female', 'side', { trousers: [244, 368, 36, 17] })
     await check('Claus', 'Male', 'side', { trousers: [290, 459, 48, 30] })
@@ -85,7 +88,7 @@ try {
   for (const { label, region, values } of checks) {
     const [light, dark, dyed] = values
     const sample = label + ' ' + region + ' (' + values.join(', ') + ')'
-    if (region === 'webbing' || region === 'sleeve') {
+    if (['webbing', 'sleeve', 'hem', 'lapel'].includes(region)) {
       assert.ok(Math.abs(light - dark) < 8, 'skin changed ' + sample)
       assert.ok(dyed - dark > (region === 'webbing' ? 42 : 110), 'fabric ignored dye on ' + sample)
     } else if (region === 'trousers') {
@@ -93,7 +96,7 @@ try {
         Math.abs(light - dark) < 8 && dyed > 12 && dyed < 120,
         'lost dark trousers on ' + sample,
       )
-    } else if (region === 'straw' || region === 'boot') {
+    } else if (['straw', 'boot', 'beard'].includes(region)) {
       assert.ok(Math.max(...values) - Math.min(...values) < 8, 'recoloured ' + sample)
     } else {
       assert.ok(light - dark > 65, 'skin ignored tone on ' + sample)
