@@ -201,7 +201,7 @@ function camera(p, yaw, top, bottom) {
   }
 }
 
-export function characterPreview({ scene, sound, close, equip, hint }) {
+export function characterPreview({ scene, sound, close, equip, hint, ringFirst }) {
   const query = new URLSearchParams(location.search)
   const gunLink = !query.has('inspect') && !query.has('swing') && reloadId(query.get('reload'))
   let direct = query.has('watch') && (query.has('inspect') || query.has('swing') || !!gunLink)
@@ -668,7 +668,7 @@ export function characterPreview({ scene, sound, close, equip, hint }) {
   }
   function openEditor() {
     customizing = true
-    editor ??= wardrobeEditor(root, { scene, preview, close, equip, hint })
+    editor ??= wardrobeEditor(root, { scene, preview, close, equip, hint, ringFirst })
     editor.open(draft, scene.view.status())
   }
   function leavePreview() {

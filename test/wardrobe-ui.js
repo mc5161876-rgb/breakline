@@ -285,7 +285,7 @@ try {
   await p.click('#action')
   await p.waitForSelector('#hud:visible')
   await p.waitForFunction(() => window.hands?.item === 'Talon' && window.hands.rig === 0)
-  assert.match(await p.textContent('#look'), /3 Sabre.*6 Talon/)
+  assert.match(await p.textContent('#look'), /3 Talon.*6 Sabre/)
   assert.doesNotMatch(await p.textContent('#look'), /Orbit/)
   assert.ok(
     wire.some((m) => m.type === 'cosmetics' && m.wardrobe.head === 'Scout' && m.ring === 'Talon'),

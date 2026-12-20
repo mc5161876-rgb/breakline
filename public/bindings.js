@@ -35,7 +35,7 @@ export const groups = {
     ['nextSlot', 'Next weapon', 'WheelDown'],
     ['prevSlot', 'Previous weapon', 'WheelUp'],
     ['loadout', 'Choose primary', 'KeyB'],
-    ['karambit', 'Karambit', 'Digit6'],
+    ['karambit', 'Second blade', 'Digit6'],
   ],
   Shortcuts: [
     ['practice', 'Solo practice', 'KeyP'],

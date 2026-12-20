@@ -1,4 +1,4 @@
-# Breakline · 0.18.0
+# Breakline · 0.18.1
 
 **Performance update** · Practice prepares the weapon and target as the arena loads. Distant base characters retain their original movement and textures. Aiming through the scope restores the full model. Unchanged art and sound can stay in the browser cache across updates. Mac players can choose a smaller download for their chip or use the universal version.
 
@@ -66,7 +66,7 @@ Open **Locker** before you ready up. Both sides can equip their own look.
 - **Crew** has 30 character choices plus the original outfits. Look for the Samurai’s sun crest, the Rapper’s mic pendant and the Toymaker’s star apron. The original outfits have their own gear details, from rescue reflectors to climbing slings.
 - **Gear** opens on **Outfit**. Compare nine looks on your character with the gun out of the way. **Character** changes body, skin tone and available face paint, or body, headgear and carrier for original outfits. **Gloves** shows all twelve pairs. Select **Try on** to see them in first person.
 - **Guns** lets you choose a different finish for each primary and the Glock. To change your starting weapon, choose **Set primary**, then **Save & equip**. **Kits** stores three complete looks on this device. Choose **Save & equip** to use a look.
-- **Blades** has 11 choices. Try **Sabre** on **3** and **Undertow** on **6**. Choose **Inspect & swing** for an in-hand preview. Compare another blade and select **Use in Locker** to try it before saving. Press **I** during play to inspect. With Undertow, the flourish belongs to the inspect. Each left click swings one blade and keeps both grips in your hands. The next swing uses the opposite hand. **Shear** is the unchained pair. Pause in first person and open **Camera → Compare blades** to see that same frame with another blade. This preview keeps your saved choices intact.
+- **Blades** has 11 choices. Equip one blade to put it on **3**. The other moves to **6**. Change both together for straight on **3** and curved on **6**. Choose **Inspect & swing** for an in-hand preview. Compare another blade and select **Use in Locker** to try it before saving. Press **I** during play to inspect. With Undertow, the flourish belongs to the inspect. Each left click swings one blade and keeps both grips in your hands. The next swing uses the opposite hand. **Shear** is the unchained pair. Pause in first person and open **Camera → Compare blades** to see that same frame with another blade. This preview keeps your saved choices intact.
 - Open **Emotes** with **N** to preview and equip one of 134 moves. Press **G** to perform it. Move, attack or press **G** again to stop. At match end the winner celebrates, then the losing player gets the clown nose and two honks. Press **Enter** or **Esc** to skip.
 
 ### Play the new angles
@@ -214,7 +214,7 @@ A capture wins the round. Eliminations drop the flag, and players respawn after 
 | Tab | Hold to see scores during elimination matches. |
 | WASD · Shift · Space | Move, walk and jump. Hold a direction through takeoff to land on low crates. |
 | Mouse · Left click · R | Look, use the equipped item and reload. |
-| 1 · 2 · 3 · 6 | Primary, sidearm, knife and karambit during a round. |
+| 1 · 2 · 3 · 6 | Primary, sidearm, first and second blades during a round. |
 | 4 · 5 | With Grenades enabled, equip a grenade. Aim and left-click to throw. Switch weapons to cancel. |
 | B · Enter | Open the loadout when available and confirm your selection. |
 | X · I | Toggle the silencer or inspect. |

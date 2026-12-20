@@ -87,7 +87,7 @@ try {
     await until(() => !player.swing)
     assert.deepEqual(await page.evaluate(() => [...new Set(strokes)]), [hand])
   }
-  await key('6')
+  await key('3')
   await until(() => player?.knife && player.karambit)
   await page.waitForFunction(() => document.getElementById('world').dataset.look === 'Undertow')
   await page.evaluate(() => {
@@ -129,12 +129,12 @@ try {
 
   await key('g')
   await dancer(true)
-  await key('3')
+  await key('6')
   await dancer(false)
   assert(player.karambit, 'cancelling the emote switched blades')
-  await key('3')
-  await until(() => player.knife && !player.karambit)
   await key('6')
+  await until(() => player.knife && !player.karambit)
+  await key('3')
   await until(() => player.knife && player.karambit)
   await strike('right')
   assert(!(await page.evaluate(() => window.leaked)), 'Visible blade on unarmed dancer')

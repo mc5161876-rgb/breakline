@@ -420,6 +420,16 @@ function cycleCamera(step) {
   follow.update(state, me, squad.watching, touch.enabled)
 }
 let outfit = readCosmetics()
+// Keep shortcut order local. The wire and replay format always use physical blade types.
+const bladeOrderKey = 'breakline.firstBlade'
+let ringFirst = outfit.blade === 'Knife' && outfit.ring !== 'Karambit'
+try {
+  const first = localStorage.getItem(bladeOrderKey)
+  if (first === outfit.blade || first === outfit.ring) ringFirst = first === outfit.ring
+} catch {}
+function orderedBlades({ blade, ring }) {
+  return ringFirst ? { blade: ring, ring: blade } : { blade, ring }
+}
 if (scene.view) applyCosmetics(scene.view, outfit)
 const dances = danceMenu({
   recovering: () => !!(state?.players[me]?.emote || state?.players[me]?.emoteRecovery),
@@ -489,12 +499,15 @@ const watch = characterPreview({
   sound,
   hint,
   close: closeWatch,
-  equip(value, kitsSaved) {
+  ringFirst: () => ringFirst,
+  equip(value, kitsSaved, firstCurved, selected) {
+    ringFirst = firstCurved
     outfit = cosmetics(value)
     clearTimeout(saveTimer)
     saveNotice = kitsSaved ? '' : 'Couldn’t save kits. They’ll last in this tab.'
     try {
       localStorage.setItem(cosmeticsKey, JSON.stringify(outfit))
+      localStorage.setItem(bladeOrderKey, ringFirst ? outfit.ring : outfit.blade)
     } catch {
       saveNotice = 'Couldn’t save. Changes last in this tab only.'
     }
@@ -504,6 +517,7 @@ const watch = characterPreview({
         if (!menu.hidden && $('local').hasAttribute('data-notice')) display()
       }, 5500)
     applyCosmetics(scene.view, outfit)
+    if (selected && scene.view.knife) scene.view.setKnife(true, -1000, ringFirst)
     if (connected) send({ type: 'cosmetics', ...outfit })
     showLook(false)
     dirty = true
@@ -672,6 +686,7 @@ const picker = roundPicker({
 function pickerModel() {
   return {
     ...scene.view.status(),
+    ...orderedBlades(outfit),
     wardrobe: outfit.wardrobe,
     round: state?.round,
     roundSummary: pickSummary(state, me),
@@ -2145,7 +2160,7 @@ function showLook(sync = true) {
       knife,
       !sidearm && !knife && isSniper(style),
       knife
-        ? karambit
+        ? karambit !== ringFirst
           ? 'primary'
           : 'karambit'
         : sidearm
@@ -2182,7 +2197,10 @@ function showLook(sync = true) {
   // Both direct draws are available from a firearm. Keep their positions
   // stable when drawing either blade, including custom key assignments.
   const tools = [hint('primary') + ' Primary', hint('handgun') + ' Glock']
-  if (!state?.infection) tools.push(hint('knife') + ' ' + blade, hint('karambit') + ' ' + ring)
+  if (!state?.infection) {
+    const order = orderedBlades({ blade, ring })
+    tools.push(hint('knife') + ' ' + order.blade, hint('karambit') + ' ' + order.ring)
+  }
   const emoteKeys = shownLow ? ['Crouched'] : []
   if (shownCrouch) {
     const stand =
@@ -2428,7 +2446,7 @@ function press(code, id = controls.action(code)) {
     // A quick strike uses the same selected blade, wind-up and interrupt
     // rules as ordinary play, then restores the gun that was in hand.
     const back = slot()
-    equipSlot(2, false)
+    equipSlot(2, ringFirst)
     quickStrike = { back, ticks: 0 }
     return
   }
@@ -2486,7 +2504,7 @@ function press(code, id = controls.action(code)) {
   if (!scene.view) return
   const { knife } = scene.view.status()
   if (id === 'knife' || id === 'karambit') {
-    equipSlot(2, id === 'karambit')
+    equipSlot(2, id === 'knife' ? ringFirst : !ringFirst)
   } else if (id === 'primary' || id === 'handgun') {
     equipSlot(id === 'primary' ? 0 : 1)
   } else if (id === 'prevSlot' || id === 'nextSlot') {

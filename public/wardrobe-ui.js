@@ -201,7 +201,7 @@ const arrow = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" strok
     <path d="M4 12a8 8 0 1 1 3 6M4 5v7h7"/>
   </svg>`
 
-export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
+export function wardrobeEditor(root, { scene, preview, close, equip, hint, ringFirst }) {
   const editor = document.createElement('div')
   editor.id = 'locker'
   editor.hidden = true
@@ -301,7 +301,7 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
       </div>
       <div class="locker-shelf" id="locker-Blades">
         ${bladesFor(false)}${bladesFor(true)}
-        <p>Pick one blade for each slot. <span class="locker-cycle">Tap your weapon in play to cycle through both blades. </span>Try four alternating swings in hand. All blades share the same reach, damage and speed.</p>
+        <p>Pick one blade to draw it first. Pick both to keep the straight blade first. <span class="locker-cycle">Tap your weapon in play to cycle through both blades. </span>Try four alternating swings in hand. All blades share the same reach, damage and speed.</p>
       </div>
       <div class="locker-shelf" id="locker-Kits"></div>
       <div class="locker-actions">
@@ -403,6 +403,7 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
   }
   function kitUpdate(applied) {
     const section = sectionFor(roleFor(draft.wardrobe))
+    if (applied) selectedSlot = null
     if (applied && !included(collection.value, section)) {
       collection.value = section
       collection.onchange()
@@ -420,7 +421,15 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
   const idle = 1000 / 28
   let saved, draft, seat, tab, slot, pose, area, drag, previous
   // The primary is a separate loadout choice. Kit slots only save cosmetics.
-  let originalPrimary, primary
+  let originalPrimary, primary, selectedSlot
+  function firstCurved() {
+    // Editing both slots together retains the original two-slot layout.
+    if (draft.blade !== saved.blade && draft.ring !== saved.ring) return false
+    if (selectedSlot) return selectedSlot === 'ring'
+    if (draft.blade !== saved.blade || draft.ring !== saved.ring)
+      return draft.blade === 'Knife' && draft.ring !== 'Karambit'
+    return ringFirst()
+  }
   let dirty = true,
     samples = false,
     drawnAt = 0
@@ -594,6 +603,8 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
       title = blade.name
       description = blade.description
       for (const key of all('[data-blade-key]')) {
+        const curved = key.nextElementSibling.dataset.equipped === 'ring'
+        key.dataset.bladeKey = curved === firstCurved() ? 'knife' : 'karambit'
         const label = hint(key.dataset.bladeKey)
         key.textContent = label === '—' ? 'Unbound' : label
         const item = key.nextElementSibling
@@ -606,7 +617,7 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
     previewButton.textContent =
       tab === 'Blades' ? 'Inspect & swing' : prop() ? 'Inspect in hand' : 'Watch movement'
     const changed = kits.changed || primary !== originalPrimary
-    reset.disabled = !changed && JSON.stringify(saved) === JSON.stringify(draft)
+    reset.disabled = firstCurved() === ringFirst() && !changed && JSON.stringify(saved) === JSON.stringify(draft)
     confirm.textContent = changed ? 'Save & equip' : 'Equip'
     confirm.toggleAttribute('data-pending', changed)
     if (tab === 'Kits') kits.update()
@@ -663,7 +674,7 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
             : roles.find((r) => r.group === shown)?.id
         draft.wardrobe = withRole(look, next, option)
       } else if (field === 'blade' || field === 'ring') {
-        slot = field
+        selectedSlot = slot = field
         draft[slot] = option
         fit()
       } else if (field === 'paint') draft.wardrobe = withFinish(draft.wardrobe, gun.value, option)
@@ -680,6 +691,7 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
     sync()
   }
   reset.onclick = () => {
+    selectedSlot = null
     Object.assign(draft, cosmetics(saved))
     primary = originalPrimary
     collection.value = ''
@@ -691,7 +703,7 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
   get('#locker-back').onclick = () => close()
   confirm.onclick = () => {
     const kitsSaved = kits.save() !== false
-    equip(cosmetics(draft), kitsSaved)
+    equip(cosmetics(draft), kitsSaved, firstCurved(), !!selectedSlot)
     close(primary === originalPrimary ? undefined : primary)
   }
   tryOn.onclick = () => {
@@ -723,13 +735,14 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
       return !editor.hidden
     },
     stageBlade(choice) {
-      slot = choice.curved ? 'ring' : 'blade'
+      selectedSlot = slot = choice.curved ? 'ring' : 'blade'
       draft[slot] = choice.id
       setTab('Blades')
       fit()
       get('#locker-Blades [data-showing]').focus({ preventScroll: true })
     },
     open(value, current) {
+      selectedSlot = null
       draft = value
       saved = cosmetics(value)
       seat = current.seat

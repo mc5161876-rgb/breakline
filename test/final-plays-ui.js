@@ -38,7 +38,7 @@ try {
   }
   const arena = await match.round(1)
   assert.equal(arena.appearance[0].ring, 'Undertow')
-  await h.keyboard.press('6')
+  await h.keyboard.press('3')
   await h.keyboard.press('e')
   await g.keyboard.press('3')
   await g.keyboard.press('e')
