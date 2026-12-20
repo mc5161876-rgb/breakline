@@ -84,7 +84,12 @@ try {
   const host = await p.getAttribute('#play', 'href')
   assert.deepEqual(
     await p.locator('.tiles a').evaluateAll((items) => items.map((item) => item.href)),
-    [host + '?map=oilrig&tour', host + '?map=solstice&watch&swing=Undertow', host + '?customize'],
+    [
+      host + '?map=highline&training=team',
+      host + '?map=oilrig&tour',
+      host + '?map=solstice&watch&swing=Undertow',
+      host + '?customize',
+    ],
   )
   assert.equal(
     await p.getAttribute('footer a', 'href'),
