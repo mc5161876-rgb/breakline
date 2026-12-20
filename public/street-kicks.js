@@ -23,9 +23,13 @@ const lasts = {
     [-186, -315, -163, 5],
     [198, -113, 180, 213],
   ],
+  track: [
+    [-212, -297, -171, -24],
+    [212, -90, 183, 193],
+  ],
   bomber: [
-    [-223, -335, -165, 4],
-    [224, -123, 165, 221],
+    [-223, -330, -165, -11],
+    [224, -118, 165, 207],
   ],
   street: [
     [-254, -313, -207, 2],
@@ -35,27 +39,27 @@ const lasts = {
 
 export function kicks(g, model, side) {
   const sport = model === 'tee' || model === 'athlete'
-  const female = model === 'street' || model === 'athlete'
+  const female = model === 'street' || model === 'athlete' || model === 'track'
   const [toe, front, heel, back] = lasts[model][side === 'Left' ? 0 : 1]
-  const narrow = model === 'street' ? -9 : model === 'bomber' ? -4 : 2
-  const w = model === 'tee' ? 80 : 70 + narrow
+  const narrow = model === 'track' ? -13 : model === 'street' ? -9 : model === 'bomber' ? -4 : 2
+  const w = model === 'tee' ? 74 : 67 + narrow
   // Distance down the shoe, half width and tongue height. The knitted
   // upper sweeps up the instep and then turns back under the ankle.
   const sections = [
     [0, 7, 39],
-    [0.022, 36 + narrow, 57],
-    [0.092, 55 + narrow, 66],
-    [0.18, 69 + narrow, 76],
-    [0.28, 74 + narrow, 94],
-    [0.36, 74 + narrow, 118],
-    [0.43, 72 + narrow, 151],
-    [0.51, w, 183],
-    [0.58, w + 1, 193],
-    [0.7, w + 3, 172],
-    [0.83, w, 170],
-    [0.91, w - 5, 165],
-    [0.97, w - 20, 146],
-    [1, 12, 103],
+    [0.022, 28 + narrow, 51],
+    [0.092, 52 + narrow, 64],
+    [0.18, 64 + narrow, 74],
+    [0.28, 69 + narrow, 90],
+    [0.36, 70 + narrow, 116],
+    [0.43, 70 + narrow, 141],
+    [0.51, w, 162],
+    [0.58, w + 1, 168],
+    [0.7, w, 152],
+    [0.83, w - 2, 148],
+    [0.91, w - 7, 135],
+    [0.97, w - 22, 129],
+    [1, 8, 81],
   ]
   const n = sections.length - 1
   function upper(t, u, thickness = 0) {
@@ -65,9 +69,9 @@ export function kicks(g, model, side) {
       b = sections[i + 1]
     const stride = mix(a[0], b[0], f)
     const width = mix(a[1], b[1], f)
-    const top = mix(a[2], b[2], f)
-    const sole = (sport ? 26 : 36) + 8 * stride + 8 * (stride - 0.44) ** 2
-    const y = sole + (top - sole) * (1 - 0.45 * u ** 4)
+    const top = mix(a[2], b[2], f) + (model === 'track' ? 25 * Math.max(0, 1 - 2.3 * stride) : 0)
+    const sole = (sport ? 25 : 30) + 8 * stride + 8 * (stride - 0.44) ** 2
+    const y = sole + (top - sole) * (1 - 0.59 * Math.abs(u) ** 2.7)
     return [
       mix(toe, heel, stride) + u * (width + thickness),
       y + thickness,
@@ -81,7 +85,7 @@ export function kicks(g, model, side) {
       x,
       mix(
         3 + 14 * (stride - 0.5) ** 2,
-        (sport ? 26 : 36) + 8 * stride + 8 * (stride - 0.44) ** 2,
+        (sport ? 25 : 30) + 8 * stride + 8 * (stride - 0.44) ** 2,
         y,
       ),
       z,
@@ -103,6 +107,12 @@ export function kicks(g, model, side) {
       return [top[0], mix(bottom[1], top[1], v), top[2]]
     }
     g.grid(exterior, n, 1, (t, v) => quarter(t, v))
+    g.cord(
+      exterior,
+      2.1,
+      arc(n, (t) => quarter(t, 0.9, 1)),
+      5,
+    )
     for (const [tone, a, b] of [
       [sport ? trim : shirt, 0.48, 0.68],
       [accent, 0.28, 0.4],
@@ -146,9 +156,24 @@ export function kicks(g, model, side) {
   const ankle = (u, v) => {
     const r = (sport ? 69 : 64) + (female ? -5 : 0) + 4 * Math.sin(v * Math.PI)
     const [x, , z] = upper(0.749, 0)
-    return [x + r * Math.sin(u * turn), 121 + 66 * v, z - r * Math.cos(u * turn)]
+    return [
+      x + r * Math.sin(u * turn),
+      105 + 61 * v + 14 * Math.cos(turn * u),
+      z - r * Math.cos(u * turn),
+    ]
   }
-  g.grid(exterior, 16, 3, ankle, true)
+  g.grid(exterior, 20, 3, ankle, true)
+  // A ribbed ankle binding buries the top edge of the heel.
+  g.grid(
+    sport ? shade : shirt,
+    20,
+    1,
+    (u, v) => {
+      const [x, y, z] = ankle(u, 0.79 + 0.1 * v)
+      return [x + Math.sin(turn * u) * 1.5, y, z - Math.cos(turn * u) * 1.5]
+    },
+    true,
+  )
   g.grid(
     sport ? shade : shirt,
     16,

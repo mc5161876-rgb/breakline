@@ -8,8 +8,12 @@ function goggles(g, female) {
   for (const s of sides) {
     const strap = (t, h, depth = 0) => {
       const a = mix(0.86, Math.PI, t)
-      const r = (female ? 125 : 120) - 0.43 * h + 9 * t + depth
-      return [cx + s * r * Math.sin(a), cy + h + (female ? -6 : 3) * t, cz - r * Math.cos(a)]
+      const r = (female ? 125 : 120) - 0.43 * h + (female ? 4 : 7) * t + depth
+      return [
+        cx + s * r * Math.sin(a),
+        cy + h + (female ? -10 : 3) * t - 4 * Math.sin(Math.PI * t),
+        cz - r * Math.cos(a),
+      ]
     }
     g.grid(0, 20, 1, (u, v) => strap(u, 32 * v - 16))
     for (const edge of sides) {
@@ -40,8 +44,8 @@ function goggles(g, female) {
   }
   function frame(x, v, inset = 0, d = 0) {
     const t = Math.abs(x)
-    const crown = 37 - 6 * t * t - 11 * t ** 12
-    const chin = -32 - 7 * Math.sin(t * Math.PI) + 16 * Math.max(0, 1 - t * 3.5) + 12 * t ** 10
+    const crown = 34 - 4 * t * t - 15 * t ** 8
+    const chin = -30 - 7 * Math.sin(t * Math.PI) + 13 * Math.exp(-22 * t * t) + 17 * t ** 8
     return point(x * (1 - inset * 0.009), mix(chin + inset, crown - inset, v), d)
   }
   for (const [tone, width, a, b] of [
@@ -74,9 +78,9 @@ function goggles(g, female) {
 // existing magazine pocket, away from the rifle and moving upper arm.
 function radio(g, female) {
   const mic = (x, y, d = 0) => [
-    x - 61 + 0.16 * y,
+    x - 65 + 0.16 * y,
     1400 + y - x * 0.13,
-    (female ? -200 : -194) + y * 0.14 - x * 0.12 - d,
+    (female ? -193 : -189) + y * 0.14 - x * 0.12 - d,
   ]
   const edge = [
     [-24, -43],
@@ -104,7 +108,7 @@ function radio(g, female) {
   tab(g, 5, mic, 0, -20, 40, 19, 5)
   tab(g, 3, mic, 0, -20, 23, 6, 7)
   for (const s of sides) g.stud(8, mic(s * 23, -34, 5), [-0.15, 0.25, -1], 2.8, 1, 6)
-  const cable = [-42, female ? 1236 : 1248, -241]
+  const cable = [-43, female ? 1231 : 1243, -235]
   piping(g, 0, 4.6, [
     mic(0, 37, -10),
     [-55, 1456, -170],
@@ -114,17 +118,28 @@ function radio(g, female) {
   ])
   piping(g, 0, 4.4, [
     mic(-5, -39, -6),
-    [-75, 1313, -218],
-    [-89, 1279, -223],
+    [-77, 1313, -212],
+    [-91, 1279, -220],
     [-75, female ? 1253 : 1264, -232],
     cable,
     [-28, 1208, -184],
   ])
   for (let i = 0; i < 4; i++)
     g.stud(5, mic(-5, -42 - i * 4, -6 + i * 3), [-0.12, -1, -0.62], 6, 3, 8)
+  // The lead is laced through a webbing loop above the shoulder.
+  const keeper = (u, v, d = 0) => [
+    -83 + 32 * u,
+    1457 + 17 * v + 5 * u,
+    -184 + 9 * v + 10 * u + (2 * u - 1) ** 2 * 13 - d,
+  ]
+  g.grid(2, 8, 2, (u, v) => keeper(u, v))
+  for (const edge of [0, 1]) {
+    g.grid(2, 1, 2, (u, v) => keeper(edge, v, -44 * u))
+    g.grid(1, 8, 1, (u, v) => keeper(u, edge * 0.82 + 0.15 * v, 1.2))
+  }
   // The lower coupling is set into the top of the pouch. Its recessed
   // neck keeps the cable seated through the waist blend in crouch.
-  const out = [-0.43, 0.74, -0.52]
+  const out = [-0.47, 0.76, -0.44]
   for (const [slot, delta, radius, length] of [
     [0, -25, 13, 24],
     [8, -3, 10, 3],

@@ -261,11 +261,23 @@ function wrap(part, bones, female) {
     const side = s === 1 ? 'Right' : 'Left'
     const joint = side + 'Arm'
     const arm = part(joint)
-    const bend = frame(bones[joint], bones[side + 'ForeArm'])
-    const r = female ? 60 : 71
-    band(arm, bend, bark, 0.42, 0.65, r, r - 2)
-    band(arm, bend, pine, 0.47, 0.59, r + 1)
-    for (const t of [0.44, 0.6]) band(arm, bend, reed, t, t + 0.019, r + 2)
+    // An oval section follows the biceps. The centre drifts toward the
+    // elbow as the muscle narrows, especially on the off-hand side.
+    const axis = frame(bones[joint], bones[side + 'ForeArm'])
+    const offset = female ? (s > 0 ? -12 : -2) : s > 0 ? -3 : -6
+    const bend = (t, u, v) => axis(t, offset + u * 0.89, v + mix(-17, -2, (t - 0.42) / 0.23))
+    const r = female ? 64 : 82
+    band(arm, bend, bark, 0.42, 0.65, r, r - 6, 24)
+    band(arm, bend, pine, 0.47, 0.59, r, r - 3, 24)
+    for (const t of [0.44, 0.6]) {
+      const radius = r + 2 - (t - 0.42) * 26
+      band(arm, bend, reed, t, t + 0.019, radius, radius, 24)
+    }
+    // A folded edge closes the air gap where the fabric meets the skin.
+    for (const t of [0.42, 0.65]) {
+      const radius = t === 0.42 ? r : r - 6
+      band(arm, bend, bark, t, t, radius, radius - 19, 24)
+    }
     if (female) sandal(part(side + 'Foot'), s)
     const leg = part(side + 'Leg')
     const shin = frame(bones[side + 'Leg'], bones[side + 'Foot'])

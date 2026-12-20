@@ -1,5 +1,6 @@
 import * as T from './three.js'
 import { dyes, rimLight } from './outfit-gear.js'
+import { eyeFit, portraitDetail } from './crew-detail.js'
 import { paint } from './face-paint.js'
 import { tones } from './wardrobe.js'
 import { streetPalette } from './street-gear.js'
@@ -64,6 +65,15 @@ const fabric = `
   uniform float tanned,dipped,feminine;
   float stripe(float value,float radius) {
     return 1.-smoothstep(radius,radius+.002+fwidth(value),abs(value));
+  }
+  // Fold shadows and the finer weave travel with the cut, even where a
+  // jacket wraps across a UV seam. Fade the threads below pixel scale.
+  float twill(vec3 p) {
+    vec2 yarn=vec2(p.x+.59*p.y,p.z-.37*p.y);
+    float diagonal=dot(yarn,vec2(1070.,-821.));
+    float warp=dot(yarn,vec2(413.,583.));
+    float visibility=1.-smoothstep(1.4,4.,fwidth(diagonal)+fwidth(warp));
+    return (sin(diagonal)*.1+cos(warp)*.043)*visibility;
   }
   float pigment(vec3 rgb) {
     float r=rgb.r+.0001;
@@ -151,7 +161,10 @@ const cuts = {
   `,
   Commando: `
     vec3 brow=startPoint*1000.;
-    bool face=abs(brow.x-18.)<78. && brow.y>1540. && brow.y<mix(1651.,1681.,feminine) && brow.z < -135.;
+    // Back the lower edge of the woven mask in shadow, including the
+    // outer corners below the eyes when the head is viewed in profile.
+    float temple=abs(brow.x-mix(29.,19.,feminine));
+    bool face=temple<68. && brow.y>mix(1614.,1623.,feminine) && brow.y<mix(1651.,1681.,feminine) && brow.z < -135.;
     if(!face) {
       skin=0.;
       float body=smoothstep(.88,1.20,h)*(1.-smoothstep(1.395,1.58,h));
@@ -190,15 +203,15 @@ const cuts = {
       vec3 panel=swatch(src,jersey,6.6);
       vec3 cloth=mix(src,swatch(src,denim,15.),dipped>.5?.82:.33);
       dyed=mix(mix(cloth,panel,lacquer),src,gold);
-      // Three leaves in a roundel match the other armor’s embossed crest.
+      // Five leaves in a roundel match the other armor’s embossed crest.
       vec2 seal=vec2(p.x,(h-1.307)*.96)*18.;
       if(dot(seal,seal)<1.35 && abs(forward)>.071) {
         float r=length(seal);
         float rim=stripe(r-.91,.066);
         float leaves=0.;
-        for(int i=0;i<3;++i) {
-          leaves=max(leaves,1.-smoothstep(.88,1.04,abs(seal.x)*4.6+abs(seal.y-.51)*3.6));
-          seal=mat2(-.5,.866,-.866,-.5)*seal;
+        for(int i=0;i<5;++i) {
+          leaves=max(leaves,1.-smoothstep(.88,1.04,abs(seal.x)*5.65+abs(seal.y-.51)*3.6));
+          seal=mat2(.309,.951,-.951,.309)*seal;
         }
         vec3 medallion=mix(denim,vec3(.78,.437,.091),max(max(leaves,rim),stripe(r,.129)));
         dyed=mix(dyed,medallion*(.75+value),1.-smoothstep(.96,1.,r));
@@ -227,6 +240,8 @@ const cuts = {
       vec3 ties=swatch(src,edge,mix(6.,7.,feminine));
       dyed=mix(silk,ties,red);
       if(dipped<.5) dyed=mix(dyed,src,.18);
+      // Fine ribbing on the tied silk, quieter texture on the hood.
+      dyed*=1.+twill(startPoint)*(.66+red*.56);
       // The weathered leather sword sling and grip remain dark.
       float leather=smoothstep(.88,1.53,src.r/(src.b+.001))*(1.-red);
       if(feminine<.5) dyed=mix(dyed,src,leather);
@@ -253,6 +268,19 @@ const cuts = {
     skin=0.;
     if(h>1.488 || (ax<.085 && h>1.36 && ratio<.53 && forward>.034)) {
       skin=1.;
+      if (feminine<.5) {
+        // White moustache, eyebrows and collar pick up warm bounce light.
+        skin*=1.-smoothstep(.50,.71,ratio);
+        float beard=1.-smoothstep(1.625,1.664,startPoint.y);
+        skin*=1.-beard*smoothstep(.37,.58,ratio);
+      } else {
+        // Retain a trace of workshop dust, softening a dark painted spot.
+        vec2 cheek=(startPoint.xy-vec2(-.048,1.626))/vec2(.026,.031);
+        float dust=(1.-smoothstep(.46,1.27,length(cheek)))*step(startPoint.z,-.12);
+        dyed=mix(src, natural*.78, dust*.88);
+        exposed=dust*.96;
+        if(h>1.488) dyed=mix(dyed,vec3(value),.13*flesh);
+      }
     } else if(feminine<.5) {
       if(ax>.274 && h>.973 && h<1.226 && ratio<.56) skin=1.;
       else if(h<.85 && ratio>.46) dyed=mix(src,swatch(src,denim,20.),smoothstep(.46,.63,ratio));
@@ -292,7 +320,7 @@ const cuts = {
         skin=smoothstep(1.284,1.343,h)*(1.-smoothstep(.043,.077,ax))*(1.-moss);
         vec3 cloth=swatch(src,mix(jersey,denim,1.-smoothstep(.82,.92,h)),6.);
         dyed=mix(src,cloth,moss*.94);
-        if(value>.43) dyed*=.78;
+        dyed*=1.-.22*smoothstep(.32,.59,value)*smoothstep(.0,.036,1.509-h)*(1.-skin);
       }
     }
   `,
@@ -336,13 +364,27 @@ const cuts = {
     bool beard=feminine<.5 && h>1.488 && ax<.088 && forward>.038;
     bool neck=h>mix(1.488,1.363,feminine) && ax<.083 && src.r>1.36*src.g && value>.075;
     if(h<1.543) skin=neck?smoothstep(1.36,1.62,src.r/(src.g+.0001)):0.;
+    if(!beard && !neck && h>.143 && h<1.507) {
+      bool scarf=feminine<.5 && h>1.02 && src.r>2.1*src.g && src.r>.023;
+      if(scarf) {
+        // Silk jacquard on the tie and pocket square.
+        vec2 knot=vec2(p.x+.7*h,p.x-.7*h)*81.;
+        float spot=length(fract(knot)-.5);
+        dyed*=.94+.26*(1.-smoothstep(.065,.19+fwidth(spot),spot));
+      } else if(value<.38) {
+        float dart=p.x+p.y*.41+.006*sin(h*18.);
+        float chalk=abs(fract(dart*63.)-.5);
+        float fine=(1.-smoothstep(.016,.063+fwidth(chalk),chalk))*(1.-smoothstep(.14,.5,fwidth(dart)*63.));
+        dyed*=1.+twill(startPoint)+fine*.32;
+      } else dyed*=.87;
+    }
     if(!beard && !neck && dipped>.5 && h<1.543) {
       bool leather=h<.143 && (h<.05 || src.r>1.24*src.b);
       bool silk=feminine<.5 && h>.93 && h<1.488 && src.r>2.1*src.g && src.r>.023;
-      if(silk) dyed=mix(src,swatch(src,edge,5.),.88);
+      if(silk) dyed=mix(dyed,swatch(dyed,edge,5.),.88);
       else if(!leather && value<.38) {
         vec3 wool=mix(jersey,denim,.32);
-        dyed=mix(src,swatch(src,wool,mix(27.,18.,feminine)),.93);
+        dyed=mix(dyed,swatch(dyed,wool,mix(27.,18.,feminine)),.93);
       }
     }
   `,
@@ -370,6 +412,7 @@ const cuts = {
       vec3 greenYarn=girl ? denim : jersey;
       dyed=mix(src,swatch(src,greenYarn,girl ? 27. : 10.),pine);
       dyed=mix(dyed,swatch(src,redYarn,girl ? 15. : 9.),red);
+      dyed*=1.+twill(startPoint)*max(red,pine);
       float y=h-mix(1.232,1.275,feminine);
       if(abs(y)<.057 && ax<mix(.146,.186,feminine)) {
         float t=atan(p.x,forward+.0001)*2.54648;
@@ -396,6 +439,7 @@ const cuts = {
       float nap=trousers ? mix(17.,20.,feminine) : mix(17.,34.,feminine);
       dyed=mix(src,swatch(src,coat,nap),red*mix(.61,1.,dipped));
     }
+    if(h<1.433) dyed*=1.+twill(startPoint)*red;
     // Quiet the brightest highlights so individual locks and stitches read.
     if(ratio>.61 && value>.25) dyed*=mix(.87,.57,smoothstep(.25,.87,value));
     // A border of eight-pointed stars follows the turn of the coat.
@@ -533,7 +577,12 @@ const water = `
       line=max(line,stripe(h-hem,.004));
       panel*=.97+.03*cos(331.*p.x)*sin(265.*h);
     }
-    dyed=mix(panel,edge,line)*clamp(value*1.36+.74,.48,1.03);
+    // Slight gathering against the waistband and a bound outer seam.
+    float ripples=sin(98.*h-36.*ax+1.7*sin(ax*32.));
+    float gather=1.-smoothstep(.01,.104,abs(h-mix(.97,.94,feminine)));
+    float seam=pool ? stripe(h-mix(.596,.735,feminine),.0014) : 0.;
+    float clothLight=clamp(value*1.36+.74,.48,1.03);
+    dyed=mix(panel,edge,max(line,seam*.43))*clothLight*(1.+.069*gather*ripples+twill(startPoint)*.75);
   }
 `
 cuts.Swimmer = water.replace('SPORT', 'true')
@@ -545,11 +594,12 @@ export function cloth(body, kit) {
   const m = body.material.clone()
   const { shirt, pants, trim, accent } = rolePalette(kit)
   const tribe = kit.role === 'Tracker'
+  const fit = eyeFit(body.id)
   const tint = tones[kit.skin]
   const cut = cuts[kit.role] ?? casual
   m.name = kit.role + ' | ' + kit.sex
   m.userData.cloth = kit.suit
-  m.customProgramCacheKey = () => 'crew-3-' + (cut === casual ? 'classic' : kit.role)
+  m.customProgramCacheKey = () => 'crew-4-' + (cut === casual ? 'classic' : kit.role)
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       jersey: { value: new T.Color(shirt) },
@@ -562,6 +612,11 @@ export function cloth(body, kit) {
       dipped: { value: Number(kit.suit !== 'Standard') },
       feminine: { value: Number(kit.sex === 'Female') },
     })
+    if (fit) {
+      shader.uniforms.eyePair = { value: new T.Vector4(...fit.slice(0, 4)) }
+      shader.uniforms.aperture = { value: new T.Vector2(fit[4], fit[5]) }
+      shader.uniforms.iris = { value: new T.Color(fit[6]) }
+    }
     if (tribe)
       shader.uniforms.motif = {
         value: Math.max(0, ['None', 'Ember', 'River', 'Dusk'].indexOf(kit.markings ?? 'Ember')),
@@ -578,13 +633,24 @@ export function cloth(body, kit) {
       )
     shader.fragmentShader =
       fabric +
+      (fit ? portraitDetail : '') +
       (tribe ? paint : '') +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `
       #include <color_fragment>
       {
-        vec3 src=diffuseColor.rgb, dyed=src, p=goodSide;
+        vec3 src=diffuseColor.rgb, p=goodSide;
+        // Recover contrast along the painted brows, lapel edges and folds
+        // without sharpening across different UV islands at a distance.
+        #ifdef USE_MAP
+          float nearView=1.-smoothstep(.0015,.0045,length(fwidth(startPoint)));
+          if(nearView>0.) {
+            vec3 broad=textureLod(map,vMapUv,2.2).rgb*diffuse;
+            src+=clamp(src-broad,-src*.43,src*.43)*(.39*nearView);
+          }
+        #endif
+        vec3 dyed=src;
         float h=p.z, ax=abs(p.x), forward=p.y;
         float value=dot(src,vec3(.28,.62,.10));
         float flesh=pigment(src), exposed=0.;
@@ -601,8 +667,25 @@ export function cloth(body, kit) {
           vec3 adjusted=mid*skinTone*pow(clamp(dyed/reference,.001,2.5),vec3(.86));
           adjusted*=mix(vec3(1.),vec3(1.028,.94,.94),smoothstep(.47,.84,skinTone.r));
           float coverage=max(exposed,skin*max(flesh,brow*inside));
+          ${
+            fit
+              ? `
+          // Pale painted highlights and saturated lips need the same
+          // complexion as the cheeks. Preserve teeth, lashes and hair.
+          vec2 center=vec2((eyePair.x+eyePair.y)*.5,eyePair.z);
+          vec2 faceUV=startPoint.xy*1000.-center;
+          float front=1.-smoothstep(24.,62.,abs(startPoint.z*1000.-eyePair.w));
+          float faceArea=1.-smoothstep(.78,1.08,length((faceUV+vec2(0.,6.))/vec2(74.,74.)));
+          float blush=smoothstep(.052,.18,src.r)*smoothstep(.08,.21,warmth)*(1.-smoothstep(.80,.94,warmth));
+          float lips=(1.-smoothstep(.78,1.06,length((faceUV+vec2(0.,67.))/vec2(34.,22.))))*
+            (1.-smoothstep(.31,.6,warmth))*smoothstep(.065,.18,src.r);
+          coverage=max(coverage,front*skin*max(faceArea*blush,lips));
+          `
+              : ''
+          }
           dyed=mix(dyed,max(adjusted,vec3(.001)),coverage);
         }
+        ${fit ? 'dyed=portrait(startPoint,dyed);' : ''}
         diffuseColor.rgb=${tribe ? 'paintFace(startPoint,dyed,feminine)' : 'dyed'};
       }
     `,

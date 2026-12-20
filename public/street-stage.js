@@ -56,56 +56,33 @@ function shades(g, female) {
   const x = female ? 27 : 32,
     y = female ? 1597 : 1641,
     z = female ? -212 : -193
-  const width = female ? 84 : 79
+  const width = female ? 82 : 77
   const fit = (u, v, d = 0) => [x + u, y + v, z + 0.0042 * u * u + 0.092 * v - d]
   for (const s of sides) {
-    const shape = female
-      ? [
-          [9, 11],
-          [16, 19],
-          [60, 24],
-          [width, 27],
-          [width - 3, 8],
-          [72, -16],
-          [63, -22],
-          [29, -24],
-          [18, -19],
-          [11, -7],
-        ]
-      : [
-          [9, 12],
-          [15, 20],
-          [63, 22],
-          [width, 16],
-          [width - 6, -15],
-          [72, -22],
-          [24, -22],
-          [14, -16],
-        ]
-    const border = shape.concat([shape[0]])
-    // A single continuous lens wrapped with a thick frame and brass pins.
-    g.grid(
-      lens,
-      shape.length,
-      3,
-      (u, v, i) => {
-        const [a, b] = shape[i]
-        return fit(s * mix(42, a, v), v * b)
-      },
-      true,
-    )
-    g.cord(
-      ink,
-      5.2,
-      border.map(([u, v]) => fit(s * u, v, 1)),
-    )
+    // One smooth curved pane. Sweep the rim around the same rounded
+    // corners as the lens so there are no radiating triangular highlights.
+    const pane = (u, v, d = 0) => {
+      const a = 2 * u - 1,
+        b = 2 * v - 1
+      const side = (width - 10) * 0.5
+      const x = 10 + side + a * (side - (5 - 2 * b) * b ** 4) + b * 2
+      const y = b * (21 - (5 - b) * a ** 4) + (female ? 4 : 1) * a
+      return fit(s * x, y, d)
+    }
+    g.grid(lens, 10, 8, (u, v) => pane(u, v))
+    g.cord(ink, 4.1, [
+      ...arc(8, (v) => pane(0, v, 1)).slice(0, -1),
+      ...arc(10, (u) => pane(u, 1, 1)).slice(0, -1),
+      ...arc(8, (v) => pane(1, 1 - v, 1)).slice(0, -1),
+      ...arc(10, (u) => pane(1 - u, 0, 1)),
+    ])
     g.cord(
       gold,
-      1.7,
-      border.slice(0, 4).map(([u, v]) => fit(s * u, v + 4, 3)),
+      1.5,
+      arc(10, (u) => pane(u, 1, 5)),
     )
-    const temple = fit(s * width, 14)
-    g.cord(ink, 6, [
+    const temple = pane(1, 0.84)
+    g.cord(ink, 4, [
       temple,
       [x + s * (width + 2), y + 12, z + 58],
       [x + s * (width + 1), y + 5, -87],
@@ -117,7 +94,7 @@ function shades(g, female) {
       g.ball(silver, [x + s * 78, 1601, -81], 5, 5, 5, 8, 4)
     }
   }
-  g.cord(ink, 4.7, [fit(-13, 13), fit(0, 16), fit(13, 13)])
+  g.cord(ink, 3.7, [fit(-13, 13), fit(0, 16), fit(13, 13)])
   g.cord(gold, 2.2, [fit(-12, 11, 4), fit(0, 13, 4), fit(12, 11, 4)])
 }
 
@@ -321,38 +298,51 @@ function record(g, back, female) {
 }
 
 function jacket(g, female) {
-  const w = female ? -28 : 0
+  const w = female ? -31 : -9
   const bottom = female ? 875 : 937
-  const coat = cut([
-    [bottom, 0, -13, female ? 227 : 182, female ? 203 : 166, 0.05],
-    [bottom + 44, 0, -12, female ? 226 : 189, female ? 197 : 164, 0.08],
-    [bottom + 57, 0, -13, female ? 225 : 203, female ? 190 : 171, 0.09],
-    [1038, 2, -17, 205 + w * 0.42, 168, 0.11],
-    [1118, 6, -29, 205 + w, 161, 0.17],
-    [1155, 10, -37, 201 + w, 162, 0.21],
-    [1210, 18, -45, 201 + w, 169, 0.27],
-    [1270, 21, -48, 206 + w, 179, 0.31],
-    [1342, 20, -49, 216 + w, 182, 0.34],
-    [1402, 20, -44, 223 + w, 165, 0.34],
-    [1443, 19, -40, 220 + w, 141, 0.34],
-    [1476, 21, -43, 158, 110, 0.27],
-    [1496, 22, -52, 131, 110, 0.18],
-  ])
+  const rows = [
+    [bottom, 0, -13, female ? 225 : 178, female ? 201 : 157, 0.05],
+    [bottom + 44, 0, -12, female ? 223 : 185, female ? 194 : 158, 0.08],
+    [bottom + 57, 0, -13, female ? 220 : 196, female ? 184 : 163, 0.09],
+    [1038, 2, -17, 196 + w * 0.42, 151, 0.11],
+    [1118, 6, -29, 194 + w, 144, 0.17],
+    [1155, 10, -37, 196 + w, 147, 0.21],
+    [1210, 18, -45, 196 + w, 153, 0.27],
+    [1270, 21, -48, 203 + w, 165, 0.31],
+    [1342, 20, -49, 215 + w, 164, 0.34],
+    [1402, 20, -44, 222 + w, 151, 0.34],
+    [1443, 19, -40, 210 + w, 128, 0.34],
+    [1465, 21, -46, 146, 105, 0.27],
+    [1480, 22, -52, 106, 94, 0.18],
+  ]
+  // Allow for the bomber's gathered back under the vinyl patch without
+  // pushing the lapels or microphone away from the chest.
+  if (!female)
+    for (const row of rows) {
+      const ease = row[0] < 1410 ? 14 : 6
+      row[2] += ease
+      row[4] += ease
+    }
+  const coat = cut(rows)
   const open = (h) =>
-    0.29 + 0.18 * (1 - (h - bottom) / (1496 - bottom)) + 0.044 * Math.cos(h * 0.024)
+    0.32 + 0.17 * (1 - (h - bottom) / (1480 - bottom)) + 0.044 * Math.cos(h * 0.024)
   function panel(u, h, d = 0) {
     const a = open(h)
-    return coat.around(a + (turn - 2 * a) * u, h, d)
+    const t = a + (turn - 2 * a) * u
+    const pleats = Math.sin(t * 11 + h * 0.016) + 0.55 * Math.sin(t * 18 - h * 0.014)
+    const hem =
+      Math.min(1, Math.max(0, (h - bottom - 43) / 22)) * Math.max(0, 1 - (h - bottom - 70) / 166)
+    return coat.around(t, h, d + 6 * hem * pleats)
   }
   g.grid(shirt, 30, coat.rows.length - 1, (u, v, i, j) => panel(u, coat.rows[j][0]))
   // Exposed tee, rolled neckline and an internal facing. The panel is
   // on the torso with the lapels, so weapon changes cannot pull it apart.
   const bottomTee = female ? 1105 : 923
   const inner = (u, v, d = 0) => {
-    const collar = 1459 + 28 * u * u
+    const collar = 1458 + 20 * u * u
     const h = mix(bottomTee, collar, v)
     const theta = open(h) * u
-    return coat.around(theta, h, -9 + d + 2 * Math.sin(v * 23 + 4 * u))
+    return coat.around(theta, h, -9 + d + 8 * v ** 6 + 2 * Math.sin(v * 23 + 4 * u))
   }
   g.grid(ink, 10, 18, (u, v) => inner(u * 2 - 1, v))
   g.cord(
@@ -376,21 +366,21 @@ function jacket(g, female) {
   for (const s of sides) {
     const front = coat.face()
     const zip = (h, d = 0, a = 0) => coat.around(s * (open(h) + a), h, d)
-    const edge = (n, d, a) => arc(n, (v) => zip(mix(bottom, 1496, v), d, a))
+    const edge = (n, d, a) => arc(n, (v) => zip(mix(bottom, 1480, v), d, a))
     // Line the opening and roll the inner edge onto the original undershirt.
-    g.grid(shade, 2, 18, (u, v) => zip(mix(bottom, 1496, v), -48 * u, -0.026 * u))
-    g.cord(shade, 9, edge(18, 1, 0.012))
+    g.grid(shade, 2, 18, (u, v) => zip(mix(bottom, 1480, v), -(48 - 39 * v ** 8) * u, -0.026 * u))
+    g.cord(shade, 7, edge(18, 1, 0.012))
     g.cord(gold, 2.2, edge(18, 9, 0.005))
     g.cord(trim, 2.7, edge(18, 5, 0.074))
     for (let i = 0; i < 6; i++) {
       const h = bottom + 87 + i * 74
       if (s < 0 || h < 1306) g.stud(gold, zip(h, 1, 0.114), [0, 0, -1], 5.4, 6, 8)
     }
-    g.grid(shade, 2, 8, (u, v) => front(s * (127 + v * 34 + u * 23), bottom + 92 + v * 131, 4))
+    g.grid(shade, 2, 8, (u, v) => front(s * (99 + v * 33 + u * 24), bottom + 92 + v * 131, 4))
     g.cord(
       trim,
       3,
-      arc(8, (v) => front(s * (131 + v * 34), bottom + 92 + v * 131, 8)),
+      arc(8, (v) => front(s * (106 + v * 33), bottom + 92 + v * 131, 8)),
     )
     g.cord(
       shade,
@@ -399,11 +389,11 @@ function jacket(g, female) {
     )
     // Folded collar and gold braid.
     const fold = (u, v, pad = 0) => {
-      const low = coat.around(s * (0.29 + v * 2.85), 1466, 5 + pad)
-      const t = s * (0.38 + v * 2.77)
+      const low = coat.around(s * (0.39 + v * 2.75), 1448 + 23 * v, 4 + pad)
+      const t = s * (0.45 + v * 2.69)
       const high = [
-        20 + (103 + pad) * Math.sin(t),
-        female ? 1498 : 1518,
+        20 + (94 + pad) * Math.sin(t),
+        1479 + 17 * v + (female ? 0 : 9),
         -58 - (93 + pad) * Math.cos(t),
       ]
       return low.map((c, i) => mix(c, high[i], u))
@@ -424,8 +414,8 @@ function jacket(g, female) {
       6,
       arc(17, (v) => fold(1, v, 0)),
     )
-    g.grid(shade, 17, 1, (v, u) => fold(1, v, -37 * u))
-    g.grid(shade, 3, 5, (v, u) => fold(u, 0, -48 * v))
+    g.grid(shade, 17, 1, (v, u) => fold(1, v, -(12 + 13 * v) * u))
+    g.grid(shade, 3, 5, (v, u) => fold(u, 0, -11 * v))
     g.cord(
       trim,
       2.8,
@@ -449,10 +439,10 @@ function sleeve(g, fore, pose, side, female) {
   const base = frame(a, b)
   const outer = side === 'Right' ? 1 : -1
   const wrist = outer === 1 ? [199, 1312, -323] : [-17, 1345, -573]
-  const map = (t, u, v) => base(t, u, v - (female ? 10 : 24))
+  const map = (t, u, v) => base(t, u, v - (female ? 9 : 15))
   const arm = frame(b, wrist)
   const f = (t, u, v) => arm(t, u - outer * 6, v - 6)
-  const w = female ? -12 : -2
+  const w = female ? -15 : -6
   function puff(mesh, path, profile) {
     mesh.grid(
       trim,
@@ -460,23 +450,32 @@ function sleeve(g, fore, pose, side, female) {
       profile.length - 1,
       (u, v, i, j) => {
         const [t, r] = profile[j]
-        const radius = r + w + 2.6 * Math.sin(u * turn * 5 + 4 * v)
-        return path(t, radius * Math.sin(u * turn), radius * Math.cos(u * turn))
+        const angle = turn * u
+        const gather = Math.sin(angle * 3 + v * 4) + 0.44 * Math.cos(angle * 5 - v * 3)
+        const loose = mesh === fore ? 1 : Math.max(0, (v - 0.45) * 2)
+        const radius = r + w + gather * (1.8 + 2 * loose)
+        return path(
+          t + 0.061 * loose * Math.cos(angle + 4 * v),
+          radius * Math.sin(angle),
+          radius * Math.cos(angle),
+        )
       },
       true,
     )
   }
   // Puffed satin sleeves, contrasting seam tape and striped rib cuffs.
   puff(g, map, [
-    [-0.26, 2],
+    [-0.26, 20],
     [-0.21, 53],
     [-0.11, 81],
     [0.03, 98],
     [0.17, 99],
     [0.46, 89],
-    [0.7, 83],
-    [0.73, 86],
-    [0.78, 81],
+    [0.66, 85],
+    [0.68, 79],
+    [0.73, 87],
+    [0.82, 81],
+    [0.85, 86],
     [0.93, 82],
     [1, 76],
     [1.1, 58],
@@ -486,9 +485,14 @@ function sleeve(g, fore, pose, side, female) {
     [-0.19, 37],
     [-0.14, 65],
     [-0.02, 79],
-    [0.22, 75],
-    [0.33, 69],
-    [0.39, 74],
+    [0.13, 80],
+    [0.2, 72],
+    [0.26, 78],
+    [0.35, 76],
+    [0.39, 72],
+    [0.45, 76],
+    [0.61, 69],
+    [0.67, 71],
     [0.74, 65],
     [0.78, 68],
     [0.82, 58],
@@ -506,11 +510,6 @@ function sleeve(g, fore, pose, side, female) {
     band(fore, f, tone, a, b, r + w, r + w - 1, 16)
   }
   band(fore, f, shade, 0.967, 0.978, 60 + w, 31, 16)
-  g.cord(
-    shade,
-    2.6,
-    arc(10, (t) => map(0.6 + 0.31 * t, outer * (87 - 3 * t + w), 0)),
-  )
 }
 
 export function stageGear(part, pose, female) {

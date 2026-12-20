@@ -74,6 +74,23 @@ const fabric = `
   }
 `
 
+// The panels have no UV seams. Keep broad fabric compression in bind
+// space, then fade the knit and pores at gameplay viewing distance.
+const tailoring = `
+  if (hardware < .5) {
+    float y = cutPoint.y;
+    float x = cutPoint.x;
+    float s = abs(x-.015);
+    float chest = smoothstep(.12,.175,s);
+    float gathering = .078 + .68*chest + .52*(1.-smoothstep(.14,.32,y));
+    float diagonal = y + .26*s + .024*sin(x*23.+y*11.);
+    float pleat = sin(85.*diagonal + .85*sin(x*20.)) + .62*sin(149.*diagonal);
+    float stitch = 1.-smoothstep(.006,.018,abs(y-.342));
+    float seam = cos(38.*x+5.*sin(y*6.));
+    diffuseColor.rgb *= .98 + gathering * (.12*pleat + .045*seam) - .07*chest*stitch;
+    roughnessFactor = .72 + .046*seam;
+  }
+`
 const colors = new Map()
 function material(kit, { shirt, pants, trim, accent, skin = 0xbf865e }) {
   const key = [kit.role, shirt, pants, trim, accent, skin].join()
@@ -96,7 +113,8 @@ function material(kit, { shirt, pants, trim, accent, skin = 0xbf865e }) {
     new T.Color(skin).multiply(new T.Color(0xb2705a)),
   ].map((tone) => new T.Color(tone))
   const m = new T.MeshStandardMaterial({ name: kit.role + ' · ' + kit.suit, side: T.DoubleSide })
-  m.customProgramCacheKey = () => 'street-knit-1'
+  const varsity = kit.role === 'Rapper' || kit.role === 'Football'
+  m.customProgramCacheKey = () => (varsity ? 'varsity-knit' : 'street-knit-1')
   m.onBeforeCompile = (shader) => {
     shader.uniforms.streetDyes = { value: palette }
     const vary = 'varying vec3 uniformColor,cutPoint; varying float finishID;\n'
@@ -113,7 +131,11 @@ function material(kit, { shirt, pants, trim, accent, skin = 0xbf865e }) {
       `,
       )
     shader.fragmentShader =
-      vary + shader.fragmentShader.replace('#include <emissivemap_fragment>', fabric)
+      vary +
+      shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        varsity ? fabric + tailoring : fabric,
+      )
   }
   rimLight(m)
   colors.set(key, m)

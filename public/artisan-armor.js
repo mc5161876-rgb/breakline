@@ -15,7 +15,7 @@ import {
   turn,
 } from './street-tailor.js'
 
-// Three rising leaves inside a sun. The same original mon appears in
+// Five rising leaves inside a sun. The same original mon appears in
 // repoussé on the helmet, on the small side guards, and on the back plate.
 function crest(g, project, radius, n = 20) {
   const ring = (tone, a, b, d) =>
@@ -32,15 +32,15 @@ function crest(g, project, radius, n = 20) {
   ring(pants, 0, 1, 1)
   ring(gold, 0.83, 1, 2)
   ring(trim, 0, 0.19, 3)
-  for (let i = 0; i < 3; i++) {
-    const t = (i * turn) / 3
+  for (let i = 0; i < 5; i++) {
+    const t = (i * turn) / 5
     g.polygon(
       gold,
       [
         [0, 0.24],
-        [-0.27, 0.46],
+        [-0.21, 0.46],
         [0, 0.76],
-        [0.27, 0.46],
+        [0.21, 0.46],
       ],
       (x, y) =>
         project(
@@ -65,10 +65,10 @@ function helmet(g) {
     )
   }
   g.grid(pants, 36, 9, (u, v) => dome(u * turn, v), true)
-  for (let j = 0; j < 16; j++) {
-    const t = (j * turn) / 16
+  for (let j = 0; j < 12; j++) {
+    const t = (j * turn) / 12
     g.cord(
-      j % 4 ? hem : lacquer,
+      j % 3 ? hem : lacquer,
       3.1,
       arc(8, (v) => dome(t, 0.91 * v, 1.8)),
       5,
@@ -96,10 +96,14 @@ function helmet(g) {
   // and return under the next plate like a woven ladder.
   for (let j = 0; j < 4; j++) {
     const rim = (u, v, d = 0) => {
-      const t = mix(0.86, turn - 0.86, u)
+      const t = mix(0.9 + 0.062 * j, turn - 0.9 - 0.062 * j, u)
       const fall = j + v
-      const r = 124 + fall * 13 + d
-      return p(r * Math.sin(t), 1701 - 42 * fall + 11 * Math.cos(t), -(r + 24) * Math.cos(t))
+      const r = 125 + fall * 9 + 3.4 * v + d
+      return p(
+        r * Math.sin(t),
+        1701 - 40 * fall + (9 + 7 * fall) * Math.cos(t),
+        -(r + 24) * Math.cos(t),
+      )
     }
     g.grid(enamel, 28, 2, (u, v) => rim(u, v))
     g.grid(pants, 28, 1, (u, v) => rim(u, 0.76 + 0.24 * v, 2))
@@ -139,7 +143,7 @@ function helmet(g) {
     const horn = (u, v, back = 0) => {
       const h = 1721 + 147 * u ** 1.75
       return p(
-        s * 167 * u,
+        s * 156 * u,
         h + v * (53 - 52 * u),
         -162 + 77 * u * u - 11 * Math.sin(v * Math.PI) * (1 - u) + back,
       )
@@ -188,18 +192,18 @@ function mask(g) {
 
 function cuirass(g) {
   const coat = cut([
-    [1072, -5, 0, 212, 163, 0.06],
-    [1110, -4, -11, 188, 159, 0.08],
-    [1165, 0, -25, 169, 163, 0.1],
-    [1220, 2, -42, 179, 178, 0.11],
-    [1278, 4, -48, 199, 185, 0.14],
-    [1342, 8, -37, 215, 187, 0.19],
-    [1400, 8, -23, 222, 177, 0.23],
-    [1440, 9, -24, 226, 161, 0.22],
-    [1478, 8, -25, 181, 149, 0.21],
-    [1501, 8, -27, 149, 121, 0.16],
-    [1520, 8, -42, 111, 98, 0.11],
-    [1522, 8, -45, 85, 79, 0.09],
+    [1066, -5, -3, 184, 157, 0.06],
+    [1110, -4, -11, 169, 142, 0.08],
+    [1165, 0, -34, 151, 139, 0.1],
+    [1220, 2, -51, 159, 156, 0.11],
+    [1278, 4, -56, 173, 164, 0.14],
+    [1342, 8, -43, 186, 164, 0.19],
+    [1400, 8, -27, 196, 152, 0.23],
+    [1440, 9, -27, 207, 135, 0.22],
+    [1478, 8, -30, 179, 116, 0.21],
+    [1501, 8, -36, 136, 99, 0.16],
+    [1520, 8, -42, 88, 79, 0.11],
+    [1522, 8, -45, 72, 68, 0.09],
   ])
   g.loft(pants, coat, 32)
   g.cord(
@@ -207,14 +211,49 @@ function cuirass(g) {
     3.5,
     arc(32, (u) => coat.around(turn * u, 1518, 2)),
   )
+  // Rounded shoulder ties bridge the cuirass and the moving armoured sleeve.
+  for (const s of sides) {
+    const tie = (u, v, d = 0) => {
+      const t = 0.62 + u * 1.74
+      return coat.around(
+        t * s,
+        1447 + 38 * v + 8 * Math.sin(u * Math.PI),
+        5 + 6 * Math.sin(v * Math.PI) + d,
+      )
+    }
+    g.grid(enamel, 14, 4, (u, v) => tie(u, v))
+    g.cord(
+      gold,
+      3,
+      arc(14, (u) => tie(u, 0.1, 2)),
+      5,
+    )
+    g.cord(
+      trim,
+      3,
+      arc(14, (u) => tie(u, 0.89, 2)),
+      5,
+    )
+  }
+  // The two folded lapels cross beneath the collar.
+  for (const s of sides) {
+    const lapel = (u, v, d = 0) =>
+      coat.face()(s * (72 + 24 * u - 96 * v), 1505 - 82 * v, 5 + d + (s > 0 ? 5 : 0))
+    g.grid(hem, 3, 8, (u, v) => lapel(u, v, 3 * Math.sin(Math.PI * u)))
+    g.cord(
+      lacquer,
+      3,
+      arc(8, (v) => lapel(0, v, 3)),
+    )
+  }
   for (const back of [false, true]) {
     const sign = back ? 1 : -1
     function layer(u, h, d = 0) {
       const t = (u - 0.5) * 2.99
-      return coat.around((back ? Math.PI : 0) + t, h + 16 * Math.abs(Math.sin(t)), d)
+      return coat.around((back ? Math.PI : 0) + t, h + 23 * Math.sin(t) ** 2, d)
     }
     for (let row = 0; row < 4; row++) {
-      const strip = (u, v, d = 0) => layer(u, 1102 + row * 54 + v * 54, 11 * (1 - v) + d)
+      const strip = (u, v, d = 0) => layer(u, 1102 + row * 54 + v * 54, 8 * (1 - v) + d)
       g.grid(enamel, 24, 2, (u, v) => strip(u, v))
       g.grid(pants, 24, 1, (u, v) => strip(u, v * 0.26, 3))
       g.cord(
@@ -230,8 +269,12 @@ function cuirass(g) {
         )
       }
     }
-    const bib = (u, v, d = 0) => layer(u, 1318 + v * (102 + 21 * Math.sin(Math.PI * u)), 4 + d)
-    g.grid(pants, 24, 5, (u, v) => bib(u, v))
+    const bib = (u, v, d = 0) => {
+      const width = 0.93 - 0.31 * v * v
+      const scallop = 101 + 17 * Math.sin(Math.PI * u) ** 2 - 15 * Math.sin(Math.PI * u) ** 12
+      return layer(0.5 + width * (u - 0.5), 1318 + v * scallop, 4 + d)
+    }
+    g.grid(enamel, 24, 5, (u, v) => bib(u, v))
     g.cord(
       trim,
       4,
@@ -242,26 +285,35 @@ function cuirass(g) {
       3,
       arc(24, (u) => bib(u, 0.09, 3)),
     )
+    for (const edge of [0, 1]) {
+      g.cord(
+        pants,
+        6,
+        arc(10, (v) => bib(edge, v, 1)),
+        5,
+      )
+      g.grid(pants, 1, 10, (u, v) => bib(edge, v, -20 * u))
+    }
     const project = coat.face(back)
-    crest(g, (a, b, d) => project(a, 1380 + b, 9 + d), back ? 51 : 39)
+    crest(g, (a, b, d) => project(a, 1374 + b, 9 + d), back ? 43 : 36)
     for (const s of sides) {
-      g.grid(enamel, 3, 7, (u, v) => project(s * (96 + 17 * u - 12 * v), 1430 + 73 * v, 7))
+      g.grid(enamel, 3, 7, (u, v) => project(s * (84 + 26 * u - 11 * v), 1416 + 82 * v, 7))
       g.cord(
         gold,
         4,
-        arc(8, (v) => project(s * (96 - 12 * v), 1430 + 73 * v, 8)),
+        arc(8, (v) => project(s * (84 - 11 * v), 1416 + 82 * v, 8)),
       )
       g.cord(
         ink,
         14,
-        arc(7, (u) => project(s * (105 + 23 * u), 1430 - 117 * u, 5)),
+        arc(7, (u) => project(s * (96 + 20 * u), 1416 - 110 * u, 5)),
       )
       g.cord(
         enamel,
         9,
-        arc(7, (u) => project(s * (105 + 23 * u), 1430 - 117 * u, 13)),
+        arc(7, (u) => project(s * (96 + 20 * u), 1416 - 110 * u, 13)),
       )
-      g.stud(gold, project(s * 122, 1346, 16), [s * sign * 0.3, 0, sign], 12, 7)
+      g.stud(gold, project(s * 109, 1346, 16), [s * sign * 0.3, 0, sign], 12, 7)
     }
   }
 }
@@ -272,14 +324,14 @@ function shoulder(g, pose, side) {
   const s = side === 'Left' ? -1 : 1
   const map = frame(pose[side + 'Arm'], pose[side + 'ForeArm'])
   const pad = [
-    [-0.29, 2],
-    [-0.25, 70],
-    [-0.19, 102],
-    [0.07, 103],
-    [0.29, 100],
-    [0.48, 92],
-    [0.67, 83],
-    [0.73, 62],
+    [-0.3, 2],
+    [-0.26, 42],
+    [-0.18, 73],
+    [0.07, 88],
+    [0.29, 85],
+    [0.48, 80],
+    [0.67, 71],
+    [0.73, 55],
   ]
   g.grid(
     pants,
@@ -287,18 +339,22 @@ function shoulder(g, pose, side) {
     pad.length - 1,
     (u, v, i, j) => {
       const [t, r] = pad[j]
-      return map(t, r * Math.cos(u * turn), r * Math.sin(u * turn) - 15)
+      return map(t, r * Math.cos(u * turn), r * Math.sin(u * turn) - 11)
     },
     true,
   )
   for (let row = 0; row < 4; row++) {
     const lath = (u, v, d = 0) => {
-      const t = (u - 0.5) * 3.42
+      const t = (u - 0.5) * (2.99 + 0.06 * row)
       const h = row + v
-      const r = 112 + (row === 0 ? 3 : -4 * row) + 13 * v + d
-      return map(-0.22 + h * 0.221, s * r * Math.cos(t), r * Math.sin(t) - 15)
+      const r = 94 - 2 * row + 8 * v + d - 25 * Math.max(0, 1 - h) ** 2 - 7 * Math.sin(t) ** 2
+      return map(
+        -0.275 + h * 0.226 + 0.075 * Math.sin(t) ** 2,
+        s * r * Math.cos(t),
+        r * Math.sin(t) - 11,
+      )
     }
-    g.grid(enamel, 12, 2, (u, v) => lath(u, v))
+    g.grid(enamel, 12, 4, (u, v) => lath(u, v))
     g.grid(pants, 12, 1, (u, v) => lath(u, 1, -32 * v))
     for (const end of [0, 1]) g.grid(pants, 2, 1, (u, v) => lath(end, u, -28 * v))
     g.grid(pants, 12, 1, (u, v) => lath(u, 0.76 + 0.24 * v, 2))
@@ -308,7 +364,13 @@ function shoulder(g, pose, side) {
       arc(12, (u) => lath(u, 1, 3)),
       5,
     )
-    for (const edge of [0, 1]) g.cord(gold, 3.4, [lath(edge, 0), lath(edge, 1)], 5)
+    for (const edge of [0, 1])
+      g.cord(
+        gold,
+        3.4,
+        arc(4, (v) => lath(edge, v)),
+        5,
+      )
     for (let i = 0; i < 8; i++)
       g.grid(i % 3 === 0 ? trim : pants, 1, 2, (u, v) =>
         lath((i + 0.5) / 8 + (u - 0.5) * 0.03 + 0.031 * v * (row % 2 ? 1 : -1), 0.06 + v * 0.88, 4),
@@ -326,11 +388,11 @@ function shoulder(g, pose, side) {
 
 function sash(g) {
   const belt = cut([
-    [1015, -5, 2, 219, 161, 0.03],
-    [1035, -5, 2, 228, 176, 0.03],
-    [1072, -6, 2, 219, 174, 0.03],
-    [1100, -5, 1, 197, 159, 0.03],
-    [1120, -5, -2, 184, 157, 0.03],
+    [1015, -5, 2, 201, 151, 0.03],
+    [1035, -5, 2, 207, 165, 0.03],
+    [1072, -6, 2, 191, 158, 0.03],
+    [1100, -5, 1, 176, 145, 0.03],
+    [1120, -5, -2, 161, 141, 0.03],
   ])
   g.loft(pants, belt)
   for (const y of [1035, 1054, 1073]) {

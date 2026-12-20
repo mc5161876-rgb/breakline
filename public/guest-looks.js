@@ -1,7 +1,7 @@
 import { Color } from './three.js'
 import { kicks } from './street-kicks.js'
 import { pieces, lock, noise, piping, tab } from './costume.js'
-import { arc, cut, mix, turn, sides } from './street-tailor.js'
+import { arc, cut, frame, mix, turn, sides } from './street-tailor.js'
 
 // Costume details drawn from the six supplied front and three-quarter
 // references. No photo, video texture or face sprite is loaded by the game.
@@ -242,18 +242,45 @@ function broadcast(g) {
   // Webbed plate carrier, a raised centre, stepped shoulder straps, and
   // concentric bar tacks where the pouch straps are sewn to the front.
   const shell = cut([
-    [1028, 2, -21, 165, 142, 0.15],
-    [1068, 2, -19, 182, 153, 0.17],
-    [1212, 5, -23, 191, 168, 0.18],
-    [1320, 13, -37, 185, 174, 0.23],
-    [1372, 12, -38, 150, 174, 0.24],
-    [1404, 12, -39, 127, 166, 0.24],
+    [1036, 2, -26, 144, 142, 0.15],
+    [1046, 2, -27, 159, 144, 0.16],
+    [1068, 2, -29, 171, 143, 0.17],
+    [1148, 4, -32, 179, 148, 0.18],
+    [1193, 5, -34, 180, 151, 0.18],
+    [1246, 6, -39, 166, 159, 0.21],
+    [1320, 13, -39, 158, 169, 0.23],
+    [1372, 12, -38, 137, 168, 0.24],
+    [1397, 12, -38, 119, 153, 0.24],
+    [1404, 12, -39, 105, 130, 0.24],
   ])
-  g.loft(2, shell, 32)
+  // Cut the sides of both plates back to the padded black cummerbund.
+  // Both insert edges follow the narrowing armholes, including the bevel.
+  g.loft(1, shell, 40)
+  for (const center of [0, Math.PI]) {
+    const arcWidths = [0.84, 0.91, 0.98, 0.98, 0.96, 0.89, 0.93, 1.04, 1.12, 1.1]
+    const bib = (u, j) => {
+      const h = shell.rows[j][0]
+      const half = arcWidths[j]
+      return shell.around(center + (2 * u - 1) * half, h, 3)
+    }
+    g.grid(2, 20, shell.rows.length - 1, (u, v, i, j) => bib(u, j))
+    for (const edge of [0, 1]) {
+      g.cord(
+        3,
+        3.8,
+        shell.rows.map((row, j) => bib(edge, j)),
+      )
+      g.cord(
+        4,
+        1.7,
+        shell.rows.map((row, j) => bib(edge ? 0.974 : 0.026, j)),
+      )
+    }
+  }
   const face = shell.face()
-  for (const h of [1034, 1050, 1350, 1392]) {
+  for (const h of [1042, 1392]) {
     g.cord(
-      h === 1034 ? 1 : 3,
+      h === 1042 ? 1 : 3,
       5,
       arc(32, (u) => shell.around(u * turn, h, 2)),
     )
@@ -262,11 +289,11 @@ function broadcast(g) {
   // where the vest narrows above the chest. The back uses the reverse axis.
   const panel = shell.face(true)
   for (const side of [face, panel]) {
-    for (let row = 0; row < 4; row++) {
-      const h = 1082 + row * 39
-      for (let k = -3; k <= 3; k++) {
-        tab(g, 3, side, k * 39, h, 37, 24, 3)
-        tab(g, 2, side, k * 39, h + 3, 33, 17, 6)
+    for (let row = 0; row < 3; row++) {
+      const h = 1081 + row * 53
+      for (let k = -2; k <= 2; k++) {
+        tab(g, 3, side, k * 45, h, 43, 33, 6)
+        tab(g, 2, side, k * 45, h + 2, 40, 24, 10)
       }
     }
     tab(g, 0, side, 0, 1303, 125, 55, 7, 6)
@@ -278,18 +305,18 @@ function broadcast(g) {
     }
   }
   for (const s of sides) {
-    for (const height of [1082, 1121, 1160]) {
+    for (const height of [1081, 1134, 1187]) {
       g.grid(1, 14, 1, (u, v) =>
-        shell.around((0.29 + 0.42 * u) * Math.PI * s, height + (v - 0.5) * 25, 3),
+        shell.around((0.274 + 0.452 * u) * Math.PI * s, height + (v - 0.5) * 34, 3),
       )
       g.grid(3, 14, 1, (u, v) =>
-        shell.around((0.29 + 0.42 * u) * Math.PI * s, height + (v - 0.5) * 17, 5),
+        shell.around((0.274 + 0.452 * u) * Math.PI * s, height + (v - 0.5) * 27, 5),
       )
     }
     const path = [
-      face(104 * s, 1256, 1),
-      face(101 * s, 1320, 7),
-      face(95 * s, 1372, 7),
+      face(92 * s, 1256, 4),
+      face(93 * s, 1320, 10),
+      face(90 * s, 1372, 10),
       [11 - 99 * s, 1420, -143 - s * 29],
       [10 - 108 * s, 1477, -105 - s * 32],
       [8 - 113 * s, 1492, -50 - s * 34],
@@ -306,7 +333,7 @@ function broadcast(g) {
         path.map(([x, y, z]) => [x + k * 7, y, z + k * 1.65]),
         24,
       )
-    const buckle = (x, h, d) => face(x + s * (101 - 0.11 * (h - 1320)), h, d)
+    const buckle = (x, h, d) => face(x + s * (93 - 0.11 * (h - 1320)), h, d)
     tab(g, 0, buckle, 0, 1333, 66, 49, 14, 5)
     tab(g, 7, buckle, 0, 1333, 52, 34, 18)
     tab(g, 1, buckle, 0, 1333, 45, 26, 21)
@@ -457,39 +484,41 @@ function curtains(g) {
   }
 }
 
-function track(part) {
+function track(part, bones) {
   const g = part()
   curtains(g)
   const collar = cut([
-    [1392, 6, -19, 113, 146, 0.21],
-    [1410, 7, -24, 123, 136, 0.21],
-    [1440, 9, -27, 124, 119, 0.21],
-    [1481, 11, -32, 109, 116, 0.21],
-    [1493, 11, -35, 104, 112, 0.2],
-    [1503, 11, -39, 99, 108, 0.2],
-    [1513, 11, -39, 99, 109, 0.2],
-    [1514, 11, -39, 93, 104, 0.2],
+    [1412, 8, -26, 112, 109, 0.21],
+    [1433, 9, -27, 116, 124, 0.21],
+    [1449, 9, -28, 112, 119, 0.21],
+    [1475, 11, -33, 99, 106, 0.21],
+    [1491, 11, -36, 93, 103, 0.2],
+    [1505, 11, -39, 94, 102, 0.2],
+    [1510, 11, -39, 93, 102, 0.2],
+    [1513, 11, -39, 89, 98, 0.2],
   ])
-  g.loft(17, collar, 32)
-  g.loft(
-    2,
-    cut([
-      [1473, 11, -39, 74, 79, 0.2],
-      [1492, 11, -39, 86, 97, 0.2],
-      [1514, 11, -39, 93, 104, 0.2],
-    ]),
-    32,
-  )
-  g.cord(
-    1,
-    4,
-    arc(32, (t) => collar.around(t * turn, 1513, 1)),
-  )
-  g.cord(
-    3,
-    1.5,
-    arc(32, (t) => collar.around(t * turn, 1504, 1)),
-  )
+  // A ribbed stand collar scooped below the chin. Continue its dark
+  // lining down the inside and tuck the lower lip into the shell.
+  const rim = (t, h, d = 0) => {
+    const front = Math.max(0, Math.cos(t)) ** 2
+    const fall = (h - 1412) / 101
+    const p = collar.around(t, h, d + 2.4 * Math.sin(t * 5 + fall * 3))
+    p[1] -= front * fall * 21
+    p[2] -= front * fall * 14
+    return p
+  }
+  g.grid(17, 40, collar.rows.length - 1, (u, v, i, j) => rim(turn * u, collar.rows[j][0]), true)
+  g.grid(2, 40, 1, (u, v) => rim(turn * u, 1513 - 51 * v, -24 * v), true)
+  for (const [tone, h, radius] of [
+    [1, 1511, 4],
+    [3, 1502, 1.9],
+    [2, 1495, 1.5],
+  ])
+    g.cord(
+      tone,
+      radius,
+      arc(40, (t) => rim(turn * t, h, 1)),
+    )
   const zip = [
     [0, 1214, -168],
     [0, 1243, -177],
@@ -497,9 +526,9 @@ function track(part) {
     [0, 1340, -187],
     [0, 1370, -179],
     [4, 1400, -167],
-    [9, 1435, -149],
-    [10, 1484, -150],
-    [10, 1514, -150],
+    [9, 1435, -154],
+    [10, 1461, -150],
+    [10, 1492, -155],
   ]
   for (const s of sides) {
     piping(
@@ -517,13 +546,44 @@ function track(part) {
     zip.map(([a, b, c]) => [a, b, c - 3]),
     20,
   )
-  g.stud(8, [9, 1508, -148], [0, 0, -1], 8, 6)
+  g.stud(8, [9, 1487, -155], [0, 0, -1], 8, 6)
   g.cord(9, 2.4, [
-    [13, 1506, -155],
-    [13, 1483, -158],
-    [3, 1483, -158],
-    [4, 1506, -155],
+    [13, 1484, -161],
+    [13, 1459, -161],
+    [3, 1459, -161],
+    [4, 1484, -161],
   ])
-  g.stud(8, [9, 1484, -156], [0, 0, -1], 5, 3)
-  for (const side of ['Left', 'Right']) kicks(part(side + 'Foot'), 'bomber', side)
+  g.stud(8, [9, 1459, -159], [0, 0, -1], 5, 3)
+  for (const side of ['Left', 'Right']) {
+    kicks(part(side + 'Foot'), 'track', side)
+    // Gathered nylon gusset covers the bend between the two racing tapes.
+    const name = side + 'ForeArm'
+    const sleeve = part(name)
+    const map = frame(bones[name], side === 'Left' ? [-17, 1345, -573] : [199, 1312, -323])
+    const sections = [
+      [-0.22, 12],
+      [-0.16, 38],
+      [-0.07, 48],
+      [0.03, 50],
+      [0.1, 47],
+      [0.19, 37],
+      [0.22, 26],
+    ]
+    sleeve.grid(
+      1,
+      20,
+      sections.length - 1,
+      (u, v, i, j) => {
+        const [t, width] = sections[j]
+        const a = u * turn
+        const w = width + Math.cos(a * 3 + v * 6) * 3
+        return map(
+          t + 0.03 * Math.sin(a + v * 3),
+          w * Math.sin(a) + (side === 'Left' ? 22 : -19),
+          w * Math.cos(a) - 6,
+        )
+      },
+      true,
+    )
+  }
 }

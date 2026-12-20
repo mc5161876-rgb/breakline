@@ -153,8 +153,8 @@ function displayCopy(source) {
   return { pivot, model, tall: Math.min(1.75, size.y * pivot.scale.y) }
 }
 
-// A rest pose for examining the chest and belt. The hands sweep around the
-// hips and meet behind the waist, with the left wrist just above the right.
+// Ease the elbows outward to clear the holster, then let the forearms
+// hang slightly forward so the cuffs and gloves remain visible.
 function displayArms(body, rig) {
   const weapon = body.getObjectByName('RivalLooks')
   const bend = new T.Quaternion()
@@ -166,26 +166,35 @@ function displayArms(body, rig) {
     const ready = pose()
     point(0.205 * side, -0.22, 0.02, 0.05 * side, -0.32, -0.05)
     const hip = pose()
-    if (side < 0) point(-0.146, -0.185, 0.179, 0.251, -0.125, 0.18)
-    else point(0.105, -0.24, 0.119, -0.253, -0.147, 0.117)
-    const rest = pose()
-    // The original Flint carries a full hiking pack. Join the wrists just
-    // below its waist strap so the pack cannot swallow the left forearm.
-    if (side < 0) point(-0.058, -0.2, 0.142, 0.183, -0.251, 0.162)
-    else point(0.056, -0.249, 0.084, -0.219, -0.265, 0.071)
-    const packed = pose()
-    return (amount, pack) => {
+    // Turn the palm inward around the forearm, leaving the elbow in
+    // place. A long coat needs a little more room at the waist.
+    const hanging = (wide) => {
+      const x = side * (wide ? 0.005 : -0.014)
+      const y = wide ? -0.28 : -0.29
+      const z = wide ? -0.149 : side < 0 ? -0.143 : -0.096
+      point(side * (wide ? 0.157 : 0.092), -0.293, side < 0 ? 0.018 : 0.055, x, y, z)
+      if (side < 0) {
+        const axis = new T.Vector3(x, y, z)
+          .normalize()
+          .applyQuaternion(upper.quaternion.clone().invert())
+        lower.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(axis, 0.89))
+      }
+      return pose()
+    }
+    const rest = hanging(false)
+    const bulky = hanging(true)
+    return (amount, wide) => {
       const u = T.MathUtils.smoothstep(amount, side < 0 ? 0 : 0.06, side < 0 ? 0.93 : 1)
       for (let i = 0; i < 2; i++) {
         const q = (i ? lower : upper).quaternion
-        bend.slerpQuaternions(hip[i], pack ? packed[i] : rest[i], u)
+        bend.slerpQuaternions(hip[i], wide ? bulky[i] : rest[i], u)
         q.slerpQuaternions(ready[i], hip[i], u).slerp(bend, u)
       }
     }
   })
-  return (amount, pack) => {
+  return (amount, wide) => {
     weapon.visible = amount < 0.12
-    for (const turn of arms) turn(amount, pack)
+    for (const turn of arms) turn(amount, wide)
   }
 }
 
@@ -199,9 +208,9 @@ export function wardrobeStage(renderer, assets, actor) {
   const draw = actor(crew, assets, 0)
   const poses = []
   const camera = new T.PerspectiveCamera(30, 1, 0.035, 55)
-  const ambient = new T.HemisphereLight(0xe4f4ff, 0xb8b3b0, 1.17)
-  const key = new T.DirectionalLight(0xfff2e0, 2.41)
-  key.position.set(3.2, 4.4, 2.7)
+  const ambient = new T.HemisphereLight(0xe4f4ff, 0xb8b3b0, 0.97)
+  const key = new T.DirectionalLight(0xfff2e0, 2.22)
+  key.position.set(3.45, 4.65, 2.32)
   key.target.position.set(0, 1, 0)
   key.castShadow = true
   key.shadow.mapSize.set(1024, 1024)
@@ -416,7 +425,7 @@ export function wardrobeStage(renderer, assets, actor) {
       }
       draw(stance, time)
       poses[rig] ??= displayArms(crew, rig)
-      poses[rig](relaxed, rig && !wardrobe.role)
+      poses[rig](relaxed, wardrobe.role === 'Claus' || wardrobe.role === 'Toymaker')
       // Keep high hats and tied hair inside the crop while shorter-haired
       // faces remain large enough to recognize on a three-column card.
       const shell = wardrobe.role && crew.getObjectByName(rig ? 'Flint' : 'Harbor')

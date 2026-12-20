@@ -88,7 +88,7 @@ try {
     // Check the holiday and ranger outfits away from trim and embroidery.
     await check('ChristmasElf', 'Male', 'front', { sleeve: [215, 246, 16, 18], boot: [224, 637] })
     await check('ChristmasElf', 'Female', 'front', { hem: [268, 324, 17, 26] })
-    await check('Toymaker', 'Male', 'front', { forearm: [212, 311, 14, 17], boot: [227, 639] })
+    await check('Toymaker', 'Male', 'front', { forearm: [178, 335, 14, 17], boot: [227, 639] })
     await check('Toymaker', 'Female', 'front', { trousers: [263, 419] })
     await check('Elf', 'Female', 'front', { hem: [252, 349], boot: [232, 635, 10, 24] })
     await check('Claus', 'Female', 'arms', { sleeve: [146, 469, 52, 34] })

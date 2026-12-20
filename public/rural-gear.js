@@ -192,13 +192,26 @@ function patch(g, female) {
     ],
     7.8,
   )
+  // Fine saddle stitching around the curved bib patch.
+  for (let i = 0; i < 24; i++) {
+    const stitch = (t) => {
+      const x = Math.cos(t),
+        y = Math.sin(t)
+      return sign(
+        32 * Math.sign(x) * Math.abs(x) ** 0.57,
+        20 * Math.sign(y) * Math.abs(y) ** 0.57,
+        3,
+      )
+    }
+    g.cord(honey, 1.05, [stitch((turn * i) / 24), stitch((turn * (i + 0.62)) / 24)], 4)
+  }
   g.cord(leaf, 1.7, [sign(-18, -10, 8), sign(12, -5, 8), sign(22, 1, 8)], 4)
   g.ball(ivory, sign(18, 8, 6), 4, 4, 3, 7, 4)
 }
 
 // Tapered steel blade with a rolled lip, pressed ribs and ash handle.
 function spade(g) {
-  const shaft = frame([68, 1192, 157], [-205, 1462, 99])
+  const shaft = frame([68, 1192, 149], [-192, 1462, 99])
   band(g, shaft, tan, 0.015, 1.04, 14, 14, 14)
   for (const a of [0, 0.97]) {
     band(g, shaft, steel, a, a + 0.11, 17, 19)
@@ -218,8 +231,8 @@ function spade(g) {
   const blade = (u, v, d = 0) => {
     const x = u * 2 - 1
     const t = 1.018 + v * (0.423 - 0.18 * Math.abs(x) ** 2)
-    const r = 65 + 14 * Math.sin(v * Math.PI)
-    return shaft(t, x * r, 7 - 22 * x * x + 8 * Math.sin(v * Math.PI) + d)
+    const r = 58 + 20 * Math.sin(v * Math.PI) - v * 6
+    return shaft(t, x * r, 7 - 27 * x * x + 8 * Math.sin(v * Math.PI) + d)
   }
   g.grid(steel, 24, 12, (u, v) => blade(u, v))
   g.cord(
@@ -282,19 +295,24 @@ function basket(g) {
   const map = (u, v, d = 0) => {
     const a = u * turn
     return [
-      11 + (115 + 49 * v + d) * Math.sin(a),
-      1153 + 246 * v,
-      170 + (76 + 14 * v + d) * Math.cos(a),
+      11 + (91 + 67 * v + 23 * Math.sin(Math.PI * v) + d) * Math.sin(a),
+      1153 + 246 * v + 7 * Math.sin(a * 2) * v,
+      162 + (56 + 34 * v + 15 * Math.sin(Math.PI * v) + d) * Math.cos(a),
     ]
   }
-  g.grid(tan, 32, 3, (u, v) => map(u, v), true)
-  for (let i = 0; i < 18; i++) {
-    const row = i / 18
+  g.grid(tan, 32, 10, (u, v) => map(u, v), true)
+  for (let i = 0; i < 15; i++) {
+    const row = i / 15
     g.grid(
       i % 3 ? honey : tan,
       32,
       2,
-      (u, v) => map(u, row + v * 0.043, 4 + 2 * Math.sin(Math.PI * v)),
+      (u, v) =>
+        map(
+          u,
+          row + v * 0.057,
+          4 + 2 * Math.sin(Math.PI * v) + 2 * Math.cos(turn * 8 * u + Math.PI * i),
+        ),
       true,
     )
   }
@@ -302,11 +320,24 @@ function basket(g) {
     g.cord(
       bark,
       3.6,
-      arc(18, (v) => map(i / 16, v, 4 + 5 * Math.cos(v * 18 * Math.PI))),
+      arc(30, (v) => map(i / 16, v, 4 - 5 * Math.sin(v * 15 * Math.PI + i * Math.PI))),
       4,
     )
+  // Twist the willow rim in pairs. The two canes wind alternately
+  // behind each upright, over the canvas that caps the open weave.
+  for (const s of sides) {
+    g.cord(
+      s > 0 ? straw : honey,
+      3.9,
+      arc(128, (u) => {
+        const beat = turn * 16 * u
+        return map(u, 0.996 + 0.018 * s * Math.sin(beat), 16 + s * 4 * Math.cos(beat))
+      }),
+      5,
+    )
+  }
   // Wrapped canvas binding and a fine contrast edge below the rim.
-  g.grid(ribbon, 32, 1, (u, v) => map(u, 0.846 + 0.11 * v, 14), true)
+  g.grid(ribbon, 32, 3, (u, v) => map(u, 0.846 + 0.11 * v, 14), true)
   for (const v of [0, 0.11, 0.85, 0.96, 1]) {
     g.cord(
       v === 0.85 || v === 0.96 ? trim : tan,

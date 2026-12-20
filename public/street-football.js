@@ -224,27 +224,35 @@ function helmet(g, center, female) {
 }
 
 function pads(g, female) {
-  const w = female ? -23 : 0
-  const jersey = cut([
-    [893, 0, -17, 207, 151, 0],
-    [932, 0, -17, 218, 171, 0],
-    [954, 0, -17, 223, 174, 0],
-    [970, 0, -17, 220, 171, 0],
-    [991, 2, -19, 225 + w * 0.35, 175, 0.015],
-    [1020, 3, -20, 216 + w * 0.5, 169, 0.025],
-    [1052, 4, -22, 211 + w * 0.85, 167, 0.04],
-    [1110, 8, -30, 198 + w, 163, 0.08],
-    [1150, 10, -37, 202 + w, 163, 0.11],
-    [1190, 11, -43, 206 + w, 168, 0.15],
-    [1250, 12, -49, 220 + w, 179, 0.19],
-    [1310, 14, -52, 231 + w, 184, 0.23],
-    [1355, 16, -47, 247 + w, 178, 0.28],
-    [1400, 18, -37, 255 + w, 162, 0.32],
-    [1442, 20, -42, 244 + w, 141, 0.34],
-    [1472, 20, -47, 214 + w, 120, 0.34],
-    [1495, 20, -48, 145, 100, 0.29],
+  const w = female ? -35 : -12
+  const rows = [
+    [893, 0, -17, 194, 146, 0],
+    [932, 0, -17, 203, 159, 0],
+    [954, 0, -17, 212, 162, 0],
+    [970, 0, -17, 204, 155, 0],
+    [991, 2, -19, 217 + w * 0.35, 165, 0.015],
+    [1020, 3, -20, 211 + w * 0.5, 150, 0.025],
+    [1052, 4, -22, 208 + w * 0.85, 144, 0.04],
+    [1110, 8, -30, 194 + w, 134, 0.08],
+    [1150, 10, -37, 202 + w, 140, 0.11],
+    [1190, 11, -43, 209 + w, 150, 0.15],
+    [1250, 12, -49, 222 + w, 166, 0.19],
+    [1310, 14, -52, 231 + w, 176, 0.23],
+    [1355, 16, -47, 243 + w, 167, 0.28],
+    [1400, 18, -37, 252 + w, 151, 0.32],
+    [1442, 20, -42, 243 + w, 131, 0.34],
+    [1472, 20, -47, 199 + w, 108, 0.34],
+    [1495, 20, -48, 133, 91, 0.29],
     [1500, 20, -53, 92, 72, 0.12],
-  ])
+  ]
+  // Ease at the back keeps the lower jersey number clear of the shoulder
+  // blades and the curved waistband clear of the hips.
+  for (const row of rows) {
+    const ease = row[0] < 945 ? 1 : row[0] < 1210 ? 13 : 6
+    row[2] += ease
+    row[4] += ease
+  }
+  const jersey = cut(rows)
   // Let the fabric gather above the belt, keeping the upper chest flat
   // for the numbers and the side seams pinned to the same profile.
   g.grid(
@@ -274,9 +282,9 @@ function pads(g, female) {
             [1513, 20, -54, 56, 44, 0.12],
           ]
         : [
-            [1485, 13, -58, 123, 109, 0.21],
-            [1504, 13, -62, 119, 105, 0.19],
-            [1522, 12, -72, 115, 98, 0.12],
+            [1485, 13, -58, 100, 102, 0.21],
+            [1504, 13, -62, 97, 95, 0.19],
+            [1522, 12, -72, 92, 87, 0.12],
             [1525, 12, -74, 75, 76, 0.11],
           ],
     ),
@@ -289,7 +297,7 @@ function pads(g, female) {
       g.cord(
         shade,
         2.1,
-        arc(10, (u) => map(s * (140 + 60 * u - 61 * u * u), 1443 - u * 418, 1.6)),
+        arc(10, (u) => map(s * (105 + 110 * u - 59 * u * u), 1464 - u * 250, 2.1)),
       )
       g.grid(shade, 5, 8, (u, v, i, j) =>
         jersey.around(
@@ -345,15 +353,22 @@ function sleeve(g, pose, side, female) {
   const start = pose[side + 'Arm'],
     end = pose[side + 'ForeArm']
   const sign = side === 'Left' ? -1 : 1
-  const map = frame(start, end)
-  const w = female ? -7 : 0
+  const axis = frame(start, end)
+  // Compress the high outside edge of each pad, then let the lower
+  // portion gather in small rolls above the sleeve band.
+  const map = (t, u, v) => {
+    const crease = Math.max(0, 1 - Math.abs(t - 0.28) * 8)
+    const r = 1 + 0.046 * crease * Math.sin(0.12 * v + 0.032 * u)
+    return axis(t, u * r * 0.96, v * r)
+  }
+  const w = female ? -17 : -10
   const slices = [
-    [-0.32, 25],
-    [-0.28, 66],
-    [-0.18, 105],
-    [-0.04, 123],
-    [0.1, 127],
-    [0.27, 119],
+    [-0.32, 40],
+    [-0.28, 72],
+    [-0.18, 103],
+    [-0.04, 120],
+    [0.1, 120],
+    [0.27, 115],
     [0.35, 112],
     [0.4, 106],
     [0.43, 103],
@@ -369,7 +384,10 @@ function sleeve(g, pose, side, female) {
     shirt,
     22,
     1,
-    (u, v) => map(-0.32, 26 * v * Math.sin(u * turn), 26 * v * Math.cos(u * turn)),
+    (u, v) => {
+      const r = (slices[0][1] + w) * v
+      return map(slices[0][0], r * Math.sin(u * turn), r * Math.cos(u * turn))
+    },
     true,
   )
   g.grid(
@@ -387,9 +405,17 @@ function sleeve(g, pose, side, female) {
       [b, t] = slices[j]
     band(g, map, bands[j - 7], a, b, r + w, t + w, 22)
   }
+  const yoke = (u) => {
+    const t = -0.235
+    const [a, r0] = slices[1]
+    const [b, r1] = slices[2]
+    const r = mix(r0, r1, (t - a) / (b - a)) + w + 0.8
+    return map(t, r * Math.sin(turn * u), r * Math.cos(turn * u))
+  }
+  g.cord(shade, 2, arc(22, yoke), 5)
   // The close-knit compression cuff stays inside the pads as the arm swings.
   const under = (t, u, v) => map(t, u + (sign < 0 ? -6 : -3), v - 4)
-  band(g, under, ink, 0.605, 0.807, 77, 65)
+  band(g, under, ink, 0.605, 0.807, 72, 64)
   band(g, under, shade, 0.773, 0.802, 68, 67)
   band(g, under, ink, 0.807, 0.807, 65, 41)
   // Wrap the shoulder marking around the outside of each pad.
@@ -410,12 +436,12 @@ function sleeve(g, pose, side, female) {
 }
 
 function belt(g) {
-  const r = 228
+  const r = 215
   const waist = cut([
-    [891, 0, -17, r - 6, 172, 0],
-    [899, 0, -17, r, 179, 0],
-    [932, 0, -17, r, 179, 0],
-    [939, 0, -17, r - 6, 175, 0],
+    [891, 0, -17, r - 6, 163, 0],
+    [899, 0, -9, r, 177, 0],
+    [932, 0, -9, r, 177, 0],
+    [939, 0, -9, r - 6, 170, 0],
   ])
   g.loft(ink, waist)
   for (let i = 0; i < 8; i++) {
@@ -442,15 +468,15 @@ function shorts(g, side, female) {
   // bind-pose centres down each leg so both stripes reach the knee guard.
   const leg = cut([
     [433, s * 155, s < 0 ? -117 : 0, 80, 81],
-    [468, s * 153, s < 0 ? -126 : -16, 91, 111],
-    [510, s * 151, s < 0 ? -130 : -30, 97, 117],
-    [553, s * 143, s < 0 ? -120 : -39, 99, 113],
-    [601, s * 138, s < 0 ? -108 : -43, 98, 111],
-    [650, s * 132, s < 0 ? -95 : -39, 102, 114],
-    [730, s * 120, s < 0 ? -69 : -31, 113, 122],
-    [814, s * 110, s < 0 ? -43 : -28, 119, 123],
-    [870, s * 106, s < 0 ? -26 : -24, 116, 132],
-    [909, s * 102, -18, 108, 145],
+    [468, s * 153, s < 0 ? -126 : -16, 88, 97],
+    [510, s * 151, s < 0 ? -130 : -30, 90, 101],
+    [553, s * 143, s < 0 ? -120 : -39, 93, 99],
+    [601, s * 138, s < 0 ? -108 : -43, 91, 96],
+    [650, s * 132, s < 0 ? -95 : -39, 97, 106],
+    [730, s * 120, s < 0 ? -69 : -31, 110, 117],
+    [814, s * 110, s < 0 ? -43 : -28, 111, 122],
+    [870, s * 106, s < 0 ? -26 : -24, 108, 128],
+    [909, s * 102, -18, 104, 140],
   ])
   const n = leg.rows.length - 1
   const profile = (t, j, d = 0) => {
@@ -475,12 +501,43 @@ function shorts(g, side, female) {
       profile((s * Math.PI) / 2 + x + (u - 0.5) * w, j + 1, tone === accent ? 4 : 2),
     )
   }
+  // A padded pocket in the same cloth as the leg, with a ribbed
+  // surround and a pair of pressed seams cupping the kneecap.
+  const pad = (u, v, d = 0) => {
+    const a = u * 2 - 1
+    const b = v * 2 - 1
+    const theta = a * (0.69 - 0.15 * b ** 4)
+    const h = 525 + b * (69 - 8 * a ** 4)
+    const depth = (1 - a * a) * (1 - b * b) * 12
+    return leg.around(theta, h, (female ? (h - 814) * 0.039 : 0) + depth + d + 4)
+  }
+  g.grid(pants, 10, 9, (u, v) => pad(u, v))
+  for (const edge of [0, 1]) {
+    g.cord(
+      ink,
+      2,
+      arc(10, (u) => pad(u, edge)),
+      4,
+    )
+    g.cord(
+      ink,
+      2,
+      arc(9, (v) => pad(edge, v)),
+      4,
+    )
+    g.cord(
+      ink,
+      1.8,
+      arc(8, (u) => pad(0.21 + 0.58 * u, 0.37 + 0.22 * edge + 0.045 * (2 * u - 1) ** 2, 1)),
+      4,
+    )
+  }
   // An asymmetric rally towel with a folded corner and woven end stripes.
   if (s > 0) {
     const towel = (u, v, d) => {
-      const x = (u - 0.5) * 94
+      const x = (u - 0.5) * 79
       const fold = 11 * Math.sin(u * 10 + 2 * v) + 4 * Math.sin(v * 17)
-      return [106 + x + 14 * v, 926 - 214 * v - 11 * u, -198 + x * 0.24 + 19 * v + fold - d]
+      return [106 + x + 14 * v, 926 - 185 * v - 11 * u, -180 + x * 0.24 + 19 * v + fold - d]
     }
     g.grid(cream, 9, 9, (u, v) => towel(u, v, 0))
     for (const [tone, y] of [
@@ -494,7 +551,7 @@ function shorts(g, side, female) {
 
 function socks(g, pose, side, female) {
   const map = frame(pose[side + 'Leg'], pose[side + 'Foot'])
-  const w = female ? -11 : 0
+  const w = female ? -13 : 0
   const slices = [
     [0.066, 65],
     [0.16, 97],
@@ -505,8 +562,8 @@ function socks(g, pose, side, female) {
     [0.42, 97],
     [0.46, 96],
     [0.54, 93],
-    [0.79, female ? 74 : 91],
-    [0.97, female ? 63 : 78],
+    [0.79, female ? 79 : 88],
+    [0.97, female ? 70 : 76],
   ]
   const tones = [shade, shirt, trim, shirt, accent, shirt, trim, shirt, shirt, shade]
   for (let i = 1; i < slices.length; i++) {

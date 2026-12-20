@@ -1,4 +1,4 @@
-# Breakline · 0.18.3
+# Breakline · 0.18.4
 
 **Performance update** · Practice prepares the weapon and target as the arena loads. Distant base characters retain their original movement and textures. Aiming through the scope restores the full model. Unchanged art and sound can stay in the browser cache across updates. Mac players can choose a smaller download for their chip or use the universal version.
 
@@ -63,7 +63,7 @@ Press **R** to load one shell every half second. If you have a shell loaded, fir
 
 Open **Locker** before you ready up. Both sides can equip their own look.
 
-- **Crew** has 30 character choices plus the original outfits. Look for the Samurai’s sun crest, the Rapper’s mic pendant and the Toymaker’s star apron. The original outfits have their own gear details, from rescue reflectors to climbing slings.
+- **Crew** has 30 character choices plus the original outfits. Hide the gun for a relaxed stance with the sleeves and gloves in view. Zoom in for details like the Samurai’s five-petal crest, the Executive’s woven suit and the Toymaker’s folded collar. The original outfits have their own gear details, from rescue reflectors to climbing slings.
 - **Gear** opens on **Outfit**. Compare nine looks on your character with the gun out of the way. **Character** changes body, skin tone and available face paint, or body, headgear and carrier for original outfits. **Gloves** shows all twelve pairs. Select **Try on** to see them in first person.
 - **Guns** lets you choose a different finish for each primary and the Glock. To change your starting weapon, choose **Set primary**, then **Save & equip**. **Kits** stores three complete looks on this device. Choose **Save & equip** to use a look.
 - **Blades** has 11 choices. Equip one blade to put it on **3**. The other moves to **6**. Change both together for straight on **3** and curved on **6**. Choose **Inspect & swing** for an in-hand preview. Compare another blade and select **Use in Locker** to try it before saving. Press **I** during play to inspect. With Undertow, the flourish belongs to the inspect. Each left click swings one blade and keeps both grips in your hands. The next swing uses the opposite hand. **Shear** is the unchained pair. Pause in first person and open **Camera → Compare blades** to see that same frame with another blade. This preview keeps your saved choices intact.
