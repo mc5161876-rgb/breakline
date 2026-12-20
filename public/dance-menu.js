@@ -1,3 +1,5 @@
+import { keyboardCode, label } from './bindings.js'
+import { emotePreferences } from './emote-preferences.js'
 import { outfits, rigIndex } from './wardrobe.js'
 import { emotes, emoteList, griddy, isEmote } from './emotes.js'
 import { rolePreview } from './role-preview.js'
@@ -17,7 +19,8 @@ for (const [i, d] of emoteList.entries()) {
   pairs.set(d, lead)
 }
 
-export function danceMenu({ view, costume, close, shortcut }) {
+export function danceMenu({ view, costume, close, shortcut, controls, recovering }) {
+  const prefs = emotePreferences(controls)
   const modal = document.getElementById('dance-room')
   const find = (id) => modal.querySelector('#dance-' + id)
   const stage = find('stage'),
@@ -50,40 +53,142 @@ export function danceMenu({ view, costume, close, shortcut }) {
   } catch {
     /* Session-only when storage is disabled. */
   }
-  const rows = emoteList.map((d, i) => {
+  const equip = find('equip')
+  const star = find('star')
+  const bind = find('bind')
+  const clear = find('clear')
+  const status = find('status')
+  const filters = ['all', 'favorites', 'keys']
+  let mode = 'all'
+  let listening = false
+  const rows = emoteList.map((d) => {
+    const group = document.createElement('div')
     const row = document.createElement('button')
     row.type = 'button'
     row.dataset.emote = d.id
-    row.innerHTML = '<span></span><strong></strong><small></small>'
-    row.firstElementChild.textContent = two(i + 1)
-    row.children[1].textContent = d.name
-    row.setAttribute('aria-label', d.name + (d.at != null ? ', source ' + stamp(d.at) : ''))
+    row.innerHTML = '<strong></strong><small></small>'
+    row.firstElementChild.textContent = d.name
     row.onclick = () => pick(d)
-    list.append(row)
-    return row
+    const toggle = document.createElement('label')
+    toggle.innerHTML = '<input type="checkbox"><span aria-hidden="true"></span>'
+    const check = toggle.firstElementChild
+    check.setAttribute('aria-label', 'Favorite ' + d.name)
+    check.onchange = () => favorite(d.id)
+    group.append(toggle, row)
+    list.append(group)
+    return { group, row, check }
   })
+  function favorite(id) {
+    const added = prefs.toggleFavorite(id)
+    if (modal.open) filter()
+    return added
+  }
+  function prompt(message = 'Press a key') {
+    const free = ['Digit7', 'Digit8', 'Digit9', 'Digit0', 'KeyY', 'KeyU', 'KeyO', 'KeyL']
+      .filter((code) => !controls.action(code) && !prefs.emoteFor(code))
+      .slice(0, 3)
+    const hint = free.length ? ' · Try ' + free.map(label).join(', ') : ''
+    return message + hint + ' · Esc to cancel'
+  }
+  function actions() {
+    const id = current.id
+    const code = prefs.assigned(id)
+    const blocked = code && prefs.conflict(id, code)
+    star.setAttribute('aria-pressed', String(prefs.isFavorite(id)))
+    star.textContent = prefs.isFavorite(id) ? '★ Favorited' : '☆ Favorite'
+    bind.textContent = listening
+      ? 'Cancel'
+      : code
+        ? 'Key · ' + label(code) + (blocked ? ' !' : '')
+        : 'Bind key'
+    bind.setAttribute('aria-pressed', String(listening))
+    clear.hidden = !code
+    status.textContent = listening ? prompt() : blocked || (!prefs.saved ? 'This tab only' : '')
+    const key = shortcut()
+    find('hint').textContent = key === '—' ? '' : 'Tap ' + key + ' for equipped · Hold for wheel'
+  }
   function filter() {
     const term = query.value.trim().toLowerCase()
+    let bound = 0
     shown = emoteList.filter((d, i) => {
-      const row = rows[i]
-      row.hidden = ![
-        two(i + 1),
-        d.name,
-        d.at != null ? stamp(d.at) : '',
-        ...(d.also ?? []).map(stamp),
-        d.role === 'partner' ? 'partner' : '',
-        pairs.has(d) ? 'pair' : '',
-        d.group ? 'group' : 'solo',
-      ]
-        .join(' ')
-        .toLowerCase()
-        .includes(term)
-      return !row.hidden
+      const { group, row, check } = rows[i]
+      const code = prefs.assigned(d.id)
+      if (code) bound++
+      check.checked = prefs.isFavorite(d.id)
+      group.hidden =
+        (mode === 'favorites' && !check.checked) ||
+        (mode === 'keys' && !code) ||
+        ![
+          two(i + 1),
+          d.name,
+          d.at != null ? stamp(d.at) : '',
+          ...(d.also ?? []).map(stamp),
+          d.role === 'partner' ? 'partner' : '',
+          pairs.has(d) ? 'pair' : '',
+          d.group ? 'group' : 'solo',
+        ]
+          .join(' ')
+          .toLowerCase()
+          .includes(term)
+      if (!group.hidden) {
+        const source = d.at != null ? stamp(d.at) : 'Original'
+        const key = code ? label(code) + (prefs.keyFor(d.id) ? '' : ' !') : ''
+        row.setAttribute(
+          'aria-label',
+          [d.name, source, d === selected && 'Equipped', key && 'Key ' + key]
+            .filter(Boolean)
+            .join(', '),
+        )
+        row.lastElementChild.textContent = key
+          ? (d === selected ? '✓ ' : '') + key
+          : d === selected
+            ? '✓ Equipped'
+            : source
+        row.lastElementChild.toggleAttribute('data-key', !!key)
+      }
+      return !group.hidden
     })
+    for (const name of filters) find(name).setAttribute('aria-pressed', String(mode === name))
+    find('favorites').textContent = 'Favorites ' + prefs.favorites.length
+    find('keys').textContent = 'Keys ' + bound
     find('total').textContent = shown.length + ' / ' + emoteList.length
     find('empty').hidden = !!shown.length
+    find('empty').textContent = term
+      ? 'No moves found'
+      : mode === 'favorites'
+        ? 'Select the star on a move to add it to your favorites.'
+        : 'Select a move and choose Bind key to play it with one press.'
     if (shown.length && !shown.includes(current)) pick(shown[0], true)
+    else actions()
   }
+  for (const name of filters)
+    find(name).onclick = () => {
+      mode = name
+      filter()
+      if (shown.length) rows[emoteList.indexOf(current)].row.scrollIntoView({ block: 'nearest' })
+    }
+  star.onclick = () => favorite(current.id)
+  bind.onclick = () => {
+    listening = !listening
+    bind.focus()
+    actions()
+  }
+  bind.onblur = () => {
+    listening = false
+    actions()
+  }
+  function assign(code) {
+    const error = code !== null && prefs.conflict(current.id, code)
+    if (error) {
+      status.textContent = prompt(error)
+      return
+    }
+    listening = false
+    prefs.bind(current.id, code)
+    filter()
+    bind.focus()
+  }
+  clear.onclick = () => assign(null)
   function playback(value) {
     playing = value
     find('pause').textContent = playing ? 'Pause' : 'Play'
@@ -112,19 +217,14 @@ export function danceMenu({ view, costume, close, shortcut }) {
       (d.ticks / 60).toFixed(1) + ' s',
       d.role === 'partner' ? 'Partner' : d.group ? 'Group' : 'Solo',
     ].join('   /   ')
-    find('equip').textContent = activeMatch
-      ? 'Use now'
-      : d === selected
-        ? 'Keep equipped'
-        : 'Equip emote'
+    equip.disabled = false
+    equip.textContent = activeMatch ? 'Use now' : d === selected ? 'Keep equipped' : 'Equip emote'
+    availability()
     find('equip-key').textContent = shortcut()
-    for (const [i, row] of rows.entries()) {
-      const item = emoteList[i]
-      row.setAttribute('aria-pressed', String(item === d))
-      row.lastElementChild.textContent =
-        item === selected ? '✓ Equipped' : item.at != null ? stamp(item.at) : 'Original'
-    }
-    if (scroll) rows[emoteList.indexOf(current)].scrollIntoView({ block: 'nearest' })
+    actions()
+    for (const [i, { row }] of rows.entries())
+      row.setAttribute('aria-pressed', String(emoteList[i] === d))
+    if (scroll) rows[emoteList.indexOf(current)].row.scrollIntoView({ block: 'nearest' })
   }
   function step(by) {
     if (!shown.length) return
@@ -133,6 +233,7 @@ export function danceMenu({ view, costume, close, shortcut }) {
   function dismiss() {
     if (!modal.open) return false
     drag = null
+    listening = false
     clothing.show(null)
     modal.close()
     return activeMatch
@@ -152,7 +253,16 @@ export function danceMenu({ view, costume, close, shortcut }) {
     e.preventDefault()
     leave(false)
   }
-  find('equip').onclick = () => leave(true)
+  // Opening the library sends a stop. Don't discard a quick selection
+  // while the server is still putting the player's weapon back in hand.
+  function availability() {
+    if (!activeMatch) return
+    const blocked = !!recovering?.()
+    if (equip.disabled === blocked) return
+    equip.disabled = blocked
+    equip.textContent = blocked ? 'Recovering…' : 'Use now'
+  }
+  equip.onclick = () => leave(true)
   find('pause').onclick = () => playback(!playing)
   find('speed').onclick = (e) => {
     rate = rate === 1 ? 0.5 : 1
@@ -182,16 +292,28 @@ export function danceMenu({ view, costume, close, shortcut }) {
   }
   query.oninput = filter
   modal.onkeydown = (e) => {
+    if (listening) {
+      if (e.key === 'Tab' || e.metaKey || e.ctrlKey || e.altKey) return
+      e.preventDefault()
+      e.stopPropagation()
+      if (e.repeat) return
+      const code = keyboardCode(e)
+      if (code === 'Escape' || code === 'Enter') {
+        listening = false
+        actions()
+      } else assign(code === 'Delete' || code === 'Backspace' ? null : code)
+      return
+    }
     if (e.target === query && e.key === 'Enter' && shown.length) {
       e.preventDefault()
-      rows[emoteList.indexOf(current)].focus()
+      rows[emoteList.indexOf(current)].row.focus()
       return
     }
     if (e.target.matches('input')) return
     if (['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
       e.preventDefault()
       step(['ArrowDown', 'ArrowRight'].includes(e.key) ? 1 : -1)
-      if (shown.length) rows[emoteList.indexOf(current)].focus({ preventScroll: true })
+      if (shown.length) rows[emoteList.indexOf(current)].row.focus({ preventScroll: true })
     }
   }
   const measure = () => {
@@ -203,7 +325,7 @@ export function danceMenu({ view, costume, close, shortcut }) {
   new ResizeObserver(measure).observe(stage)
   new ResizeObserver(() => {
     if (modal.open && shown.includes(current))
-      rows[emoteList.indexOf(current)].scrollIntoView({ block: 'nearest' })
+      rows[emoteList.indexOf(current)].row.scrollIntoView({ block: 'nearest' })
   }).observe(list)
   return {
     dismiss,
@@ -213,7 +335,14 @@ export function danceMenu({ view, costume, close, shortcut }) {
     get selected() {
       return selected
     },
-    open(active) {
+    get favorites() {
+      return prefs.favorites
+    },
+    isFavorite: prefs.isFavorite,
+    toggleFavorite: favorite,
+    keyFor: prefs.keyFor,
+    emoteFor: prefs.emoteFor,
+    open(active, id) {
       if (!view || modal.open) return
       activeMatch = active
       query.value = ''
@@ -224,14 +353,17 @@ export function danceMenu({ view, costume, close, shortcut }) {
       modal.showModal()
       clothing.show(costume())
       paired = false
-      current = selected
+      mode = 'all'
+      current = isEmote(id) ? emotes[id] : selected
       filter()
-      pick(selected, true)
-      rows[emoteList.indexOf(current)].focus({ preventScroll: true })
+      pick(current, true)
+      rows[emoteList.indexOf(current)].row.focus({ preventScroll: true })
       measure()
     },
     render(dt) {
-      if (!modal.open || document.hidden || !clothing.ready || (!dirty && !playing)) return
+      if (!modal.open || document.hidden) return
+      availability()
+      if (!clothing.ready || (!dirty && !playing)) return
       if (playing) tick = (tick + dt * 60 * rate) % current.ticks
       dirty = false
       seek.value = tick

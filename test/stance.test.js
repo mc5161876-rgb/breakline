@@ -5,6 +5,7 @@ import { spawn, eye, trace } from '../public/arena.js'
 import { stepPlayer, roomDefaults } from '../public/duel.js'
 import { headCenter } from '../public/pose.js'
 import { viewPosition, interpolateBody } from '../public/jump.js'
+import { emoteRecoveryTicks } from '../public/emotes.js'
 import { walkBit } from '../public/gait.js'
 import { throwUtility } from '../public/utility.js'
 import { crouchBit, crouchEye, crouchScale, crouchTicks, eyeHeight } from '../public/stance.js'
@@ -123,8 +124,9 @@ test('a crouch ends a dance and a low throw originates at the lowered hand', () 
   const p = source()
   stepPlayer(p, 0, roomDefaults, false, [], { emote: 'griddy' })
   assert.equal(p.emote, 'griddy')
+  stance(p, crouchBit, emoteRecoveryTicks)
+  assert(!p.emote && !p.crouch)
   stance(p)
-  assert(!p.emote)
   stepPlayer(p, crouchBit, roomDefaults, false, [], { emote: 'griddy' })
   assert.equal(p.crouch, 1)
   assert(!p.emote)

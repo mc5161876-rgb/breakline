@@ -18,7 +18,7 @@ export function teamMark(game, seat, epoch, life) {
   )
     return
   const p = game.players[seat]
-  if (p.emote || (game.flag && p.life !== life)) return
+  if (p.emote || p.emoteRecovery || (game.flag && p.life !== life)) return
   const tick = game.roundTick
   const last = lastMark.get(p)
   if (last?.epoch === epoch && tick - last.tick < gap) return

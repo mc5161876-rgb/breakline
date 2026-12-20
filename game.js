@@ -12,7 +12,7 @@ import {
   scoreInfection,
 } from './infected.js'
 import { protocol } from './public/build.js'
-import { isEmote, stopEmote } from './public/emotes.js'
+import { cancelEmote, isEmote, stopEmote } from './public/emotes.js'
 import { crouchBit, eyeHeight, chestHeight } from './public/stance.js'
 import { advanceStride, walkBit } from './public/gait.js'
 import { primaryChoices } from './public/gear-names.js'
@@ -610,7 +610,7 @@ export class Game {
   }
   requestReload(i) {
     const p = this.players[i]
-    stopEmote(p)
+    if (p.emote || p.emoteRecovery) return cancelEmote(p)
     const slot = equipped(p)
     const limit = p.sidearm ? handgunCapacity : magazine(this.config, this.appearance[i]?.style)
     if (
@@ -709,7 +709,7 @@ export class Game {
         return
       if (primaryChoices.includes(m.style)) {
         const old = this.appearance[i]?.style
-        stopEmote(this.players[i])
+        cancelEmote(this.players[i])
         if (old !== m.style) {
           this.stopBurst(i)
           const p = this.players[i]
@@ -1076,6 +1076,22 @@ export class Game {
         }
       }
       if (m) {
+        p.seq = m.seq
+        p.yaw = m.yaw
+        p.pitch = m.pitch
+      }
+      // Let prediction and the room consume the same interrupt. During the
+      // lock, acknowledge aim but remove the command before any action runs,
+      // including queued cuts, equipment changes and Infected abilities.
+      // A remaining count of 1 expires at the start of this step.
+      if (p.emote || p.emoteRecovery > 1) {
+        if (m) this.held[i] = m.fire
+        this.queuedCut[i] = false
+        commands[i] = undefined
+        stepPlayer(p, m?.k ?? 0, this.config, m?.knife, this.boards, m)
+        return
+      }
+      if (m) {
         // Derive the visible item from this seat's inventory. A slot change
         // must also stop a burst that would fire on its own between packets.
         p.utility =
@@ -1086,9 +1102,6 @@ export class Game {
           this.stopBurst(i)
           m.fire = m.swing = m.knife = m.karambit = m.sidearm = m.reload = false
         } else if (m.knife || m.sidearm) this.stopBurst(i)
-        p.seq = m.seq
-        p.yaw = m.yaw
-        p.pitch = m.pitch
       }
       this.stepCut(i, p, m)
       if (this.online[i]) {

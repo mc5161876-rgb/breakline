@@ -4,7 +4,7 @@ import { Game } from '../game.js'
 import { radius } from '../public/arena.js'
 import { movementSounds } from '../public/contacts.js'
 import { stepPlayer } from '../public/duel.js'
-import { griddy, griddyDistance } from '../public/emotes.js'
+import { emoteList, emoteRecoveryTicks, griddy, griddyDistance } from '../public/emotes.js'
 import { maps } from '../public/maps.js'
 
 const dance = { emote: griddy.id }
@@ -46,7 +46,7 @@ function idle(p) {
   assert(!('emote' in p || 'emoteTick' in p))
 }
 
-test('sixteen heel strikes advance about six metres, independent of room and knife speed', () => {
+test('heel strikes continue across the wrap, independent of room and knife speed', () => {
   for (const knife of [false, true]) {
     const g = practice('mercato')
     g.input(0, { type: 'settings', values: { speed: knife ? 8 : 3, knifeBoost: 40 } })
@@ -57,23 +57,24 @@ test('sixteen heel strikes advance about six metres, independent of room and kni
     const contacts = []
     const sound = movementSounds((name, cue) => contacts.push([name, cue.foot % 2, p.emoteTick]))
     move(g, 0, { ...dance, emoteTick: 999, seat: 1 })
-    // The server advances and finishes even if no more packets arrive.
-    for (let i = 0; i < griddy.ticks; i++) {
+    // The server keeps advancing even if no more packets arrive.
+    for (let i = 0; i <= griddy.ticks + 24; i++) {
       const previous = { ...p }
       g.tick()
       assert.equal(g.state().players[0].emote, griddy.id)
       assert.equal(p.emoteTick, i)
       assert.deepEqual([p.x, p.y, p.ammo], [x, y, ammo])
-      assert(Math.abs(z - p.z - griddyDistance(i)) < 1e-8)
+      assert(Math.abs(z - p.z - griddyDistance(i, true)) < 1e-8)
       assert(previous.z >= p.z && previous.z - p.z <= 0.95 / 60 + 1e-8)
       sound(0, p, previous, {}, g.map, (i * 1000) / 60)
     }
     assert.deepEqual(
       contacts,
-      Array.from({ length: 16 }, (_, i) => ['step', i % 2, 22 + i * 24]),
+      Array.from({ length: 18 }, (_, i) => ['step', i % 2, 22 + i * 24]),
     )
-    assert(Math.abs(z - p.z - 6.08) < 0.001)
+    assert(Math.abs(z - p.z - 6.65) < 0.001)
     const end = p.z
+    move(g, 0, { emote: 'stop' })
     g.tick()
     idle(p)
     idle(g.players[1])
@@ -88,35 +89,50 @@ test('the predicted route agrees with the room through turns, a stop and a fresh
   const { x, z } = p
   for (let i = 0; i < 175; i++) {
     const cmd = { k: 0, knife: false, sidearm: false, yaw: i < 60 ? 0 : -Math.PI / 2 }
-    if (i === 0 || i === 140) cmd.emote = griddy.id
+    if (i === 0 || i === 141) cmd.emote = griddy.id
     if (i === 120) cmd.emote = 'stop'
     local.yaw = cmd.yaw
     stepPlayer(local, cmd.k, g.config, cmd.knife, g.boards, cmd)
     move(g, 0, cmd)
     g.tick()
-    for (const key of ['x', 'y', 'z', 'vx', 'vz', 'gait', 'bloom', 'emote', 'emoteTick'])
+    for (const key of [
+      'x',
+      'y',
+      'z',
+      'vx',
+      'vz',
+      'gait',
+      'bloom',
+      'emote',
+      'emoteTick',
+      'emoteRecovery',
+    ])
       assert.equal(local[key], p[key], key + ' at ' + i)
     if (i === 59) assert(p.x === x && p.z < z - 0.7)
     if (i === 120) assert(p.x > x + 0.9 && !p.emote && !p.vx && !p.vz)
   }
-  assert.equal(p.emoteTick, 34)
+  assert.equal(p.emoteTick, 33)
 })
 
-test('collision stops the dance at cover and at a drop, without sliding or floating', () => {
+test('cover blocks travel without stopping the loop, but a drop interrupts it', () => {
   const g = practice()
   const p = g.players[0]
   const box = maps[g.map].boxes.find((b) => b.material === 'hub')
   const edge = box.z + box.d / 2 + radius
   Object.assign(p, { x: box.x, z: edge + 0.3 })
   move(g, 0, dance)
-  tick(g, 60)
-  idle(p)
+  tick(g, griddy.ticks * 3)
+  assert.equal(p.emote, griddy.id)
   assert(p.z >= edge && p.z < edge + 0.02 && p.on && !p.vz)
+  move(g, 0, { emote: 'stop' })
+  tick(g, emoteRecoveryTicks)
   Object.assign(p, { y: box.y + box.h, z: edge - 0.3, yaw: Math.PI })
   move(g, 0, dance)
   g.tick()
   assert.equal(p.emote, griddy.id)
-  while (p.emote) g.tick()
+  tick(g, 34)
+  idle(p)
+  assert(p.emoteRecovery)
   assert(!p.on && p.vy < 0 && p.z > edge && !p.vz)
 })
 
@@ -143,13 +159,16 @@ test('batched taps toggle once each, with a separate stop for closing the contro
     tick(g, 7)
     idle(p)
     assert.equal(p.seq, base + 12)
+    tick(g, emoteRecoveryTicks)
   }
 })
 
-test('movement, weapon and utility commands interrupt on the same tick with normal results', () => {
+test('interrupts consume 350 ms of actions while accepting aim and acknowledgements', () => {
+  assert.equal(emoteRecoveryTicks, 21)
   for (const action of [
     { k: 1 },
     { k: 16 },
+    { k: 64 },
     { fire: true },
     { scoped: true },
     { reload: true },
@@ -160,9 +179,9 @@ test('movement, weapon and utility commands interrupt on the same tick with norm
     { utilitySlot: 0 },
     { throwSlot: 1 },
     { emote: 'stop' },
+    { emote: emoteList[1].id },
     dance,
   ]) {
-    const control = practice()
     const g = practice()
     if (action.swing || action.karambit) {
       move(g, 0, { knife: true })
@@ -170,19 +189,119 @@ test('movement, weapon and utility commands interrupt on the same tick with norm
     }
     move(g, 0, dance)
     tick(g, 60)
-    const { emote, emoteTick, ...samePlace } = g.players[0]
-    assert.equal(emote, griddy.id)
-    assert.equal(emoteTick, 59)
-    // Compare the interrupt with the same command from rest. No residual
-    // forward velocity should leak into the first step, jump or shot.
-    Object.assign(control.players[0], structuredClone(samePlace), { vx: 0, vz: 0 })
-    move(control, 0, action.emote ? {} : action)
-    control.tick()
-    move(g, 0, action)
+    const p = g.players[0]
+    assert.equal(p.emoteTick, 59)
+    const { x, y, z, seq, knife, ammo, utilities } = structuredClone(p)
+    for (let remaining = emoteRecoveryTicks; remaining > 0; remaining--) {
+      const input =
+        remaining === emoteRecoveryTicks
+          ? action
+          : { ...action, k: 17, fire: true, emote: griddy.id, emoteRecovery: 0 }
+      move(g, 0, { ...input, yaw: remaining / 10 })
+      g.tick()
+      idle(p)
+      assert.equal(g.state().players[0].emoteRecovery, remaining, JSON.stringify(action))
+      assert.equal(p.yaw, remaining / 10)
+      assert.equal(p.seq, seq + 1 + emoteRecoveryTicks - remaining)
+      assert.deepEqual([p.x, p.y, p.z, p.vx, p.vz], [x, y, z, 0, 0])
+      assert.deepEqual([p.ammo, p.knife, p.utilities], [ammo, knife, utilities])
+      assert(!p.shot && !p.reload && !p.swing && !p.karambit && !p.sidearm && !p.scoped)
+      assert(!p.crouch && !p.utility && !p.throwRecovery && !g.effects.length)
+    }
+    move(g, 0, { k: 17, fire: true, knife: false })
     g.tick()
-    idle(g.players[0])
-    assert.deepEqual(g.state(), control.state(), JSON.stringify(action))
+    assert(!p.emoteRecovery)
+    assert.equal(p.shot, 1)
+    assert(!p.on && p.y > y && p.z < z)
   }
+})
+
+test('a batch cannot accelerate the timer or leave a delayed cut, throw or shot', () => {
+  const g = practice()
+  const p = g.players[0]
+  move(g, 0, { knife: true })
+  g.tick()
+  move(g, 0, dance)
+  g.tick()
+  assert.equal(p.emote, griddy.id)
+  for (let n = 1; n <= 16; n++) {
+    move(g, 0, {
+      seq: p.seq + n,
+      swing: true,
+      fire: true,
+      throwSlot: 0,
+      emoteRecovery: 0,
+    })
+  }
+  g.tick()
+  assert.equal(p.emoteRecovery, emoteRecoveryTicks)
+  tick(g, emoteRecoveryTicks + 5)
+  assert(!p.emoteRecovery && !p.swing && !p.shot && !g.effects.length)
+  assert(!g.queuedCut[0] && p.utilities[0])
+  move(g, 0, { swing: true })
+  g.tick()
+  assert(p.swing)
+})
+
+test('standalone reload and appearance packets cannot clear or shorten recovery', () => {
+  for (const request of [
+    { type: 'reload' },
+    { type: 'appearance', style: 'Delta', suppressed: true },
+  ]) {
+    const g = practice()
+    const p = g.players[0]
+    move(g, 0, dance)
+    g.tick()
+    g.input(0, { ...request, epoch: g.epoch })
+    idle(p)
+    assert.equal(p.emoteRecovery, emoteRecoveryTicks)
+    for (let n = 1; n < emoteRecoveryTicks; n++) {
+      g.input(0, { type: 'reload', epoch: g.epoch })
+      move(g, 0, { fire: true })
+      g.tick()
+      assert(!p.reload && !p.shot)
+      assert.equal(p.emoteRecovery, emoteRecoveryTicks - n)
+    }
+    move(g, 0, { fire: true })
+    g.tick()
+    assert.equal(p.shot, 1)
+  }
+})
+
+test('trigger edges during recovery cannot bank a semiautomatic shot', () => {
+  const g = practice()
+  const p = g.players[0]
+  move(g, 0, { sidearm: true })
+  g.tick()
+  move(g, 0, dance)
+  g.tick()
+  assert.equal(p.emote, griddy.id)
+  for (let n = 0; n < emoteRecoveryTicks + 10; n++) {
+    move(g, 0, { fire: true })
+    g.tick()
+    assert(!p.shot)
+  }
+  move(g, 0, {})
+  g.tick()
+  move(g, 0, { fire: true })
+  g.tick()
+  assert.equal(p.shot, 1)
+})
+
+test('a death during recovery clears the lock before respawn', () => {
+  const g = countdown('flag')
+  tick(g, g.ticks)
+  move(g, 0, dance)
+  g.tick()
+  move(g, 0, { k: 16 })
+  g.tick()
+  assert(g.players[0].emoteRecovery)
+  g.damage(0, 100)
+  assert(!g.players[0].emoteRecovery)
+  tick(g, g.players[0].respawnTicks)
+  move(g, 0, dance)
+  g.tick()
+  assert.equal(g.players[0].emote, griddy.id)
 })
 
 test('busy and airborne players cannot queue a dance for later', () => {
@@ -232,9 +351,14 @@ test('Infected starts only after the countdown, then a throw interrupts the infe
   for (const i of [0, 1]) move(g, i, dance)
   g.tick()
   assert.ok(g.players.every((p) => p.emote === griddy.id))
+  for (let n = 0; n < emoteRecoveryTicks; n++) {
+    move(g, 0, { throwKnife: true, insert: true, swing: true })
+    g.tick()
+    idle(g.players[0])
+    assert(!g.players[0].toss && !g.players[0].insertUsed && !g.players[0].swing)
+  }
   move(g, 0, { throwKnife: true })
   g.tick()
-  idle(g.players[0])
   assert(g.players[0].toss)
   assert.equal(g.players[1].emote, griddy.id)
 })

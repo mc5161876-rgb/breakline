@@ -1,0 +1,258 @@
+#emote-wheel {
+  --size: min(620px, 94vw, 76dvh);
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: radial-gradient(ellipse at center, #02121a4a 0, #04151db3 90%);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: min(1.7dvh, 14px);
+  font:
+    700 clamp(14px, 2.4vmin, 19px)/1 Barlow,
+    sans-serif;
+  text-transform: uppercase;
+  user-select: none;
+  touch-action: none;
+}
+#emote-wheel button {
+  font: inherit;
+  text-transform: inherit;
+  padding: 0;
+  border: none;
+}
+#emote-wheel header,
+#emote-wheel footer {
+  display: flex;
+  align-items: center;
+  background: #07151eed;
+  border-radius: 5px;
+  box-shadow: 0 5px 20px #0003;
+  gap: 14px;
+  height: clamp(34px, 7dvh, 50px);
+}
+#emote-wheel header button {
+  font-size: 32px;
+  height: 100%;
+  width: 44px;
+  padding-bottom: 5px;
+}
+#emote-wheel header div {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+#emote-wheel header b {
+  font:
+    italic 800 1.4em/1 Barlow,
+    sans-serif;
+}
+#emote-wheel header span {
+  color: var(--bright);
+  font-variant-numeric: tabular-nums;
+}
+#emote-wheel footer button {
+  height: 100%;
+  padding: 0 14px;
+  color: var(--bright);
+  background: #213642;
+}
+#emote-wheel footer span {
+  text-transform: none;
+  white-space: pre;
+}
+.ew-ring {
+  position: relative;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: #07131caa;
+  box-shadow:
+    0 14px 60px #0005,
+    0 0 0 1px #c0eaff55;
+  container-type: inline-size;
+}
+.ew-ring svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.ew-ring path {
+  fill: #112836eb;
+  stroke: #b9e7fc38;
+  stroke-width: 0.4;
+  cursor: pointer;
+}
+.ew-ring path.empty {
+  opacity: 0.23;
+}
+.ew-ring path.picked {
+  fill: var(--bright);
+  stroke: #fff;
+  stroke-width: 0.8;
+  scale: 1.04;
+}
+#emote-wheel .ew-ring button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 23%;
+  height: 22%;
+  background: none;
+  flex-direction: column;
+  gap: 0;
+}
+.ew-ring button i {
+  width: 72%;
+  aspect-ratio: 1;
+  background: url('./emote-icons.png') no-repeat 0 0/1200% 1200%;
+  filter: drop-shadow(0 2px 3px #0004);
+}
+.ew-ring button[aria-pressed='true'] {
+  color: #0a202a;
+}
+.ew-ring button[aria-pressed='true'] i {
+  filter: brightness(0.12);
+  transform: scale(1.09);
+}
+.ew-ring button span,
+.ew-ring button b {
+  position: absolute;
+  font-size: 3.2cqw;
+  top: 0;
+  left: 1%;
+}
+.ew-ring button span {
+  left: var(--nx);
+  top: var(--ny);
+  transform: translate(-50%, -50%);
+}
+#emote-wheel[data-pad-wheel] .ew-ring button span {
+  transform: none;
+}
+.ew-ring button b {
+  left: 50%;
+  top: 74%;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: #0a1b25;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  color: var(--bright);
+  font-size: 2.8cqw;
+}
+.ew-ring button b:empty {
+  display: none;
+}
+body:has(#emote-wheel:not([hidden]))
+  :is(#score, #look, #shortcuts, #input-help, #notice, #touch-controls, #aim) {
+  visibility: hidden;
+}
+.ew-hub {
+  position: absolute;
+  inset: 30%;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 1.7cqw;
+  background: radial-gradient(#1c3541, #071a24);
+  border: 1px solid #a2d4e047;
+  pointer-events: none;
+  text-align: center;
+}
+.ew-hub small,
+.ew-hub span {
+  font:
+    700 3.2cqw/1 Barlow,
+    sans-serif;
+  letter-spacing: 0.04em;
+}
+.ew-hub small {
+  color: var(--bright);
+}
+.ew-hub strong {
+  font:
+    italic 800 5.6cqw/0.98 Barlow,
+    sans-serif;
+  width: 90%;
+  text-wrap: balance;
+}
+.ew-hub span {
+  color: #d1e3eb;
+  text-transform: none;
+}
+#emote-wheel[data-pad-wheel] .ew-ring button i {
+  width: 60%;
+}
+#emote-wheel[data-pad-wheel] .ew-ring button span {
+  position: static;
+  font-size: max(10px, 2.7cqw);
+  text-align: center;
+  text-wrap: balance;
+  text-transform: none;
+}
+#emote-wheel[data-pad-wheel] .ew-ring button b {
+  font-size: 3.5cqw;
+}
+#emote-wheel[data-pad-wheel] .ew-hub span:empty {
+  display: none;
+}
+@media (max-height: 450px) and (orientation: landscape) {
+  #emote-wheel {
+    --size: min(94dvh, 60vw);
+  }
+  #emote-wheel header,
+  #emote-wheel footer {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    flex-direction: column;
+    height: auto;
+    gap: 8px;
+  }
+  #emote-wheel header {
+    left: 2vw;
+  }
+  #emote-wheel footer {
+    right: 2vw;
+  }
+  #emote-wheel header div {
+    flex-direction: column;
+    gap: 6px;
+  }
+  #emote-wheel header b {
+    font-size: 14px;
+  }
+  #emote-wheel header button,
+  #emote-wheel footer button {
+    height: 42px;
+    width: 16vw;
+    padding: 0;
+  }
+  #emote-wheel footer span {
+    display: none;
+  }
+}
+@media (max-width: 460px) {
+  #emote-wheel footer span {
+    display: none;
+  }
+}
+#emote-recovery {
+  position: fixed;
+  left: 50%;
+  top: 59%;
+  transform: translateX(-50%);
+  padding: 6px 11px;
+  background: #071a24e8;
+  pointer-events: none;
+  font:
+    700 15px/1 Barlow,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  border-bottom: 2px solid var(--bright);
+}

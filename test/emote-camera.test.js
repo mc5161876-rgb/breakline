@@ -3,6 +3,7 @@ import test from 'node:test'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { eye, spawn, trace } from '../public/arena.js'
 import { followDancer, visibleToDancer } from '../public/emote-camera.js'
+import { dances } from '../public/dance-library.js'
 import { maps } from '../public/maps.js'
 
 test('Dance cameras leave the eye only when their path clears walls', () => {
@@ -51,4 +52,26 @@ test('Looking at a dance cannot expose a rear or occluded opponent', () => {
   assert.equal(visibleToDancer(p, behind), null)
   assert.equal(visibleToDancer(p, hidden), null)
   assert.equal(visibleToDancer(p, front), front)
+})
+
+test('The chase cannot widen vision, bypass pitch, or look around smoke', () => {
+  const p = { ...spawn(0), x: 0, z: 15.8, emote: 'griddy', emoteTick: 408 }
+  const rival = { ...p, x: 1, z: 14.8 }
+  assert.equal(visibleToDancer(p, rival, null, 16 / 9), rival)
+  assert.equal(visibleToDancer(p, rival, null, 9 / 16), null)
+  assert.equal(visibleToDancer({ ...p, pitch: 1 }, rival), null)
+  assert.equal(visibleToDancer(p, { ...rival, x: 2 }), null)
+  const cloud = { kind: 'smoke', active: true, x: 0.5, y: 0, z: 15.3, radius: 2.65 }
+  assert.equal(visibleToDancer(p, rival, null, 16 / 9, [cloud]), null)
+  cloud.x += 5
+  assert.equal(visibleToDancer(p, rival, null, 16 / 9, [cloud]), rival)
+})
+
+test('A handstand below the Spillway crate cannot peek over the top', () => {
+  const handstand = dances.find((d) => d.special === 'handstand')
+  const p = { ...spawn(0), x: -5.2, z: 8.1, emote: handstand.id, emoteTick: 0 }
+  const rival = { ...spawn(1), x: -5.2, z: 4.4 }
+  assert.equal(visibleToDancer(p, rival), rival)
+  p.emoteTick = handstand.ticks + 100
+  assert.equal(visibleToDancer(p, rival), null)
 })

@@ -75,7 +75,7 @@ try {
   })
   const key = (k) => page.keyboard.press(k)
   const dancer = async (on) => {
-    await until(() => !!player?.emote === on)
+    await until(() => !!player?.emote === on && !player?.emoteRecovery)
     await page.waitForFunction((on) => window.third === on, on)
   }
   const strike = async (hand) => {
@@ -122,13 +122,17 @@ try {
 
   await key('g')
   await dancer(true)
-  await strike('right')
+  await key('j')
   await dancer(false)
+  assert(!player.swing, 'cancelling the emote started a cut')
+  await strike('right')
 
   await key('g')
   await dancer(true)
   await key('3')
   await dancer(false)
+  assert(player.karambit, 'cancelling the emote switched blades')
+  await key('3')
   await until(() => player.knife && !player.karambit)
   await key('6')
   await until(() => player.knife && player.karambit)

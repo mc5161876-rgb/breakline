@@ -168,6 +168,11 @@ test('team calls respect combat and become available again after shooting', () =
   assert.equal(g.rally(mark), undefined)
   g.players[0].emote = 'griddy'
   assert.equal(teamMark(g, 0, g.epoch), undefined)
+  delete g.players[0].emote
+  g.players[0].emoteRecovery = 1
+  assert.equal(teamMark(g, 0, g.epoch), undefined)
+  delete g.players[0].emoteRecovery
+  assert(teamMark(g, 0, g.epoch))
 })
 
 test('hunts and independent lives never borrow elimination camera, gear or calls', () => {

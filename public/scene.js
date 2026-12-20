@@ -316,11 +316,11 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
       let thirdPerson = false
       if (dancing) {
         const dancer = { ...p, y: p.y - eye, map: mapId }
+        other = visibleToDancer(dancer, other, match?.boards, camera.aspect, match?.effects)
         thirdPerson = followDancer(camera, dancer, match?.boards, reduced.matches)
         if (thirdPerson) {
           self ??= preview.actor(scene, preview.assets, p.seat)
           self(dancer, now)
-          other = visibleToDancer(dancer, other, match?.boards)
           renderer.shadowMap.needsUpdate = true
         }
       }

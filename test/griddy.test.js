@@ -54,14 +54,14 @@ for (const [file, suit] of [
       const arms = griddyArms(body)
       const feet = ['Left', 'Right'].map((side) => get(side + 'Foot'))
       const height = soles(body, feet, suit)
-      const p = { ...spawn(0), yaw: 0.22, hp: 100, emote: griddy.id, preview: true }
+      const p = { ...spawn(0), yaw: 0.22, hp: 100, emote: griddy.id }
       let previous, lock
       const strikes = new Set()
       // Quarter ticks catch elbow flips and sole movement between rendered frames.
-      for (let tick = 0; tick <= griddy.ticks; tick += 0.25) {
+      for (let tick = 0; tick <= griddy.ticks + 24; tick += 0.25) {
         p.emoteTick = tick
-        p.z = -Math.cos(p.yaw) * griddyDistance(tick)
-        p.x = -Math.sin(p.yaw) * griddyDistance(tick)
+        p.z = -Math.cos(p.yaw) * griddyDistance(tick, true)
+        p.x = -Math.sin(p.yaw) * griddyDistance(tick, true)
         body.position.set(p.x, 0, p.z)
         body.rotation.y = p.yaw
         const { hip, dip, dance, lean, twist, roll } = torsoPose(p)
@@ -107,17 +107,17 @@ for (const [file, suit] of [
         const side = Number(count % 2 === 0)
         const floor = [height(0), height(1)]
         assert(Math.min(...floor) > -0.002, 'boot below floor at ' + tick)
-        if (count >= 0 && count < 16 && phase < 0.045) {
+        if (count >= 0 && phase < 0.045) {
           assert(Math.abs(floor[side]) < 0.002, 'floating heel at ' + tick)
           strikes.add(count)
         }
-        if (beat > 0 && beat < 15 && phase > 0.31 && phase < 0.6) {
+        if (beat > 0 && phase > 0.31 && phase < 0.6) {
           const point = feet[side].getWorldPosition(new T.Vector3())
           lock ??= point
           assert(point.distanceTo(lock) < 0.00001, 'sliding at ' + tick)
         } else lock = null
       }
-      assert.equal(strikes.size, 16)
+      assert.equal(strikes.size, 18)
       arms(null)
       assert(get('Gloves').visible)
       assert(!get('Left emote glove').visible && !get('Right emote glove').visible)
@@ -152,13 +152,14 @@ for (const [file, suit] of [
         q: new T.Quaternion(),
       }))
       for (const d of dances) {
-        const p = { ...spawn(0), x: 0, y: 0, z: 0, yaw: 0.35, hp: 100, preview: true, emote: d.id }
+        const p = { ...spawn(0), x: 0, y: 0, z: 0, yaw: 0.35, hp: 100, emote: d.id }
         // Probe the fractional ticks used by the renderer, including the two
         // hand contacts, the inverted torso and the landing.
         let minWrist = Infinity
-        for (let tick = 0; tick < d.ticks; tick += 0.5) {
+        for (let tick = 0; tick < d.ticks + 15; tick += 0.5) {
           p.emoteTick = tick
           const { hip, dip, dance, lean, twist, roll } = torsoPose(p)
+          if (tick >= 12) assert.equal(dance.weight, 1, d.name)
           body.rotation.y = p.yaw + dance.spin
           const pitch = dance.rootPitch ?? 0
           pelvis.rotation.x = pitch

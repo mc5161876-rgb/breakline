@@ -34,7 +34,6 @@ const motionFields = [
   'clearance',
   'crouch',
   'landingLoad',
-  'emoteTick',
 ]
 export function interpolateBody(out, a, b, t) {
   const spin = b.yaw - a.yaw
@@ -42,6 +41,10 @@ export function interpolateBody(out, a, b, t) {
   for (const k of motionFields) {
     if (Number.isFinite(a[k]) && Number.isFinite(b[k])) out[k] = a[k] + (b[k] - a[k]) * t
   }
+  // The clock is unwrapped across loop seams. Never scrub backwards into
+  // a previous move when a new one starts between snapshots.
+  if (out.emote && out.emote === a.emote && a.emote === b.emote && b.emoteTick >= a.emoteTick)
+    out.emoteTick = a.emoteTick + (b.emoteTick - a.emoteTick) * t
   // The cable trolley runs on the same sample as its rider. Never
   // update a nested ride record in place, including the replay case.
   if (a.ride || b.ride || out.ride) {

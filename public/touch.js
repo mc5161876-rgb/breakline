@@ -188,14 +188,15 @@ export function touchControls({ world, input, look, exit, change }) {
     dance.hidden = !name || !!grenade || !emote
     if (!dance.hidden) {
       dance.disabled = crouch && !emote.active
-      dance.textContent = dance.disabled
-        ? 'Stand to dance'
-        : emote.active
-          ? 'Stop'
-          : emote.name.length > 8
-            ? 'Dance'
-            : emote.name
-      dance.setAttribute('aria-label', dance.disabled ? 'Stand to dance' : emote.name + ' emote')
+      dance.textContent = dance.disabled ? 'Stand to dance' : emote.active ? 'Stop' : 'Emotes'
+      dance.setAttribute(
+        'aria-label',
+        dance.disabled
+          ? 'Stand to dance'
+          : emote.active
+            ? 'Stop ' + emote.name
+            : 'Open emote wheel',
+      )
       dance.setAttribute('aria-pressed', String(emote.active))
     }
     const swap = find('swap')

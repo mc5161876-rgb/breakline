@@ -132,6 +132,7 @@ try {
   await checkLock()
   const beforeEmote = player().z
   await page.tap('#touch-emote')
+  await page.tap('#emote-wheel [data-slot="0"]')
   await wait(() => player().emote === 'griddy' && player().z < beforeEmote - 0.12)
   await page.waitForSelector('#touch-emote[aria-pressed=true]')
   assert.equal(await page.textContent('#touch-emote'), 'Stop')
@@ -140,7 +141,7 @@ try {
   await page.tap('#touch-emote')
   await wait(() => !player().emote)
   await page.waitForSelector('#touch-emote[aria-pressed=false]')
-  assert.equal(await page.textContent('#touch-emote'), 'Griddy')
+  assert.equal(await page.textContent('#touch-emote'), 'Emotes')
   assert(await page.isVisible('#touch-target'))
   assert.equal(moves.filter((m) => m.emote === 'griddy').length, 1)
   await page.tap('#touch-crouch')

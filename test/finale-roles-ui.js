@@ -156,6 +156,7 @@ try {
   assert.equal(game.teamSize, 2)
   assert.equal(game.config.goal, 1)
   await host.tap('#touch-emote')
+  await host.tap('#emote-wheel [data-slot="0"]')
   await until(() => pages.every((p) => p.s.players[0].emote))
   await guest.keyboard.press('n')
   await guest.waitForSelector('#dance-room[open]')

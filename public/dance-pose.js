@@ -1,4 +1,4 @@
-import { danceTime, emotes } from './emotes.js'
+import { danceTime, emotes, loopTick } from './emotes.js'
 import { ease, walkingPlane } from './gait.js'
 import { clearance } from './griddy-pose.js'
 
@@ -92,17 +92,37 @@ function invert(data, t, pose) {
     [width, ry, rz],
   ]
 }
+// Spend the two 12-tick weapon blends joining adjacent performances instead.
+// The keyed endpoints have zero tangent. Match that with a smoothstep, turning
+// only the residual angle even if the move already spun several full turns.
+function join(frames, blend) {
+  const start = frames[0],
+    end = frames.at(-1)
+  const values = end.map((value, i) => mix(value, start[i], blend))
+  values[6] += Math.round((end[6] - start[6]) / 360) * 360 * blend
+  return values
+}
+
 export function dancePose(p) {
   const definition = emotes[p.emote]
-  const tick = p.emoteTick
+  const tick = p.preview ? p.emoteTick : loopTick(definition, p.emoteTick)
   const t = danceTime(definition, tick)
-  const v = sample(definition.frames, t)
-  const weight = ease(0, 12, tick) * (1 - ease(definition.ticks - 12, definition.ticks, tick))
+  const offset = tick < 12 && p.emoteTick >= definition.ticks ? tick : tick - definition.ticks
+  // The authored clip may finish a fraction of a tick either side of the
+  // rounded network duration. Start the bridge at the exact final key.
+  const finish = 12 + 60 * definition.seconds - definition.ticks
+  const v =
+    !p.preview && offset >= finish
+      ? join(definition.frames, ease(finish, 12, offset))
+      : sample(definition.frames, t)
+  const entering = ease(0, 12, p.emoteTick)
+  const weight = p.preview
+    ? entering * (1 - ease(definition.ticks - 12, definition.ticks, tick))
+    : entering
   const hip = v[1] * 0.01 * weight
-  // Finish a full spin at its natural angle. Unwind only the residual offset.
   const end = definition.frames.at(-1)[6]
   const spin =
-    -(tick > definition.ticks - 12
+    -(p.preview && tick > definition.ticks - 12
       ? mix(Math.round(end / 360) * 360, v[6], weight)
       : v[6] * weight) * unit
   const slope = walkingPlane(p)

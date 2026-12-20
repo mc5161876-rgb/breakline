@@ -22,6 +22,7 @@
     <link rel="stylesheet" href="./startup.css" />
     <link rel="preload" as="font" href="./800-italic.woff2" crossorigin />
     <link rel="modulepreload" href="./build.js" />
+    <link rel="preload" as="image" href="./emote-icons.png" fetchpriority="low" />
     <link rel="preload" as="style" href="./style.css" />
     <link rel="preload" as="style" href="./preferences.css" />
     <link rel="preload" as="style" href="./bind-menu.css" />
@@ -33,6 +34,7 @@
     <link rel="preload" as="style" href="./finale.css" />
     <link rel="preload" as="style" href="./lobby.css" />
     <link rel="preload" as="style" href="./dance-menu.css" />
+    <link rel="preload" as="style" href="./emote-wheel.css" />
     <link rel="preload" as="style" href="./replay.css" />
     <link rel="preload" as="style" href="./touch.css" />
     <link rel="preload" as="style" href="./training.css" />
@@ -58,6 +60,7 @@
     <div id="haze" aria-hidden="true" hidden></div>
     <canvas id="aim"></canvas>
     <div id="hud" hidden>
+      <span id="emote-recovery" hidden>Recovering</span>
       <div id="score">
         <div><span id="mine-label">YOU</span> <b id="mine">0</b></div>
         <section><small id="round"></small><strong id="time"></strong></section>
@@ -104,7 +107,7 @@
         Menu
       </button>
       <button type="button" id="touch-emote" data-pad="emote" aria-pressed="false" hidden>
-        Griddy
+        Emotes
       </button>
       <button type="button" id="touch-mark" data-pad="mark" aria-label="Mark for team" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1l10 9-10 9L2 10zM12 19v4" /></svg>
@@ -261,6 +264,11 @@
           aria-label="Filter emotes"
           autocomplete="off"
         />
+        <div id="dance-filters" role="group" aria-label="Show emotes">
+          <button type="button" id="dance-all">All</button>
+          <button type="button" id="dance-favorites">Favorites</button>
+          <button type="button" id="dance-keys">Keys</button>
+        </div>
         <div id="dance-list" aria-label="Emotes in film order">
           <p id="dance-empty" hidden>No moves found</p>
         </div>
@@ -270,6 +278,13 @@
           <button type="button" id="dance-pair" aria-pressed="false" hidden>Pair view</button
           ><span id="dance-meta"></span>
           <h2 id="dance-title" aria-live="polite"></h2>
+          <div id="dance-actions">
+            <button type="button" id="dance-star" aria-pressed="false">☆ Favorite</button>
+            <button type="button" id="dance-bind" aria-describedby="dance-status">Bind key</button>
+            <button type="button" id="dance-clear" aria-label="Clear shortcut" hidden>Clear</button>
+            <span id="dance-hint"></span>
+            <span id="dance-status" role="status"></span>
+          </div>
         </header>
         <div id="dance-stage" aria-label="Drag to turn the character"></div>
         <footer>

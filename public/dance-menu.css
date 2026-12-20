@@ -47,7 +47,7 @@ body:has(#dance-room[open]) #menu {
 }
 #dance-room aside {
   display: grid;
-  grid-template-rows: auto auto auto minmax(0, 1fr);
+  grid-template-rows: auto auto auto auto minmax(0, 1fr);
   min-width: 0;
   height: 100dvh;
   overflow: hidden;
@@ -95,11 +95,102 @@ body:has(#dance-room[open]) #menu {
   padding: 12px 14px;
   min-width: 0;
   width: 100%;
-  margin-bottom: 14px;
+  margin-bottom: 8px;
 }
 #dance-search::placeholder {
   color: #9cb6c2;
   text-overflow: ellipsis;
+}
+#dance-filters,
+#dance-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#dance-filters {
+  grid-column: 1 / -1;
+  margin-bottom: 10px;
+}
+#dance-actions {
+  position: relative;
+  margin-top: clamp(6px, 1.4vh, 16px);
+}
+#dance-room #dance-actions button,
+#dance-room #dance-filters button {
+  font-size: 16px;
+  padding: 6px 12px;
+  min-height: 36px;
+  white-space: nowrap;
+}
+#dance-room #dance-filters button {
+  flex: 1;
+  padding-inline: 5px;
+  font-size: 15px;
+}
+#dance-room #dance-filters button[aria-pressed='true'],
+#dance-room #dance-actions button[aria-pressed='true'] {
+  background: #24424e;
+  color: var(--bright);
+  box-shadow: inset 0 -2px currentColor;
+}
+#dance-hint {
+  margin-inline-start: 8px;
+  font-size: 16px;
+  color: #d3e5ec;
+  text-shadow: 0 1px 3px black;
+}
+#dance-status:not(:empty) {
+  position: absolute;
+  top: calc(100% + 4px);
+  z-index: 2;
+  padding: 9px 14px;
+  border: 1px solid #ffffff45;
+  border-radius: 3px;
+  background: #071820;
+  font-size: 16px;
+  pointer-events: none;
+}
+#dance-list > div:not([hidden]) {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  border-bottom: 1px solid #b4d5eb20;
+}
+#dance-list label {
+  display: grid;
+  place-items: center;
+  position: relative;
+  color: #bed2db;
+  font: 22px/1 sans-serif;
+}
+#dance-list label input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+#dance-list label:has(:focus-visible) {
+  outline: 2px solid white;
+  outline-offset: -3px;
+}
+#dance-list label:hover {
+  background: #203943;
+  color: white;
+}
+#dance-list label span::before {
+  content: '☆';
+}
+#dance-list label input:checked + span::before {
+  content: '★';
+  color: #ffdd89;
+}
+#dance-list small[data-key] {
+  color: white;
+  border: 1px solid #a6cbd184;
+  padding: 2px 5px;
+  text-align: center;
+  border-radius: 3px;
+  min-width: 22px;
 }
 #dance-list {
   overflow: auto;
@@ -114,26 +205,22 @@ body:has(#dance-room[open]) #menu {
   min-height: 52px;
   background: none;
   border: none;
-  border-bottom: 1px solid #b4d5eb20;
   border-radius: 0;
   display: grid;
-  grid-template-columns: 24px 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   text-transform: none;
   gap: 7px;
   text-align: left;
   align-items: center;
   letter-spacing: 0;
 }
-#dance-list button[hidden] {
-  display: none !important;
-}
-#dance-list button span,
 #dance-list button small {
   font-size: 14px;
   color: #9eb4bc;
   font-variant-numeric: tabular-nums;
 }
 #dance-list button strong {
+  overflow-wrap: anywhere;
   font:
     700 clamp(17px, 1.38vw, 25px)/1 Barlow,
     sans-serif;
@@ -230,6 +317,11 @@ body:has(#dance-room[open]) #menu {
 #dance-room footer > div + div {
   margin-top: 10px;
 }
+@media (max-width: 940px) {
+  #dance-hint {
+    display: none;
+  }
+}
 @media (max-width: 930px) {
   #dance-room {
     --rail: 264px;
@@ -252,7 +344,7 @@ body:has(#dance-room[open]) #menu {
   #dance-room aside {
     height: 42dvh;
     grid-template-columns: 100px 1fr;
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto auto 1fr;
     gap: 8px;
     padding-top: 10px;
   }
@@ -262,6 +354,9 @@ body:has(#dance-room[open]) #menu {
   #dance-search {
     margin: 0;
     padding: 6px 10px;
+  }
+  #dance-filters {
+    margin-bottom: 0;
   }
   #dance-list {
     grid-column: 1/-1;
@@ -298,11 +393,25 @@ body:has(#dance-room[open]) #menu {
     --rail: clamp(160px, 33vw, 256px);
   }
   #dance-room aside {
-    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr);
     padding: 5px 9px 0;
   }
+  #dance-filters,
+  #dance-actions {
+    gap: 3px;
+    margin: 3px 0;
+  }
+  #dance-room #dance-actions button,
+  #dance-room #dance-filters button {
+    min-height: 30px;
+    padding: 4px;
+    font-size: 13px;
+    letter-spacing: 0;
+  }
+  #dance-list > div:not([hidden]) {
+    grid-template-columns: 32px minmax(0, 1fr);
+  }
   #dance-room aside header,
-  #dance-list button span,
   #dance-room #dance-time {
     display: none;
   }
@@ -410,6 +519,11 @@ body:has(#dance-room[open]) #menu {
   display: none;
 }
 @media (max-width: 760px) {
+  #dance-room #dance-actions button {
+    padding: 5px 7px;
+    font-size: 14px;
+    letter-spacing: 0;
+  }
   #dance-room #dance-pair {
     font-size: 12px;
     letter-spacing: 0;
@@ -431,6 +545,12 @@ body:has(#dance-room[open]) #menu {
   }
   #dance-list button strong {
     overflow-wrap: anywhere;
+  }
+  #dance-room #dance-actions button,
+  #dance-room #dance-filters button {
+    font-size: 12px;
+    padding: 3px;
+    letter-spacing: 0;
   }
   #dance-title {
     font-size: clamp(19px, 5vw, 25px);

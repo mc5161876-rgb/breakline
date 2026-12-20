@@ -1,16 +1,18 @@
-# Breakline · 0.16.2
+# Breakline · 0.17.0
 
 ## [Play in your browser](https://breakline-west.onrender.com/) · [Desktop downloads](https://mc5161876-rgb.github.io/breakline/)
 
 Play 1v1 through 4v4 with friends, team up with bots or challenge God Bot. You can start a browser match as a guest. Use a browser with WebGL 2. Desktop Chrome works best with a keyboard and mouse.
 
-**Try it now** · [Fuel bridge](https://breakline-west.onrender.com/?map=oilrig&tour=8) · [Capture the flag](https://breakline-west.onrender.com/?map=flare&training=flag) · [Lotus house](https://breakline-west.onrender.com/?map=canopy&tour=6) · [Ride the Generator line](https://breakline-west.onrender.com/?map=flare&tour=8) · [Engine room](https://breakline-west.onrender.com/?map=solstice&tour=6) · [Team match](https://breakline-west.onrender.com/?map=highline&training=team) · [Undertow swings](https://breakline-west.onrender.com/?map=solstice&watch&swing=Undertow) · [Undertow inspect](https://breakline-west.onrender.com/?map=solstice&watch&inspect=Undertow) · [Oil Rig tour](https://breakline-west.onrender.com/?map=oilrig&tour) · [Locker](https://breakline-west.onrender.com/?customize)
+**Try it now** · [Emote library](https://breakline-west.onrender.com/?emotes) · [Fuel bridge](https://breakline-west.onrender.com/?map=oilrig&tour=8) · [Capture the flag](https://breakline-west.onrender.com/?map=flare&training=flag) · [Lotus house](https://breakline-west.onrender.com/?map=canopy&tour=6) · [Ride the Generator line](https://breakline-west.onrender.com/?map=flare&tour=8) · [Engine room](https://breakline-west.onrender.com/?map=solstice&tour=6) · [Team match](https://breakline-west.onrender.com/?map=highline&training=team) · [Undertow swings](https://breakline-west.onrender.com/?map=solstice&watch&swing=Undertow) · [Undertow inspect](https://breakline-west.onrender.com/?map=solstice&watch&inspect=Undertow) · [Oil Rig tour](https://breakline-west.onrender.com/?map=oilrig&tour) · [Locker](https://breakline-west.onrender.com/?customize)
 
 1. Open the game. The shared server can take a minute to wake up.
 2. Choose a team size and arena. Click **Create room**, then **Copy link**. Send that link privately to your friends. If a friend is hosting, open their room link.
 3. Use **Locker** to equip a character, finishes and blades. When the room is full, everyone clicks **Ready up**.
 
 Players join Alpha and Bravo in turn, starting with the host on Alpha. Look for numbered markers above teammates. After an elimination you can follow a surviving teammate until the next round. First to five wins by default. Everyone can vote for a rematch.
+
+**Emotes** · Stand still and hold **G** to open the wheel. The dance loops until interrupted. Move, jump, attack or tap **G** to stop. A jump or shot used to cancel does not immediately jump or fire. Allow 0.35 seconds to recover before acting again.
 
 Filter the arena cards by **Best for 1v1** through **Best for 4v4**. A filter leaves your room size and selected map alone. Choose **All arenas** to see every option. All 15 maps support every team size.
 
@@ -214,7 +216,9 @@ A capture wins the round. Eliminations drop the flag, and players respawn after 
 | B · Enter | Open the loadout when available and confirm your selection. |
 | X · I | Toggle the silencer or inspect. |
 | V · Q | Quick melee or switch between your blade and primary. |
-| N · G | Browse emotes or perform the equipped move. |
+| Hold G | Point and release to play. Scroll or use Page Up and Page Down to browse all 134 moves. While the wheel is open, F stars a move and 1–8 plays a slot. |
+| N | Search the library, preview, favorite or bind a key. Favorites appear first on the wheel. Favorites and shortcuts save in this browser. |
+| Tap G | Play your equipped move or stop dancing. On touch, tap Emotes and choose a wedge. |
 | P · T | Enter or leave solo practice and toggle dummy movement. |
 | Esc | Return to the menu. The round clock continues. |
 

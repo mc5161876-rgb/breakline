@@ -106,7 +106,7 @@ function arm(body, side) {
       elbow.addScaledVector(forward, -forward.dot(elbow)).normalize().applyQuaternion(swivel)
       plane.crossVectors(elbow, axis).normalize()
     } else {
-      const { beat } = dance
+      const { beat, exit } = dance
       const count = (beat + 4 - side * 0.034) % 4
       const [x, y, z, r, c] = track.evaluate(count)
       roll = r
@@ -124,7 +124,6 @@ function arm(body, side) {
         goal.y += cross * (0.055 + 0.345 * pull - y)
         goal.z += cross * (-0.335 - 0.059 * pull - z)
       }
-      const exit = ease(beat, 15.04, 15.93)
       if (exit) goal.lerp(relax.set(side * 0.27 + 0.02, 0.191, -0.369).sub(shoulder), exit)
     }
     const d = T.MathUtils.clamp(goal.length(), Math.abs(a - b) + 0.003, a + b - 0.004)

@@ -7,7 +7,8 @@ import {
   griddyDistance,
   griddyGait,
   stepEmote,
-  stopEmote,
+  cancelEmote,
+  loopTick,
 } from './emotes.js'
 import { crouchScale, stepStance } from './stance.js'
 import { advanceStride, walkScale, walkBit } from './gait.js'
@@ -94,10 +95,17 @@ export const spreadRadius = (degrees) => Math.tan((degrees * Math.PI) / 180)
 // Run this same step for local prediction, replay and the authoritative match.
 // Measure actual motion after collisions. Pushing into a wall isn't a sprint.
 export function stepPlayer(p, keys, config, knife = p.knife, boards, command) {
-  if (p.emote || command?.emote) {
-    stepEmote(p, keys, knife, command)
-    const sea = maps[p.map]?.sea
-    if ((sea && p.y < sea.level) || ladderAt(p)) stopEmote(p)
+  const sea = maps[p.map]?.sea
+  if (p.emote || p.emoteRecovery || command?.emote) {
+    const invalid = (sea && p.y < sea.level) || ladderAt(p)
+    if (invalid && p.emote) cancelEmote(p)
+    else stepEmote(p, keys, knife, invalid ? undefined : command)
+    if (p.emoteRecovery) {
+      // Still integrate gravity, collision, stance, stride and spread.
+      keys = 0
+      knife = p.knife
+      command = undefined
+    }
   }
   if (command) {
     p.sidearm = !!command.sidearm
@@ -112,7 +120,6 @@ export function stepPlayer(p, keys, config, knife = p.knife, boards, command) {
   }
   p.knife = knife
   const { x, z, gait } = p
-  const sea = maps[p.map]?.sea
   stepStance(p, keys, p.on && !p.climbing && !p.emote && !(keys & 16) && (!sea || p.y >= sea.level))
   const scale = 1 - (1 - crouchScale) * (p.crouch ?? 0)
   const stride = keys & walkBit ? Math.min(scale, walkScale) : scale
@@ -121,13 +128,14 @@ export function stepPlayer(p, keys, config, knife = p.knife, boards, command) {
     // Drive the usual collision solver at the choreographed speed, with
     // no boost from knives or room settings and no momentum when stopped.
     const moveDef = emotes[p.emote]
+    // Sample both endpoints in the same phrase so a wrap cannot teleport
+    // the dancer back to the start, even for sideways and reverse routines.
+    const tick = loopTick(moveDef, p.emoteTick)
     const advance =
-      moveDef === griddy
-        ? 0
-        : travelFraction(moveDef, p.emoteTick) - travelFraction(moveDef, p.emoteTick - 1)
+      moveDef === griddy ? 0 : travelFraction(moveDef, tick) - travelFraction(moveDef, tick - 1)
     const forward =
       moveDef === griddy
-        ? griddyDistance(p.emoteTick) - griddyDistance(p.emoteTick - 1)
+        ? griddyDistance(p.emoteTick, true) - griddyDistance(p.emoteTick - 1, true)
         : advance * moveDef.travel
     const across = advance ? advance * moveDef.sideTravel : 0
     const distance = across ? Math.hypot(forward, across) : Math.abs(forward)
@@ -138,7 +146,8 @@ export function stepPlayer(p, keys, config, knife = p.knife, boards, command) {
     p.vz = -Math.cos(p.yaw) * speed
     move(p, 1, speed, boards)
     p.yaw = facing
-    if (!p.on || Math.hypot(p.x - x, p.z - z) < distance - 1e-6) stopEmote(p)
+    // Cover blocks travel, but the dancer can keep stepping in place.
+    if (!p.on) cancelEmote(p)
   } else move(p, keys, config.speed * multiplier * stride, boards)
   advanceStride(p, x, z)
   if (p.emote === griddy.id) p.gait = griddyGait(gait, p.emoteTick)

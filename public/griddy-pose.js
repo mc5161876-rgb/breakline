@@ -1,14 +1,13 @@
-import { griddy, griddyBeat } from './emotes.js'
+import { griddy, griddyBeat, loopTick } from './emotes.js'
 import { ease, walkingPlane } from './gait.js'
 
 const pulse = (t, a, b, c, d) => ease(a, b, t) * (1 - ease(c, d, t))
 
-// One count per heel. The small rests at either end let the player collect
-// their feet and return to the weapon. Match time, replay and preview can
-// seek to any fractional tick without depending on the previous frame.
+// Enter once. Only the wardrobe preview collects the feet at the end.
+// In a match the last skip carries straight through to the next heel.
 export function griddyPose(p) {
-  const beat = griddyBeat(p.emoteTick)
-  const weight = pulse(beat, -0.9, -0.22, 15.24, 16.1)
+  const beat = griddyBeat(p.preview ? p.emoteTick : loopTick(griddy, p.emoteTick))
+  const weight = p.preview ? pulse(beat, -0.9, -0.22, 15.24, 16.1) : ease(-0.9, -0.22, beat)
   const sway = Math.cos(Math.PI * (beat - 0.25))
   const load = 0.5 + 0.5 * Math.cos(2 * Math.PI * (beat - 0.225))
   const phrase = (beat + 4) % 4
@@ -30,7 +29,7 @@ export function griddyPose(p) {
         (0.191 - 0.093 * eyes + 0.137 * cross) * Math.cos(Math.PI * (beat - 0.16)) +
         0.06 * accent),
     roll: weight * (0.099 * Math.cos(Math.PI * (beat - 0.22)) + 0.022 * accent),
-    dance: { beat, weight, cross, hip },
+    dance: { beat, weight, cross, hip, exit: p.preview ? ease(15.04, 15.93, beat) : 0 },
   }
 }
 

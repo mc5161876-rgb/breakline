@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { dt } from '../public/arena.js'
 import { snapshotTicks } from '../public/duel.js'
+import { emoteList } from '../public/emotes.js'
+import { torsoPose } from '../public/pose.js'
 import { remoteMotion } from '../public/remote-motion.js'
 
 const period = snapshotTicks * dt * 1000
@@ -90,5 +92,30 @@ test('rounds, reconnects, long stalls and nonhuman rivals discard old poses', ()
       motion.apply(next, now + period)
       assert.equal(next.x, 20)
     }
+  }
+})
+
+test('Remote emotes repeat without returning to a weapon or rewinding the clock', () => {
+  for (const move of emoteList) {
+    const motion = remoteMotion()
+    const at = (emoteTick) => body(0, { emote: move.id, emoteTick })
+    const wrap = move.ticks
+    const periodTicks = move.id === 'griddy' ? wrap - 24 : wrap
+    const first = torsoPose(at(wrap))
+    assert.equal(first.dance.weight, 1, move.name)
+    assert.equal(torsoPose({ ...at(wrap), preview: true }).dance.weight, 0, move.name)
+    const late = wrap + 200 * periodTicks
+    motion.observe(room(at(late - 1)), 0, 0)
+    const current = at(late + 1)
+    motion.observe(room(current), 0, period)
+    const draw = { ...current }
+    motion.apply(draw, 1.5 * period + 5)
+    assert.equal(draw.emoteTick, late, move.name)
+    assert.deepEqual(torsoPose(draw), first, move.name)
+    const restarted = at(1)
+    motion.observe(room(restarted), 0, 2 * period)
+    const after = { ...restarted }
+    motion.apply(after, 2.5 * period + 5)
+    assert.equal(after.emoteTick, 1)
   }
 })

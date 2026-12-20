@@ -47,7 +47,7 @@ try {
     until(() =>
       pages.every(({ s }) => {
         const p = s.players[seat]
-        return !p.emote && p.emoteTick === undefined
+        return !p.emote && p.emoteTick === undefined && !p.emoteRecovery
       }),
     )
   const checkAim = (page, visible) =>
@@ -61,10 +61,8 @@ try {
   await host.locator('#look').filter({ hasText: 'G Griddy' }).waitFor()
   await checkAim(host, true)
   const start = host.s.players[0]
-  await host.keyboard.down('g')
+  await host.keyboard.press('g')
   await playing(0)
-  await host.keyboard.down('g') // auto-repeat
-  await host.keyboard.up('g')
   await host.waitForSelector('#ammo[hidden]', { state: 'attached' })
   await checkAim(host, false)
   await checkAim(guest, true)
@@ -82,6 +80,9 @@ try {
     pages.every((p) => p.s.players[0].emote === griddy.id),
     'steering interrupted the dance',
   )
+  // Both real clients must keep receiving the same live routine beyond
+  // the original one-shot duration, without a second playback command.
+  await until(() => pages.every(({ s }) => s.players[0].emoteTick > griddy.ticks + 3))
   await host.keyboard.press('g')
   await stopped(0)
   for (const p of pages) await p.waitForFunction(() => window.dancer() === undefined)
@@ -93,6 +94,11 @@ try {
   await guest.keyboard.press('w')
   await stopped(1)
   await until(() => Math.abs(guest.s.players[1].vz) < 0.05)
+  await guest.keyboard.press('g')
+  await playing(1)
+  await guest.keyboard.press('Space')
+  await stopped(1)
+  assert(guest.s.players[1].on, 'the cancelling tap should not jump')
   await guest.keyboard.press('g')
   await playing(1)
   await guest.keyboard.press('i')
@@ -117,6 +123,8 @@ try {
   await playing(0)
   await host.keyboard.press('j')
   await stopped(0)
+  for (const page of pages) assert.equal(page.s.players[0].shot, 0, 'cancel fired a shot')
+  await host.keyboard.press('j')
   await until(() => pages.every((p) => p.s.players[0].shot === 1))
   await checkAim(host, true)
   console.log(

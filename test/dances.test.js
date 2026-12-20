@@ -25,7 +25,7 @@ test('Each routine has its own wire id, film cue and finite time-ordered body ta
       time = f[0]
     }
     assert.equal(d.ticks, 24 + Math.round(time * 60))
-    const p = { emote: d.id, on: true, y: 0, x: 0, z: 0 }
+    const p = { preview: true, emote: d.id, on: true, y: 0, x: 0, z: 0 }
     for (const emoteTick of [0, d.ticks]) {
       const pose = dancePose({ ...p, emoteTick })
       assert.equal(pose.dance.weight, 0)
@@ -33,7 +33,7 @@ test('Each routine has its own wire id, film cue and finite time-ordered body ta
     }
   }
 })
-test('All routines start from network input, finish on the room clock and travel as authored', () => {
+test('All routines start from network input, loop on the room clock and travel as authored', () => {
   for (const d of dances) {
     const game = new Game('summit')
     game.connect(0)
@@ -56,8 +56,16 @@ test('All routines start from network input, finish on the room clock and travel
     }
     assert(Math.abs(p.x - x - d.sideTravel) < 0.002, d.name + ' lateral travel')
     assert(Math.abs(p.z - z + d.travel) < 0.002, d.name + ' forward travel')
+    const end = { x: p.x, z: p.z }
     game.tick()
-    assert(!p.emote && p.emoteTick === undefined, d.name)
+    assert.equal(p.emote, d.id)
+    assert.equal(p.emoteTick, d.ticks)
+    assert.deepEqual({ x: p.x, z: p.z }, end, d.name)
+    // Face back down the same clear route to test continued travel.
+    p.yaw += Math.PI
+    for (let tick = 1; tick <= d.ticks; tick++) game.tick()
+    assert.equal(p.emoteTick, 2 * d.ticks, d.name)
+    assert(Math.abs(p.x - x) < 0.002 && Math.abs(p.z - z) < 0.002, d.name)
   }
 })
 

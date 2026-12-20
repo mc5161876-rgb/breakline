@@ -9,6 +9,7 @@ import { version as currentVersion, protocol, localPort, previousPreview } from 
 import { fallDirection, roundEnd } from './round-end.js'
 import { walkBit } from './gait.js'
 import { emotes, isEmote } from './emotes.js'
+import { emoteWheel } from './emote-wheel.js'
 import { danceMenu } from './dance-menu.js'
 import { interpolateBody, viewPosition } from './jump.js'
 import { teamSignals, canMark } from './team-signals.js'
@@ -378,6 +379,7 @@ const low = (p) => p?.crouch >= 0.5
 const heldCrouch = () => controls.slots('holdCrouch').find((code) => held.has(code))
 const crouchInput = () => (crouchToggled ? 'toggle' : keys & crouchBit ? heldCrouch() : null)
 function releaseControls(keepStance = false) {
+  wheel.close()
   touch.reset()
   // A deliberate pause keeps cover. Keyup still releases a physical hold
   // in the menu, and a window blur forgets all physical inputs.
@@ -452,6 +454,8 @@ function cycleCamera(step) {
 let outfit = readCosmetics()
 if (scene.view) applyCosmetics(scene.view, outfit)
 const dances = danceMenu({
+  recovering: () => !!(state?.players[me]?.emote || state?.players[me]?.emoteRecovery),
+  controls,
   view: scene.view,
   shortcut: () => hint('emote'),
   costume: () => outfit.wardrobe,
@@ -467,7 +471,20 @@ const dances = danceMenu({
     } else $('open-emotes').focus({ preventScroll: true })
   },
 })
-function beginEmote() {
+const wheel = emoteWheel({ dances, hint, play: beginEmote, library: openEmotes })
+function beginEmote(id = dances.selected.id) {
+  if (
+    !active ||
+    !connected ||
+    !state.players[me].hp ||
+    pose.emoteRecovery ||
+    (keys | pressed) & ~walkBit ||
+    down ||
+    tap ||
+    swingPressed ||
+    reloadPressed
+  )
+    return
   // Never stand someone out of cover to start a dance.
   if (crouchInput() || pose.crouch) return
   // An accepted cut still owns the hand until recovery. Check both
@@ -476,9 +493,9 @@ function beginEmote() {
   melee.cancel()
   scope.close(true)
   sound.cancelInspect()
-  emotePressed = dances.selected.id
+  emotePressed = id
 }
-function openEmotes() {
+function openEmotes(id) {
   if (
     !scene.view ||
     camera ||
@@ -493,9 +510,9 @@ function openEmotes() {
   const resume = active
   unlock(true)
   display()
-  dances.open(resume)
+  dances.open(resume, id)
 }
-$('open-emotes').onclick = openEmotes
+$('open-emotes').onclick = () => openEmotes()
 let previewButton = 'watch'
 let saveNotice = ''
 let saveTimer
@@ -1581,7 +1598,10 @@ function update(m, firstSnapshot) {
     }
     dirty = true
   }
-  if (!p.hp || newLife || old?.phase !== m.phase || old?.epoch !== m.epoch) emotePressed = null
+  if (!p.hp || newLife || old?.phase !== m.phase || old?.epoch !== m.epoch) {
+    wheel.close()
+    emotePressed = null
+  }
   if (independentLives(m)) squad.observe(m, me, arrived, firstSnapshot, yaw, pitch)
   if (squad.watching != null && m.phase === 'live')
     follow.update(m, me, squad.watching, touch.enabled)
@@ -2201,7 +2221,8 @@ function showLook(sync = true) {
     emoteKeys.push(stand + (canEmote && !grenade ? ' to emote' : ''))
   } else if (canEmote && hint('emote') !== '—') {
     emoteKeys.push(hint('emote') + ' ' + currentEmote.name)
-    if (hint('emoteMenu') !== '—') emoteKeys.push(hint('emoteMenu') + ' Emotes')
+    emoteKeys.push('Hold ' + hint('emote') + ' Wheel')
+    if (hint('emoteMenu') !== '—') emoteKeys.push(hint('emoteMenu') + ' Library')
   }
   const stanceKey = shownCrouch
     ? ''
@@ -2354,6 +2375,8 @@ const direction = (id) => (keyBits[id] && id !== 'jump') || id?.startsWith('look
 const menus = { crosshair: 'settings', sensitivity: 'mouse', bindings: 'bindings' }
 
 function press(code, id = controls.action(code)) {
+  const shortcut = !id && active && dances.emoteFor(code)
+  if (shortcut) id = 'emote'
   if (!id) return
   if (id === 'emoteMenu') return openEmotes()
   if (id === 'loadout') return openPicker()
@@ -2393,7 +2416,9 @@ function press(code, id = controls.action(code)) {
     if (isEmote(emotePressed) || emoteSent()) emotePressed = 'stop'
     else {
       if ((keys | pressed) & ~walkBit || down || tap || swingPressed || reloadPressed) return
-      beginEmote()
+      if (pose.emoteRecovery || crouchInput() || pose.crouch) return
+      if (shortcut || code.startsWith('Wheel')) beginEmote(shortcut || dances.selected.id)
+      else wheel.open(code)
     }
     return
   }
@@ -2405,6 +2430,17 @@ function press(code, id = controls.action(code)) {
     (isEmote(emotePressed) || emoteSent())
   )
     emotePressed = 'stop'
+  // The simulation owns the recovery clock. Keep held movement and gun
+  // input flowing, but don't start a local swing, zoom or gear animation.
+  if (
+    active &&
+    (emotePressed === 'stop' || pose.emoteRecovery) &&
+    !keyBits[id] &&
+    !id.startsWith('look') &&
+    id !== 'crouch' &&
+    !(id === 'fire' && !scene.view?.knife)
+  )
+    return
   if (id === 'crouch') {
     if (active && state.players[me].hp && (canMove(state) || state.phase === 'countdown'))
       crouchToggled = !crouchToggled
@@ -2506,6 +2542,7 @@ function press(code, id = controls.action(code)) {
 }
 
 function release(code, id = controls.action(code)) {
+  wheel.release(code)
   if (!held.delete(code)) return
   // Releasing one binding must not stop an alternate that is still held.
   if (held.has('Touch:' + id) || controls.slots(id).some((other) => held.has(other))) return
@@ -2519,6 +2556,12 @@ function release(code, id = controls.action(code)) {
 
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return
+  if (wheel.active) {
+    e.preventDefault()
+    const code = keyboardCode(e)
+    if (!e.repeat) wheel.key(code, controls.action(code))
+    return
+  }
   if (scores.keydown(e)) return
   if (replay.active) return replay.keydown(e)
   if (ending?.show && state.phase === 'match') {
@@ -2591,7 +2634,7 @@ addEventListener('keydown', (e) => {
     roomSettings()
     return
   }
-  if (!id) return
+  if (!id && !(active && dances.emoteFor(code))) return
   // Space activates a focused button when navigating the menu with a keyboard.
   if (!active && !camera && code === 'Space' && e.target.closest?.('button, a, input')) return
   if (active || camera || menus[id] || id === 'practice') e.preventDefault()
@@ -2613,6 +2656,7 @@ addEventListener('blur', () => {
   clear()
 })
 function look(dx, dy) {
+  if (wheel.active) return
   if (eliminated(state)) return
   if (picking || !active || !['warmup', 'live', 'countdown'].includes(state.phase)) return
   const next = prefs.look(yaw, pitch, dx / scope.zoom, dy / scope.zoom)
@@ -2626,6 +2670,7 @@ function cursorOrigin(e) {
 document.addEventListener('mouseleave', () => cursorOrigin())
 addEventListener('mousemove', (e) => {
   if (touch.enabled && e.sourceCapabilities?.firesTouchEvents) return
+  if (wheel.active) return wheel.move(e)
   // The first movement may arrive before the pointerlockchange callback.
   const locked = document.pointerLockElement === world
   const cursor = freeCursor.checked || e.buttons & 2
@@ -2645,6 +2690,10 @@ addEventListener('mousemove', (e) => {
 // Mouse capture sends button events to the canvas. Pair the release to the
 // original press even when Control is released before a Mac trackpad click.
 addEventListener('mousedown', (e) => {
+  if (wheel.active) {
+    e.preventDefault()
+    return wheel.down(e)
+  }
   if (touch.enabled && (e.sourceCapabilities?.firesTouchEvents || e.target.closest('[data-pad]')))
     return
   if (picking) {
@@ -2701,6 +2750,7 @@ world.onauxclick = (e) => e.preventDefault()
 world.oncontextmenu = (e) => {
   e.preventDefault()
   if (touch.enabled && (e.pointerType === 'touch' || e.sourceCapabilities?.firesTouchEvents)) return
+  if (wheel.active) return
   // Some trackpads send only contextmenu. Never trigger the paired event twice.
   if (
     picking ||
@@ -2721,6 +2771,10 @@ addEventListener(
   'wheel',
   (e) => {
     if ((!active && !picking) || !e.deltaY || e.ctrlKey) return
+    if (wheel.active) {
+      e.preventDefault()
+      return wheel.scroll(e)
+    }
     const code = wheelCode(e)
     const action = controls.action(code)
     if (!action) return
@@ -2961,6 +3015,7 @@ function frame(now) {
   // Use the same predicted clock for the footwork and the path. A move or
   // shot returns to first person without waiting for a network round trip.
   const dancing = active && !camera && isEmote(pose.emote) && emotePressed !== 'stop'
+  $('emote-recovery').hidden = !active || !pose.emoteRecovery
   if (dancing) $('ammo').hidden = true
   else drawAmmo(selected, progress, cycle)
   const position = viewPosition(active ? previousStep : null, pose, budget / dt)
