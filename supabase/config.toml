@@ -1,0 +1,6 @@
+project_id = "breakline"
+[auth]
+site_url = "https://breakline-west.onrender.com"
+minimum_password_length = 10
+[auth.email]
+enable_confirmations = false

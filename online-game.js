@@ -11,9 +11,19 @@ import { gameLibraries, types } from './server.js'
 const zip = promisify(gzip)
 // Build one fixed set of game files per session. Requests only look up a key
 // in this table and never resolve a user-supplied path on the host computer.
-async function gameFiles() {
+async function gameFiles(hosted) {
   const source = gameLibraries()
-  const files = await readdir(new URL('public/', import.meta.url), { withFileTypes: true })
+  const url = process.env.SUPABASE_URL
+  const key = process.env.SUPABASE_PUBLISHABLE_KEY
+  const profiles =
+    hosted &&
+    /^https:\/\/[a-z]{20}\.supabase\.co$/.test(url) &&
+    /^sb_publishable_[a-zA-Z0-9_-]+$/.test(key)
+  if (profiles)
+    source.set('/supabase.js', 'node_modules/@supabase/supabase-js/dist/umd/supabase.js')
+  const files = await readdir(new URL('public/', import.meta.url), {
+    withFileTypes: true,
+  })
   for (const file of files) {
     const name = file.name
     if (!file.isFile() || name.startsWith('listen')) continue
@@ -37,7 +47,12 @@ async function gameFiles() {
         bytes = Buffer.from(bytes.toString().replaceAll("'../utils/", "'./utils/"))
       }
       if (path === '/') {
-        const html = bytes.toString().replace(/<a id="(?:review|hear-steps)"[^>]*>[^<]*<\/a>/g, '')
+        let html = bytes.toString().replace(/<a id="(?:review|hear-steps)"[^>]*>[^<]*<\/a>/g, '')
+        if (profiles)
+          html = html.replace(
+            '</body>',
+            `<script type="module" id="profile-module" data-url="${url}" data-key="${key}" src="./profile.js"></script></body>`,
+          )
         const hints = [
           'props',
           'rival',
@@ -70,7 +85,7 @@ async function gameFiles() {
 // random route and an empty set of rooms are created on every launch.
 export async function startOnlineGame({ hosted = false, port = 0, host = '127.0.0.1' } = {}) {
   const prefix = hosted ? '/friends/lobby' : '/friends/' + randomBytes(21).toString('base64url')
-  const resources = await gameFiles()
+  const resources = await gameFiles(hosted)
   const server = createServer((req, res) => {
     const path = req.url.split('?')[0]
     const method = req.method
@@ -96,7 +111,11 @@ export async function startOnlineGame({ hosted = false, port = 0, host = '127.0.
     }
     const compressed = file.compressed && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '')
     const data = compressed ? file.compressed : file.bytes
-    if (relative !== '/') res.setHeader('Cache-Control', hosted ? 'private, no-cache' : 'private, max-age=3600, immutable')
+    if (relative !== '/')
+      res.setHeader(
+        'Cache-Control',
+        hosted ? 'private, no-cache' : 'private, max-age=3600, immutable',
+      )
     if (compressed) res.setHeader('Content-Encoding', 'gzip')
     res.writeHead(200, {
       'Content-Type': file.type,
