@@ -80,7 +80,11 @@ export function damageTicks(frames, start, cameras) {
     const first = frames[i - 1].players,
       next = frames[i].players
     if (
-      cameras.some((seat) => next[seat].hp < first[seat].hp || next[seat].armor < first[seat].armor)
+      cameras.some(
+        (seat) =>
+          next[seat].life === first[seat].life &&
+          (next[seat].hp < first[seat].hp || next[seat].armor < first[seat].armor),
+      )
     )
       marks.push(at - start)
   }
@@ -98,7 +102,7 @@ export function damageStep(marks, position, direction, length) {
 export function recordFalls(s, previous, tick) {
   return s.players.map((p, i) => {
     if (p.hp) return null
-    if (previous?.falls[i]) return previous.falls[i]
+    if (previous?.falls[i] && previous.players?.[i]?.life === p.life) return previous.falls[i]
     const source = s.players[p.fatal?.owner] ?? s.players[i ^ 1]
     return { ...fallDirection(p, source, s.round), at: previous ? tick : tick - 2 / dt }
   })
@@ -106,7 +110,8 @@ export function recordFalls(s, previous, tick) {
 export function recordThrows(s, previous, tick) {
   if (!s.config?.grenades) return
   return s.players.map((p, i) => {
-    const before = previous?.throws?.[i]
+    const sameLife = previous?.players?.[i]?.life === p.life
+    const before = sameLife ? previous?.throws?.[i] : null
     if (p.utility) {
       if (before?.kind === p.utility && before.release === undefined) return before
       return { kind: p.utility, since: tick }
@@ -114,7 +119,9 @@ export function recordThrows(s, previous, tick) {
     if (!p.throwRecovery) return null
     if (before?.release !== undefined && p.throwRecovery <= previous.players[i].throwRecovery)
       return before
-    const slot = previous?.players[i]?.utilities?.findIndex((kind, j) => kind && !p.utilities?.[j])
+    const slot = sameLife
+      ? previous?.players[i]?.utilities?.findIndex((kind, j) => kind && !p.utilities?.[j])
+      : -1
     const kind =
       previous?.players[i]?.utilities?.[slot] ??
       before?.kind ??

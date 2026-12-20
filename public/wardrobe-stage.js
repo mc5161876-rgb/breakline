@@ -4,6 +4,7 @@ import { tether } from './blade-chain.js'
 import { griddy, griddyDistance, travelFraction } from './emotes.js'
 import { resetMechanism } from './blade-collection.js'
 import { paintGun } from './gun-finish.js'
+import { resetMagazine } from './reload-grip.js'
 import { highHat, paintFor, rigIndex } from './wardrobe.js'
 
 // The fitting room shares the game renderer, rig, lighting environment and
@@ -124,8 +125,8 @@ function displayCopy(source) {
   model.rotation.set(0, 0, 0)
   model.scale.setScalar(1)
   model.visible = true
+  resetMagazine(model)
   for (const [name, prop] of [
-    ['_Mag', 'position'],
     ['_Slide', 'position'],
     ['_Pump', 'position'],
   ])
@@ -273,6 +274,7 @@ export function wardrobeStage(renderer, assets, actor) {
     time,
     portrait,
     routine,
+    swing,
     tick,
     companion,
     thumbnail,
@@ -306,6 +308,39 @@ export function wardrobeStage(renderer, assets, actor) {
       props.position.y = center + 0.012 * Math.sin(phase)
       props.rotation.set(tilt, Math.PI / 2 + angle, itemId === 'Shear' ? 0 : 0.083, 'ZXY')
       height = Math.max(2.05 / aspect, item.tall * 1.36, 1.05) / zoom
+    } else if (swing) {
+      // The same dressed actor, sockets, chain and elbows as a match.
+      // Keep one upper-body frame through all four cuts and every seek.
+      draw(
+        {
+          x: 0,
+          y: 0,
+          z: 0,
+          seat: rig,
+          on: true,
+          hp: 100,
+          preview: true,
+          gait: 0,
+          yaw: Math.PI + angle,
+          pitch: -0.04,
+          knife: true,
+          karambit: swing.curved,
+          swingProgress: swing.progress,
+          swingReverse: swing.reverse,
+          appearance: { blade: swing.id, ring: swing.id, wardrobe },
+        },
+        time,
+      )
+      // Size for the outermost tip at any rotation. The sabre finishes
+      // below the knee, while shorter blades can stay tight on the grips.
+      const sword = swing.id === 'Sabre'
+      const long = swing.id === 'Machete' || swing.id === 'Crescent'
+      const crest = highHat(wardrobe) ? 0.08 : 0
+      center = (sword ? 1.015 : long ? 1.12 : 1.265) + crest / 2
+      height = Math.max(
+        (sword ? 2.03 : long ? 1.78 : 1.56) + crest,
+        (sword ? 2.64 : long ? 2.44 : 1.91) / aspect,
+      )
     } else if (routine) {
       const forward =
         routine === griddy
@@ -444,7 +479,7 @@ export function wardrobeStage(renderer, assets, actor) {
     // Keep the face clear of the upper-left title even in narrow landscape
     // windows. Give the studio wall enough width on ultrawide displays.
     const shift =
-      itemId || portrait || routine ? 0 : Math.min(area.width * 0.09, area.height * 0.075)
+      itemId || portrait || routine || swing ? 0 : Math.min(area.width * 0.09, area.height * 0.075)
     wall.scale.x = Math.max(1, ((distance + 4.8) * 0.64 * (innerWidth / area.height)) / 11)
     camera.setViewOffset(
       area.width,

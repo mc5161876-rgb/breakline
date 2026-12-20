@@ -1,5 +1,6 @@
 import { practiceSummary, targetDisplay } from './practice-hud.js'
 import { snapshotSession } from './native-reader.js'
+import { allyInLine, drawAlly } from './ally-block.js'
 import { actionHint, drawHint } from './context-hint.js'
 import { infectionHUD } from './infection-hud.js'
 import { infectionLobby, infectionMenu } from './infection-lobby.js'
@@ -3085,6 +3086,19 @@ function frame(now) {
       touch.enabled,
       typeof prompt === 'string',
     )
+  if (
+    !ending &&
+    !dancing &&
+    !camera &&
+    active &&
+    !grenade &&
+    pose.hp &&
+    state.phase === 'live' &&
+    Array.isArray(rival)
+  ) {
+    const blocked = now - kickAt < 425 && pose.impact?.blockedBy != null
+    if (blocked || allyInLine(view, rival, state)) drawAlly(ctx, blocked, innerHeight)
+  }
   if (typeof prompt === 'string') drawHint(ctx, prompt)
   if (touch.enabled) touch.breach(quickStrike ? null : prompt?.melee)
   if (

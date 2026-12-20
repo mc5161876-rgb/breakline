@@ -55,7 +55,8 @@ test('tour drills accept authored positions only, keep aim and reset broken pane
   const g = new Game('oilrig')
   g.connect(0)
   const first = g.epoch
-  for (const invalid of [0, 8, 5.5, -1, '5', null, {}, [1], 1e40]) select(g, invalid)
+  for (const invalid of [0, viewsFor('oilrig').length + 1, 5.5, -1, '5', null, {}, [1], 1e40])
+    select(g, invalid)
   select(g, 5, { map: 'flare' })
   assert.equal(g.practice, null)
   assert.equal(g.epoch, first)

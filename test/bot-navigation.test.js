@@ -4,6 +4,7 @@ import { graph, navigator } from '../bot-navigation.js'
 import { challenger, clear, GodDuel } from '../god-bot.js'
 import { eye, ground, spawn } from '../public/arena.js'
 import { roomDefaults, stepPlayer } from '../public/duel.js'
+import { rig } from '../public/oilrig.js'
 import { crouchBit } from '../public/stance.js'
 import { walkBit } from '../public/gait.js'
 import { maps } from '../public/maps.js'
@@ -167,15 +168,15 @@ function challengeTarget(id, point, noisy = false, random = fixed) {
   const [target, bot] = game.players
   Object.assign(target, { x: point.x, y: point.y, z: point.z, pitch: -1.48 })
   for (let i = 1; i <= 2700 && game.phase === 'live'; i++) {
-    if (noisy)
+    if (noisy || point.crouched)
       game.input(0, {
         type: 'move',
         epoch: game.epoch,
         seq: i,
-        k: 0,
+        k: point.crouched ? crouchBit : 0,
         yaw: Math.PI / 2,
         pitch: -1.48,
-        fire: i % 43 === 1,
+        fire: noisy && i % 43 === 1,
       })
     game.tick()
   }
@@ -187,6 +188,11 @@ function challengeTarget(id, point, noisy = false, random = fixed) {
   assert.ok(game.elapsed < 2700)
   assert.ok(bot.shot > 0)
 }
+
+test('Oil Rig patrol checks both sides of the upper yard for silent crouched players', () => {
+  challengeTarget('oilrig', { x: -11.78, y: rig.pad, z: -11.44, crouched: true })
+  challengeTarget('oilrig', { x: -9.49, y: rig.top, z: 8.14, crouched: true })
+})
 
 test('patrol clears the chart room, machine bay and Customs office even without sound cues', () => {
   challengeTarget('solstice', { x: -0.5, y: 0, z: -16.5 })

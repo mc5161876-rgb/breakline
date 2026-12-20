@@ -63,18 +63,75 @@ function orient(planes, wall, p) {
   planes[4].setComponents(0, -1, 0, y)
 }
 
+// Fade the silhouette as one sheet. A single coverage pattern across every
+// mesh keeps teeth, eyes and equipment from showing through the outer shell.
+// Only the existing seat-local copies ever see this shader or its uniform.
+function cutaway(material, coverage, samples) {
+  const compile = material.onBeforeCompile
+  const key = material.customProgramCacheKey()
+  const multi = samples > 1 && !material.transparent && material.blending === T.NormalBlending
+  const count = multi ? samples : 1
+  if (multi) {
+    // Coverage selects colour samples. Leave the canvas alpha alone so
+    // drawing it over a previous recording frame never leaves a ghost.
+    material.blendSrc = material.blendDstAlpha = T.OneFactor
+    material.blendDst = material.blendSrcAlpha = T.ZeroFactor
+    // Enable coverage only after the shadow pass so Three keeps its
+    // existing depth materials and the same shadows for every seat.
+    const render = material.onBeforeRender
+    material.onBeforeRender = function () {
+      render.apply(this, arguments)
+      this.alphaToCoverage = true
+      this.blending = coverage.value >= 0 ? T.CustomBlending : T.NormalBlending
+    }
+  }
+  // Transparent flashes and glow already blend. Attenuate them a little
+  // farther from the lens so even an aligned muzzle can't flood the screen.
+  const mask = material.transparent
+    ? `gl_FragColor.a *= min(squadCoverage, 1.0 - smoothstep(1.8, 3.5, gl_FragCoord.w));
+       if (gl_FragColor.a <= 0.0) discard;`
+    : `float visibility = min(squadCoverage, 1.0 - smoothstep(2.65, 8.0, gl_FragCoord.w));
+       float jitter = fract(52.982 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711, 0.00584))));
+       float kept = floor(visibility * ${count}.0 + jitter);
+       if (kept < 0.5) discard;
+       gl_FragColor.a *= kept / ${count}.0;`
+  material.customProgramCacheKey = () => key + '-squad-' + (material.transparent ? 'blend' : count)
+  material.onBeforeCompile = function (shader, renderer) {
+    compile.call(this, shader, renderer)
+    shader.uniforms.squadCoverage = coverage
+    // Preserve opaque atlas alpha and the hard wall mask even when the
+    // framebuffer supports multisample coverage for the overlap itself.
+    shader.fragmentShader =
+      (multi ? '#undef ALPHA_TO_COVERAGE\n#define OPAQUE\n' : '') +
+      'uniform float squadCoverage;\n' +
+      shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `#include <opaque_fragment>
+         if (squadCoverage >= 0.0) { ${mask} }`,
+      )
+  }
+}
+
 export function wallMask(renderer) {
   const copies = new WeakMap()
   const changed = []
-  let enabled
-  function apply(body, p, wall, pulse) {
+  let enabled, samples
+  function apply(body, p, wall, pulse, visibility) {
     if (!p || !body?.visible) return
     if (!copies.has(body))
       copies.set(body, {
         planes: Array.from({ length: 5 }, () => new T.Plane()),
         materials: new WeakMap(),
+        coverage: visibility == null ? null : { value: visibility },
       })
-    const { planes, materials } = copies.get(body)
+    const { planes, materials, coverage } = copies.get(body)
+    if (coverage) {
+      coverage.value = visibility
+      if (samples == null) {
+        const gl = renderer.getContext()
+        samples = Math.max(1, gl.getParameter(gl.SAMPLES))
+      }
+    }
     // Keep one program variant from the first draw. Going behind a wall
     // then changes only uniforms, with no mid-fight shader compilation.
     if (wall) orient(planes, wall, p)
@@ -90,10 +147,15 @@ export function wallMask(renderer) {
         m.customProgramCacheKey = original.customProgramCacheKey.bind(original)
         m.clippingPlanes = planes
         m.clipIntersection = true
+        if (coverage) cutaway(m, coverage, samples)
         if (original.color) m.color = original.color
         if (original.emissive) m.emissive = original.emissive
         original.addEventListener('dispose', () => m.dispose())
         materials.set(original, m)
+      }
+      if (coverage) {
+        m.alphaToCoverage = original.alphaToCoverage
+        m.blending = original.blending
       }
       m.opacity = original.opacity
       return m

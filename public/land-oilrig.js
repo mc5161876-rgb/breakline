@@ -3,6 +3,7 @@ import { rig } from './oilrig.js'
 import { timberCrate } from './works-detail.js'
 import { support, jacket, access } from './land-rig-jacket.js'
 import { line, fuelTank, supply, compressor } from './land-rig-process.js'
+import { rigStations } from './land-rig-stations.js'
 import { offshorePlumes } from './rig-plumes.js'
 
 const { dock, tank, middle, top, pad, race, cab, crown, padX, padZ, padR } = rig
@@ -578,6 +579,8 @@ function processFloor(k) {
 }
 
 export function oilrigScenery(k, map, scene, clock) {
+  // Reserve four contiguous rows on the static atlas for the deck plan.
+  rigStations(k, map)
   frame(k, map)
   decks(k, map)
   access(k, map)
@@ -680,7 +683,11 @@ function stacks(k, map) {
       }
       pipe([x, crown, z], [x - s * 0.76, crown + 0.95, z], 0.073, rust, 'steel')
     }
-    pipe([x, lo, -14.97], [x, crown, -7.96], 0.093, rust, 'steel')
+    // A lintel brace clears both the new fuel bridge and ladder crest.
+    if (s < 0)
+      for (const z of [-15.2, -7.84])
+        pipe([x, lo + 2.59, z], [x, crown, -11.52], 0.093, rust, 'steel')
+    else pipe([x, lo, -14.97], [x, crown, -7.96], 0.093, rust, 'steel')
     pipe([x, crown, -7.96], [x, top + 11.53, -14.97], 0.077, rust, 'steel')
     rails(k, x, crown, -13.52, 2.74, half)
   }
@@ -689,9 +696,9 @@ function stacks(k, map) {
   box(-2.32, top + 11.65, -13.42, 8.44, 0.103, 3.41, rust, 'grate')
   for (const z of [-14.28, -12.4, -8.41]) box(-2.34, top + 11.47, z, 8.36, 0.23, 0.105, ox, 'steel')
   label(-2.28, top + 3.36, -15.13, 4.43, 0.54, 'EXHAUST', ink, Math.PI)
-  for (const x of [-4.7, -0.08]) {
-    box(x, top + 2.66, -14.79, 2.32, 0.12, 0.19, iron, 'steel')
-    box(x, top + 2.58, -14.81, 2.09, 0.051, 0.123, cool)
+  for (const x of [-4.065, -0.705]) {
+    box(x, top + 2.916, -14.79, 2.32, 0.12, 0.19, iron, 'steel')
+    box(x, top + 2.836, -14.81, 2.09, 0.051, 0.123, cool)
   }
 }
 

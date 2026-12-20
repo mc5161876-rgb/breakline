@@ -350,6 +350,10 @@ function render(context, name, style, suppressed, variation) {
   } else if (name === 'flagReset') {
     tone(0, 0.18, 0.066, 588)
     tone(0.12, 0.205, 0.06, 588)
+  } else if (name === 'flagWon' || name === 'flagLost') {
+    // The held last frame allows 400 ms even at half speed.
+    const phrase = name === 'flagWon' ? [440, 554, 660, 880] : [440, 370, 330, 220]
+    phrase.forEach((pitch, index) => tone(index * 0.028, 0.104, 0.077, pitch))
   } else if (name === 'teamMark') {
     tone(0, 0.09, 0.054, 784, 810)
     tone(0.055, 0.16, 0.056, 1047, 1041)

@@ -758,6 +758,32 @@
   color: #061321;
   background: var(--bright);
 }
+/* Nine stops plus the overview should still have a full row of touch
+   targets on a narrow phone. Let the arrows share the footer inset. */
+@media (max-width: 388px) {
+  #arena-tour nav:has(#tour-stops :nth-child(9)) {
+    width: calc(100% + 8px);
+    margin-inline: -4px;
+  }
+  #arena-tour nav:has(#tour-stops :nth-child(9)) > button {
+    width: clamp(26px, 50vw - 134px, 36px);
+  }
+}
+@media (max-width: 350px) {
+  #arena-tour nav:has(#tour-stops :nth-child(9)),
+  #tour-stops:has(:nth-child(9)) {
+    gap: 1px;
+  }
+}
+@media (max-height: 525px) and (min-width: 545px) and (orientation: landscape) {
+  #arena-tour nav:has(#tour-stops :nth-child(9)) {
+    min-width: 324px;
+  }
+  #arena-tour nav:has(#tour-stops :nth-child(9)),
+  #tour-stops:has(:nth-child(9)) {
+    gap: 2px;
+  }
+}
 #tour-zoom {
   display: flex;
   gap: 4px;

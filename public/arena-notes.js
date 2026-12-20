@@ -130,9 +130,11 @@ export const arenaNotes = {
     'Climb aboard from the sea, cross the dock and run up the two long flights.',
     'The suspended tanks hide a lower flank. Look for the ladders through the grating.',
     'Follow the painted lanes around the well or cut through the stack house.',
-    'The stairs and the ladder both reach the pad. Check the exhaust gantry.',
+    'Take the stairs or ladder to the pad. The fuel bridge is on the left.',
     'Two ladders, two open doors. Break the side shutter to see the stacks.',
     'Run past the cab to the striped tip, then turn back to cover the upper deck.',
     'The long walk to the burner is exposed. Look back before you reach the tip.',
+    'Duck by the cabinet to hide from the office roof. Watch the crane as you cross.',
+    'Check the deck plan on the right. Break the left shutter to watch the cargo lane.',
   ],
 }

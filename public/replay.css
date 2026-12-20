@@ -391,3 +391,45 @@
     transition: none;
   }
 }
+#replay-objective {
+  display: inline-block;
+  margin-left: 8px;
+  background: #ffcf52;
+  color: #0a1720;
+  padding: 3px 7px;
+  letter-spacing: 0.045em;
+  text-shadow: none;
+  font-weight: 800;
+}
+#replay-objective[hidden] {
+  display: none;
+}
+#replay-marks .possession {
+  width: 3px;
+  height: 10px;
+  top: -5px;
+  transform: translateX(-50%);
+  background: #ffcf52;
+}
+#replay-marks .possession::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  border: 4px solid transparent;
+  border-left: 6px solid #ffcf52;
+}
+@media (max-width: 540px) {
+  .replay-title:has(#replay-objective:not([hidden])) .eyebrow {
+    font-size: 11px;
+    letter-spacing: 0.03em;
+  }
+  #replay-objective {
+    margin-left: 3px;
+    padding: 3px 5px;
+  }
+}
+@media (max-width: 399px) {
+  .replay-title:has(#replay-objective:not([hidden])) :is(#replay-map, .eyebrow span) {
+    display: none;
+  }
+}

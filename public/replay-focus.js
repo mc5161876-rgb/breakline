@@ -8,6 +8,7 @@ import { drawLens, magnification } from './focus.js'
 function rifle(frame, seat) {
   const p = frame.players[seat]
   return (
+    !(p.life !== undefined && !p.hp) &&
     isSniper(frame.appearance[seat]?.style) &&
     !p.sidearm &&
     !p.knife &&

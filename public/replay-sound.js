@@ -1,3 +1,4 @@
+import { flagEvent } from './flag-ui.js'
 import { dt } from './arena.js'
 import { equipped } from './duel.js'
 import {
@@ -5,6 +6,7 @@ import {
   activations,
   glassSounds,
   timberBreach,
+  previousGear,
   movementSounds,
   spatial,
   playImpact,
@@ -46,13 +48,23 @@ async function mixReplay(frames, start, map, listenerSeat) {
     prevAt = (last.tick - start) * dt
     const listener = frame.players[listenerSeat]
     const space = acousticSpace(map, listener)
+    if (frame.flag) {
+      const cue = flagEvent(last, frame, listenerSeat)
+      if (cue) mix.play(cue, {}, at)
+      if (frame.phase === 'match' && last.phase === 'live' && frame.flag.carrier != null)
+        mix.play(
+          frame.flag.carrier % 2 === listenerSeat % 2 ? 'flagWon' : 'flagLost',
+          { gain: 0.95 },
+          at,
+        )
+    }
     glassSounds(mix.play, map, listener, frame.boards, last.boards, at)
     for (const field of activations(frame.effects, last.effects))
       mix.play(field.kind, { ...spatial(listener, field), space }, at)
     for (const [i, raw] of frame.players.entries()) {
       const local = i === listenerSeat
       const p = equipped(raw),
-        previous = equipped(last.players[i], p.sidearm)
+        previous = previousGear(p, last.players[i])
       const appearance = frame.appearance[i]
       const location = {
         space,

@@ -209,7 +209,7 @@ export function oilrig() {
             [1.45, 3.5, middle, middle + 2.6],
           ]
     wall('z', s * 5.6, -4.54, 4.54, middle, top - 0.28, 'safety', openings)
-    sign('02  TRANSFER', 0, middle + 3.05, 4.803 * s, s > 0 ? 0 : Math.PI, 3.1, 0.49)
+    sign('02 / TRANSFER', 0, middle + 3.05, 4.803 * s, s > 0 ? 0 : Math.PI, 3.1, 0.49)
     solid(-2.96 * s, -7.42 * s, 2.89, 1.45, middle, middle + coverHeight, 'iron', 'transfer')
     tankUnit(1.11 * s, middle, 11.78 * s, 4.56, 1.83, 1.91)
     part('freight', -9.41 * s, 10.12 * s, 2.87, 4.71, middle, middle + 2.75, mat)
@@ -308,6 +308,22 @@ export function oilrig() {
   floor(-14.22, -4.56, 1.49, 1.88, pad, 'grate')
   flight(-14.22, 1.82, 0, -1, 1.49, 5.44, top, pad)
   ladder(padX + r, -7.52, -1, 0, top, pad, 'Helipad')
+
+  // Heli fuel gallery. The stair crosses over the transfer flight,
+  // leaving the original landing and the outboard stack ladder open.
+  const bridgeZ = -11.52,
+    span = 2.36,
+    riseAt = -10.345,
+    landing = (padX + padR + riseAt) / 2,
+    run = riseAt - (padX + padR),
+    roof = top + 4.39
+  floor(landing, bridgeZ, run, span, pad, 'grate')
+  flight(riseAt, bridgeZ, 1, 0, span, 2, pad, roof)
+  floor(-7.395, bridgeZ, 1.9, span, roof, 'grate')
+  part('fuel', landing, -10.67, 1.86, 0.66, pad, pad + coverHeight, 'iron')
+  rail(landing, pad, bridgeZ - span / 2, run)
+  for (const s of both) rail(-7.395, roof, bridgeZ + (s * span) / 2, 1.9)
+
   // The red-and-white crane is mounted on a turntable. The open side
   // under the boom leads to an exposed ladder beside the operator's cab.
   const turnX = 11.23,

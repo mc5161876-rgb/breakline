@@ -56,19 +56,23 @@ try {
   }
   const audio = () => page.evaluate(() => window.strokes)
   const maxDifference = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])))
-  async function pose(at) {
-    await seek.fill(String(at))
-    return page.evaluate(
-      () =>
+  const read = (key = 'hands') =>
+    page.evaluate(
+      (key) =>
         new Promise((resolve) =>
-          requestAnimationFrame(() => requestAnimationFrame(() => resolve(window.hands))),
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve(window[key]))),
         ),
+      key,
     )
+  async function pose(at, key) {
+    await seek.fill(String(at))
+    return read(key)
   }
   let first
   for (const { id, curved } of blades) {
     await page.click(`[data-field="${curved ? 'ring' : 'blade'}"][data-option="${id}"]`)
     await page.click('#locker-preview')
+    assert(await page.isHidden('#watch-angles'))
     await swing()
     first = Number(await seek.inputValue()) - strikeTick
     const samples = []
@@ -85,6 +89,41 @@ try {
     assert(maxDifference(samples[1], samples[3]) < 1e-6, id + ' reverse')
     assert(maxDifference(samples[0], samples[4]) < 1e-6, id + ' seek back')
     assert.equal(await page.getAttribute('#watch-repeat', 'aria-label'), 'Replay swings')
+    const frame = await seek.inputValue()
+    await page.click('#watch-angle')
+    assert.equal(await seek.inputValue(), frame)
+    assert.equal(await page.getAttribute('#watch-play', 'aria-label'), 'Play')
+    const outside = []
+    for (const i of [0, 3, 2, 1, 0]) {
+      const body = await pose(first + i * swingTicks + strikeTick + 5, 'subject')
+      assert.equal(body.item, id)
+      assert.equal(body.armed, true)
+      assert.equal(body.secondHand, id === 'Undertow' || id === 'Shear')
+      assert(body.pose.every(Number.isFinite))
+      outside.push(body.pose)
+    }
+    assert(maxDifference(outside[0], outside[1]) > 0.01, id + ' angle alternate')
+    assert.deepEqual(outside[1], outside[3], id + ' angle reverse')
+    assert.deepEqual(outside[0], outside[4], id + ' angle seek back')
+    if (id === 'Undertow') {
+      const pad = await page.locator('#watch-turn').boundingBox()
+      const x = pad.x + pad.width / 2,
+        y = pad.y + pad.height / 2
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x + 90, y)
+      await page.mouse.up()
+      const rotated = (await read('subject')).pose
+      assert(maxDifference(rotated, outside[0]) > 0.01)
+      await page.press('#watch-turn', 'ArrowRight')
+      assert(maxDifference((await read('subject')).pose, rotated) > 0.01)
+      await page.press('#watch-turn', 'Home')
+      assert.deepEqual((await read('subject')).pose, outside[0])
+      assert.equal(await seek.inputValue(), frame)
+    }
+    await page.click('#watch-hand')
+    assert.deepEqual((await read()).pose, samples[0], id + ' changed in hand')
+    assert.equal(await seek.inputValue(), frame)
     await page.click('#watch-close')
   }
   assert.equal((await audio()).length, 0, 'scrubbing while paused must be silent')
@@ -92,6 +131,11 @@ try {
   await page.click('#locker-preview')
   await swing()
   await page.click('#watch-repeat')
+  // Camera cuts during a pass must not restart its sound or the stroke.
+  await page.waitForFunction(() => window.strokes.length >= 1)
+  await page.click('#watch-angle')
+  await page.waitForFunction(() => window.strokes.length >= 2)
+  await page.click('#watch-hand')
   await page.waitForFunction(() => window.strokes.length >= 4)
   await page.click('#watch-play')
   const strikes = await audio()
@@ -102,7 +146,9 @@ try {
     assert(Math.abs(cut.tick - first - i * swingTicks - cut.offset * 60) < 1.01)
   }
   await page.locator('#watch-tempo').fill('0.25')
-  await pose(first + swingTicks + 12)
+  await page.click('#watch-angle')
+  assert.equal(await page.inputValue('#watch-tempo'), '0.25')
+  await pose(first + swingTicks + 12, 'subject')
   await page.click('#watch-play')
   await page.waitForFunction(() => window.strokes.length > 4)
   const resumed = (await audio())[4]
@@ -130,10 +176,12 @@ try {
   await page.click('#locker-preview')
   await page.selectOption('#watch-camera', 'gun')
   assert.equal(await page.locator('[data-action=Swing]').count(), 0)
+  assert(await page.isHidden('#watch-turn'))
   await page.selectOption('#watch-camera', 'pov')
   await swing()
   await page.locator('#watch-tempo').fill('0.75')
   for (const [width, height] of [
+    [320, 280],
     [320, 568],
     [390, 844],
     [460, 320],
@@ -144,24 +192,33 @@ try {
     [1920, 1080],
   ]) {
     await page.setViewportSize({ width, height })
-    await pose(first + strikeTick)
-    const clipped = await page.locator('#watch-view').evaluate((root) =>
-      [...root.querySelectorAll('button,select,input,.watch-caption')]
-        .filter((el) => {
-          const box = el.getBoundingClientRect()
-          return (
-            box.width &&
-            (box.left < 0 ||
-              box.right > innerWidth ||
-              box.top < 0 ||
-              box.bottom > innerHeight ||
-              el.scrollWidth > el.clientWidth + 1)
-          )
-        })
-        .map((el) => el.id || el.textContent),
-    )
-    assert.deepEqual(clipped, [], width + ' × ' + height)
-    if (capture) await page.screenshot({ path: capture + '/view-' + width + '.jpg' })
+    for (const outside of [true, false]) {
+      await page.click(outside ? '#watch-angle' : '#watch-hand')
+      await pose(first + strikeTick, outside ? 'subject' : 'hands')
+      const clipped = await page.locator('#watch-view').evaluate((root) =>
+        [...root.querySelectorAll('button,select,input,.watch-caption')]
+          .filter((el) => {
+            const box = el.getBoundingClientRect()
+            return (
+              box.width &&
+              (box.left < 0 ||
+                box.right > innerWidth ||
+                box.top < 0 ||
+                box.bottom > innerHeight ||
+                el.scrollWidth > el.clientWidth + 1 ||
+                !el.contains(
+                  document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2),
+                ))
+            )
+          })
+          .map((el) => el.id || el.textContent),
+      )
+      assert.deepEqual(clipped, [], width + ' × ' + height)
+      assert.equal(await page.isVisible('#watch-turn'), outside)
+      assert.equal(await page.inputValue('#watch-tempo'), '0.75')
+      if (capture)
+        await page.screenshot({ path: capture + (outside ? '/angle-' : '/view-') + width + '.jpg' })
+    }
   }
   await page.keyboard.press('Escape')
   await page.click('#locker-back')
@@ -190,6 +247,15 @@ try {
   assert(Number(await seek.inputValue()) >= first)
   await page.locator('#watch-tempo').fill('0.25')
   await pose(held)
+  await page.click('#watch-angle')
+  for (const { id } of blades) {
+    await page.selectOption('#watch-camera', id)
+    await page.waitForFunction((name) => window.subject?.item === name, id)
+    assert.equal(await seek.inputValue(), String(held))
+    assert.equal(await page.getAttribute('#watch-angle', 'aria-pressed'), 'true')
+    assert.equal(await page.inputValue('#watch-tempo'), '0.25')
+  }
+  await page.click('#watch-hand')
   for (const { id } of blades) {
     await page.selectOption('#watch-camera', id)
     await page.waitForFunction((name) => window.hands.item === name, id)
@@ -231,7 +297,7 @@ try {
   }
   assert.equal(sockets, 0)
   console.log(
-    'Swing passed every blade, all four strokes, reverse seeking, stereo, quarter speed, mute, close and compact controls.',
+    'Swing passed every blade, both cameras, all four strokes, reverse seeking, stereo, quarter speed, mute, close and compact controls.',
   )
 } finally {
   await done()

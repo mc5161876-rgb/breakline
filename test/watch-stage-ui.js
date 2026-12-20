@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { setup } from './browser.js'
+import { observeWardrobe } from './wardrobe-view.js'
 import { cosmeticsKey } from '../public/cosmetics.js'
 
 const { url, tab, done } = await setup()
@@ -27,6 +28,7 @@ try {
   const use = '#watch-use'
   await p.goto(url + '/?map=oilrig')
   await go('#customize')
+  await observeWardrobe(p)
   await edit('role', 'Tracker')
   await edit('sex', 'Female')
   await go('#locker [data-tab=Blades]')
@@ -44,6 +46,14 @@ try {
   await go('#locker-preview')
   await compare('Shear')
   await go('[data-action=Swing]')
+  await go('#watch-angle')
+  await go('#watch-play')
+  await p.waitForFunction(() => window.subject?.item === 'Shear')
+  const body = await p.evaluate(() => window.subject)
+  assert.equal(body.role, 'Tracker')
+  assert.equal(body.sex, 'Female')
+  assert.equal(body.secondHand, true)
+  assert.equal(await p.inputValue('#watch-camera'), 'Shear')
   await capture('compare')
   assert.match(await p.getAttribute(use, 'aria-label'), /Shear.*Karambit/)
   if (touch) await go(use)

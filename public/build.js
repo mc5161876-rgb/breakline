@@ -1,9 +1,9 @@
 // Shared by the running server and the modules loaded into the browser.
 // Change the protocol for incompatible snapshots. A previous dev server can
 // serve new files from disk while it still runs the old simulation in memory.
-export const version = '0.15.0'
-export const protocol = 23
-export const localPort = 4198
+export const version = '0.16.0'
+export const protocol = 24
+export const localPort = 4199
 
 // A local preview may still be hosting a previous match. Only an old
 // loopback launcher can offer a new address, never a LAN or custom host.
@@ -32,6 +32,7 @@ export function previousPreview(url) {
       '4195',
       '4196',
       '4197',
+      '4198',
     ].includes(url.port)
   )
 }

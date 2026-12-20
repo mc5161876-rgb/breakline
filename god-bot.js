@@ -80,16 +80,17 @@ export function patrol(id, seat, grid, random) {
     }
   }
 
-  // Return from the tank gallery via the long diagonal on the transfer
-  // floor. The office ladder gives a view of the pad, then the crane side
-  // approaches the stack house from the opposite direction.
+  // Return through the well room and take the far stairs. Turning
+  // through the office and onto the pad brings the blind side of the
+  // fuel cabinet into view before the challenge clock runs out.
   if (id === 'oilrig') {
     add({ x: -10, z: 2, y: rig.tank })
     add({ x: -9, z: -10, y: rig.tank })
     add({ x: 5, z: -12, y: rig.middle })
-    add({ x: -8, z: 15, y: rig.middle })
-    add({ x: -13, z: 12.5, y: rig.top })
-    add({ x: 7, z: 4, y: rig.top })
+    add({ x: 3.5, z: 4, y: rig.middle })
+    add({ x: 8, z: 13.5, y: rig.top })
+    add({ x: -9.5, z: 7.5, y: rig.top })
+    add({ x: -15, z: -11.5, y: rig.pad })
     add({ x: -4, z: -13, y: rig.crown })
     return goals
   }

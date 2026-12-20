@@ -1,3 +1,4 @@
+import { flagCameras, flagReadout, respawnText, flagChanges } from './flag-replay.js'
 import { replayLens, replayZoom } from './replay-focus.js'
 import { dressView, restoreView } from './seat-gear.js'
 import { eyeHeight } from './stance.js'
@@ -26,9 +27,12 @@ const time = (ticks) => (ticks * dt).toFixed(2)
 // start between snapshots, even when seeking backwards through the clip.
 function pose(a, b, tick, seat, config) {
   const p = { ...equipped(a.players[seat]), seat, appearance: a.appearance[seat] }
+  // Respawns are cuts. Never carry a scope, stun, swing or shot through
+  // the map between the fallen body and the next starting position.
+  if (p.life !== b.players[seat].life) b = a
   const next = b.players[seat]
   const since = tick - a.tick
-  const t = since / (b.tick - a.tick || 1)
+  const t = b === a ? 0 : since / (b.tick - a.tick)
   interpolateBody(p, p, next, t)
   const progress = (left, total) => (left ? Math.min(0.999, 1 - (left - since) / total) : 1)
   p.reloadProgress = progress(p.reload, p.reloadTotal)
@@ -54,9 +58,10 @@ function pose(a, b, tick, seat, config) {
   return p
 }
 
-function reticle(canvas, hit) {
+function reticle(canvas, hit, out) {
   const g = canvas.getContext('2d')
   g.clearRect(0, 0, 48, 48)
+  if (out) return
   g.save()
   g.translate(24, 24)
   g.beginPath()
@@ -110,7 +115,18 @@ function clipType(withSound = false, odd = false, compatibility = false) {
 
 // Only the arena, lens, replay sight, public title and local game mix are recorded.
 // It never requests access to a display, microphone, or camera.
-function recordClip(world, sight, lens, map, identity, speed, audioTrack, complete, compatibility) {
+function recordClip(
+  world,
+  sight,
+  lens,
+  map,
+  identity,
+  speed,
+  audioTrack,
+  complete,
+  compatibility,
+  objective,
+) {
   const canvas = document.createElement('canvas')
   // Use the drawing buffer's actual pixels, including device density.
   // Fit either orientation without enlarging a smaller source.
@@ -146,6 +162,13 @@ function recordClip(world, sight, lens, map, identity, speed, audioTrack, comple
     g.fillRect(size, size, size * 0.2, size * 2)
     g.fillStyle = '#faf8ed'
     g.fillText(label, size * 1.9, size * 2.34)
+    if (!objective.hidden) {
+      const text = objective.textContent.toUpperCase()
+      g.fillStyle = '#071720db'
+      g.fillRect(size, size * 3.12, g.measureText(text).width + size * 1.6, size * 1.92)
+      g.fillStyle = '#ffcf52'
+      g.fillText(text, size * 1.9, size * 4.4)
+    }
   }
   draw()
   const stream = canvas.captureStream(compatibility ? 30 : 60)
@@ -230,7 +253,7 @@ export function challengeReplay({ scene, world, close }) {
   root.innerHTML = `
     <header>
       <div class="replay-title">
-        <div class="eyebrow">Replay <span>/</span> <span id="replay-map"></span></div>
+        <div class="eyebrow">Replay <span>/</span> <span id="replay-map"></span> <b id="replay-objective" hidden></b></div>
         <div id="replay-perspective" role="group" aria-label="Replay point of view">
           <button id="replay-bot" aria-pressed="true">God Bot POV</button>
           <button id="replay-you" aria-pressed="false">Your POV</button>
@@ -283,6 +306,7 @@ export function challengeReplay({ scene, world, close }) {
   const buttons = [get('you'), get('bot')]
   const identity = (seat) => pointOfView(round, seat, saved.seat)
   const who = get('who'),
+    objective = get('objective'),
     marks = get('marks')
   const frames = []
   const view = scene.view
@@ -343,7 +367,8 @@ export function challengeReplay({ scene, world, close }) {
       // keep falling on the simulation clock, including on backward seeks.
       const death = a.falls[i]
       if (death && i !== pov) {
-        if (index === frames.length - 1 && previous.players[i].hp) p.hp = previous.players[i].hp
+        if (!round.flag && index === frames.length - 1 && previous.players[i].hp)
+          p.hp = previous.players[i].hp
         else p.death = { ...death, time: Math.max(0, tick - death.at) * dt }
       }
       return p
@@ -351,18 +376,30 @@ export function challengeReplay({ scene, world, close }) {
     const player = players[pov]
     const other = round.teamSize > 1 ? players.filter((p) => p.seat !== pov) : players[1 - pov]
     const t = (tick - a.tick) / (b.tick - a.tick || 1)
-    const lag = (key) => (previous.players[pov][key] ?? 0) * (1 - t) + (player[key] ?? 0) * t
+    const before = previous.players[pov]
+    const lag = (key) =>
+      ((player.life === before.life ? before[key] : 0) ?? 0) * (1 - t) + (player[key] ?? 0) * t
+    const out = round.flag && !player.hp
     const camera = {
       ...player,
       y: player.y + eyeHeight(player),
-      zoom: replayZoom(frames, index, tick, pov),
+      lower: out ? 1 : 0,
+      zoom: out ? 1 : replayZoom(frames, index, tick, pov),
       yaw: player.yaw + lag('recoilYaw'),
       pitch: Math.min(1.5, player.pitch + lag('recoil')),
     }
     foreground(player)
     const item = a.throws?.[pov]
     if (!round.challenge) {
-      const readout = replayReadout(round.labels[pov].caption, player, item)
+      const readout = out
+        ? [round.labels[pov].caption, respawnText(player, tick - a.tick)]
+            .filter(Boolean)
+            .join(' · ')
+        : replayReadout(round.labels[pov].caption, player, item)
+      if (round.flag) {
+        const note = flagReadout(a.flag, players, pov, position >= length)
+        if (objective.textContent !== note) objective.textContent = note
+      }
       if (who.textContent !== readout) who.textContent = readout
     }
     view.seekUtility?.(
@@ -380,7 +417,8 @@ export function challengeReplay({ scene, world, close }) {
       {
         epoch,
         challenge: round.challenge,
-        mode: 'elimination',
+        mode: round.flag ? 'flag' : 'elimination',
+        flag: a.flag,
         effects: a.effects,
         map: round.map,
         armorSpot: a.armorSpot,
@@ -390,11 +428,18 @@ export function challengeReplay({ scene, world, close }) {
       delta,
     )
     focus(camera.zoom)
-    reticle(sight, player.hitMarker)
+    reticle(sight, player.hitMarker, out)
     seek.value = position
     const elapsed = time(position)
     clock.textContent = elapsed + ' / ' + time(length) + ' s'
-    seek.setAttribute('aria-valuetext', elapsed + ' of ' + time(length) + ' seconds')
+    seek.setAttribute(
+      'aria-valuetext',
+      elapsed +
+        ' of ' +
+        time(length) +
+        ' seconds' +
+        (round.flag ? ' · ' + objective.textContent : ''),
+    )
     dirty = false
     recording?.draw()
   }
@@ -493,6 +538,7 @@ export function challengeReplay({ scene, world, close }) {
         track,
         complete,
         compatibility,
+        objective,
       )
       recordStart = performance.now()
       sound.play(0, rate)
@@ -555,23 +601,33 @@ export function challengeReplay({ scene, world, close }) {
     if (saved || !length) return
     saved = { ...view.status(), seat }
     pov = round.cameras[1]
-    root.setAttribute('aria-label', round.challenge ? 'God Bot replay' : 'Final play')
+    root.setAttribute(
+      'aria-label',
+      round.challenge ? 'God Bot replay' : round.flag ? 'Flag finish' : 'Final play',
+    )
     sound ??= replaySound(frames.slice(), start, round.map, round.cameras)
     sound.listen(pov)
     view.cancelGesture()
     view.setSeat(pov)
     get('map').textContent = maps[round.map].name
     who.hidden = round.challenge
+    objective.hidden = !round.flag
     round.labels = Object.fromEntries(round.cameras.map((id) => [id, identity(id)]))
-    round.marks = damageTicks(frames, start, round.cameras)
+    const turnovers = round.flag ? flagChanges(frames, start) : []
+    round.marks = [...new Set([...damageTicks(frames, start, round.cameras), ...turnovers])].sort(
+      (a, b) => a - b,
+    )
     marks.replaceChildren()
     for (const at of round.marks) {
       const dot = document.createElement('i')
+      if (turnovers.includes(at)) dot.className = 'possession'
       dot.style.left = (100 * at) / length + '%'
       marks.append(dot)
     }
     const hint = '← / → step a frame'
-    seek.title = round.marks.length ? hint + ' · Shift + ← / → jump between hits' : hint
+    seek.title = round.marks.length
+      ? hint + ' · Shift + ← / → jump between hits' + (turnovers.length ? ' and flag changes' : '')
+      : hint
     seek.setAttribute('aria-description', seek.title)
     audioCodec = clipType(true)
     save.hidden = !clipType()
@@ -610,8 +666,11 @@ export function challengeReplay({ scene, world, close }) {
   }
   function observe(state) {
     const tick = state.challenge?.ticks ?? state.roundTick
+    const flag =
+      state.mode === 'flag' && !!state.flag && Array.isArray(state.flagBoard) && !state.practice
     const supported =
       !!state.challenge ||
+      flag ||
       (state.mode === 'elimination' &&
         !state.hunt &&
         !state.practice &&
@@ -634,32 +693,48 @@ export function challengeReplay({ scene, world, close }) {
       round &&
       (round.epoch !== epoch ||
         round.map !== map ||
+        round.flag !== flag ||
         round.round !== state.round ||
         round.teamSize !== teamSize)
     )
       reset()
     if (length || (!round && state.phase === 'match')) return
-    round ??= { epoch, map, config, teamSize, round: state.round, challenge: !!state.challenge }
+    round ??= {
+      epoch,
+      map,
+      config,
+      teamSize,
+      flag,
+      round: state.round,
+      challenge: !!state.challenge,
+    }
     const prev = frames.at(-1)
     if (!prev || tick > prev.tick) {
-      const events = players.map((p, i) =>
-        prev && p.shot > prev.players[i].shot ? tick - (p.shotAge ?? 0) : null,
-      )
-      const shots = events.map((at, i) => at ?? prev?.shots[i] ?? -Infinity)
+      const prior = (seat) => (prev?.players[seat].life === players[seat].life ? prev : null)
+      const events = players.map((p, i) => {
+        if (!prev || !(p.shot > (prior(i)?.players[i].shot ?? 0))) return null
+        const at = tick - (p.shotAge ?? 0)
+        return prior(i) ? at : Math.max(prev.tick + 1, at)
+      })
+      const shots = events.map((at, i) => at ?? prior(i)?.shots[i] ?? -Infinity)
       // Capture the material while this arena is loaded. Both replay seats
       // hear the same point, with their own pan, cover and distance.
       const surfaces = players.map((p, i) => (events[i] === null ? null : scene.surface(p)))
-      const strokes = players.map((p, i) => recordStroke(p, tick, prev?.strokes[i], appearance[i]))
+      const strokes = players.map((p, i) =>
+        recordStroke(p, tick, prior(i)?.strokes[i], appearance[i]),
+      )
       const cuts = players.map((p, i) =>
-        prev && p.bladeHits > (prev.players[i].bladeHits ?? 0)
+        prev && p.bladeHits > (prior(i)?.players[i].bladeHits ?? 0)
           ? tick
-          : (prev?.cuts[i] ?? -Infinity),
+          : (prior(i)?.cuts[i] ?? -Infinity),
       )
       const falls = recordFalls(state, prev, tick)
       const throws = recordThrows(state, prev, tick)
       const fields = state.phase === 'match' && !effects?.length ? prev?.effects : effects
       frames.push({
         tick,
+        phase: state.phase,
+        flag: flag ? { ...state.flag } : undefined,
         players,
         appearance,
         boards,
@@ -679,7 +754,9 @@ export function challengeReplay({ scene, world, close }) {
       start = Math.max(frames[0].tick, tick - historyTicks)
       length = tick - start
       if (!length) return
-      round.cameras = finalCameras(state, frames.at(-2).players)
+      round.cameras = flag
+        ? flagCameras(frames, map, state.winner)
+        : finalCameras(state, frames.at(-2).players)
       if (!round.cameras) return reset()
       round.names = state.names?.slice()
       if (state.challenge) sound = replaySound(frames.slice(), start, round.map, round.cameras)

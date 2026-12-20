@@ -93,7 +93,7 @@ async function readout(p, m, i) {
     if (box('tour-prev').top !== box('tour-next').top) issues.push('wrapped control')
     for (const b of buttons) {
       const { x, right, top, width } = b.getBoundingClientRect()
-      if (x < 0 || right > innerWidth || width < 22 || top !== box('tour-prev').top)
+      if (x < 0 || right > innerWidth || width < 24 || top !== box('tour-prev').top)
         issues.push([b.title, width, top, box('tour-prev').top])
     }
     return issues
@@ -254,7 +254,9 @@ try {
   await phone.waitForSelector('#menu:visible')
   for (const [width, height] of [
     [320, 568],
+    [360, 740],
     [390, 844],
+    [545, 320],
     [568, 320],
     [844, 390],
     [768, 1024],
@@ -265,7 +267,7 @@ try {
     await p.click('#open-tour')
     await p.click('#tour-aerial')
     await above(p, maps.oilrig)
-    for (const i of [0, 1, 2, 4, 5, 7]) {
+    for (const i of [0, 1, 2, 4, 5, 7, 8, 9]) {
       await p.locator('#tour-stops button').nth(i).click()
       await readout(p, maps.oilrig, i)
     }

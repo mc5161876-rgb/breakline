@@ -79,9 +79,11 @@ export function viewsFor(id) {
       { name: 'Tank gallery', x: 10.72, y: -4.98, z: 10.23, yaw: 1.451, pitch: -0.052 },
       { name: 'Process deck', x: 7.37, y: 9.44, z: 14.26, yaw: 0.156, pitch: -0.022 },
       { name: 'Helipad', x: -27.64, y: 12.74, z: -11.6, yaw: -2.024, pitch: -0.074 },
-      { name: 'Crane cab', x: 11.53, y: 14.1, z: -13.38, yaw: 1.89, pitch: -0.13 },
+      { name: 'Crane cab', x: 11.53, y: 14.1, z: -12.97, yaw: 1.89, pitch: -0.13 },
       { name: 'Crane arm', x: 17.78, y: 18.147, z: -12.42, yaw: 1.971, pitch: -0.269 },
       { name: 'Flare boom', x: 3.56, y: 10.925, z: 22.24, yaw: Math.PI, pitch: 0.165 },
+      { name: 'Heli fuel', x: -14.88, y: 12.74, z: -11.86, yaw: -1.6195, pitch: 0.0665 },
+      { name: 'Marine radio', x: -9.49, y: 9.44, z: 8.14, yaw: 3.0925, pitch: -0.0491 },
     ]
   if (id === 'noel')
     return [

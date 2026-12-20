@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { graph } from '../bot-navigation.js'
+import { graph, navigator } from '../bot-navigation.js'
 import { Game } from '../game.js'
 import { eye, move, spawn, trace } from '../public/arena.js'
 import { strikeTick } from '../public/duel.js'
 import { maps, armorSpots } from '../public/maps.js'
+import { headCenter } from '../public/pose.js'
 import { rig } from '../public/oilrig.js'
 import { controlLevel, crownLevel } from '../public/flare.js'
 import { viewsFor } from '../public/views.js'
@@ -64,12 +65,63 @@ for (const id of ['oilrig', 'flare']) {
   })
 }
 
-test('all seven Oil Rig flights accept a continuous run up and back down', () => {
+test('all Oil Rig flights accept a continuous run up and back down', () => {
   for (const { x, z, dx, dz, len, y, h } of maps.oilrig.flights) {
     const p = { ...spawn(0, 'oilrig'), x: x - 0.58 * dx, y, z: z - 0.58 * dz }
     walkTo(p, x + dx * (len + 0.51), z + dz * (len + 0.51), h)
     walkTo(p, x - dx * 0.51, z - dz * 0.51, y)
   }
+})
+
+test('the fuel bridge connects the pad and stack ladder without a jump or drop', () => {
+  const map = 'oilrig'
+  const pad = { x: -15.25, y: rig.pad, z: -11.52 }
+  const roof = { x: -4.84, y: rig.top + 4.39, z: pad.z }
+  for (const [start, end] of [
+    [pad, roof],
+    [roof, pad],
+  ]) {
+    const p = { ...spawn(0, map), ...start }
+    walkTo(p, end.x, end.z, end.y)
+    if (end === roof) climb(p, ladder(map, 'Exhaust gantry'))
+
+    // A path via a lower ladder would still reach the destination. Check
+    // the runner actually stays on the high crossing in both directions.
+    const q = { ...spawn(1, map), ...start }
+    const drive = navigator(map)
+    for (let tick = 0; tick < 180; tick++) {
+      const cmd = drive.follow(q, end)
+      if (!cmd) break
+      Object.assign(q, { yaw: cmd.yaw, pitch: cmd.pitch })
+      move(q, cmd.k)
+      assert(q.on && !q.climbing && q.y >= rig.pad)
+    }
+    assert(Math.hypot(q.x - end.x, q.y - end.y, q.z - end.z) < 0.36)
+  }
+})
+
+test('the fuel cabinet protects against the office roof but leaves a counter from the crane', () => {
+  const player = { ...spawn(0, 'oilrig'), x: -11.78, y: rig.pad, z: -11.44 }
+  const roof = { ...spawn(1, 'oilrig'), x: -9.05, y: rig.top + 3.09, z: 8.33 }
+  const crane = { ...spawn(1, 'oilrig'), x: 10, y: rig.race, z: -12.52 }
+  for (const p of [player, roof, crane]) {
+    move(p, 0)
+    assert(p.on)
+  }
+  function shot(p) {
+    const h = headCenter(player)
+    const aim = [h.x - p.x, h.y - p.y - eye, h.z - p.z]
+    const distance = Math.hypot(...aim)
+    return trace(
+      p,
+      player,
+      aim.map((v) => v / distance),
+    )
+  }
+  assert(shot(roof).headshot)
+  player.crouch = 1
+  assert(!shot(roof).hit)
+  assert(shot(crane).headshot)
 })
 
 test('both muster points connect to the process deck by the full switchback', () => {
@@ -199,7 +251,7 @@ test('Flare can be crossed from the pump house stairs to the open derrick booth 
   walkTo(p, -7.98, 0, mid)
 })
 
-test('the flare boom, control platform and derrick crown cannot shoot into either start', () => {
+test('the fuel bridge, flare boom, control platform and derrick crown cannot shoot into either start', () => {
   for (const id of ['flare', 'oilrig']) {
     const { players } = new Game(id, 4)
     const health = maps[id].boards.map(() => 0)
@@ -210,6 +262,13 @@ test('the flare boom, control platform and derrick crown cannot shoot into eithe
             .flatMap((b) => [-0.4, 0, 0.4].map((t) => ({ x: b.x + t * b.w, z: b.z, y: b.y + b.h })))
         : graph(id).points.filter((p) => p.y >= controlLevel)
     assert(spots.length > 80)
+    if (id === 'oilrig') {
+      const bridge = graph(id).points.filter(
+        (p) => p.x > -13.22 && p.x < -6.445 && Math.abs(p.z + 11.52) < 1.18 && p.y >= rig.pad,
+      )
+      assert(bridge.length > 20)
+      spots.push(...bridge)
+    }
     for (const { x, y, z } of spots) {
       const a = { ...spawn(0, id), x, y, z }
       for (const b of players)

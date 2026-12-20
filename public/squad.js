@@ -70,6 +70,20 @@ function mark(sprite, target, camera, pov, effects, boards) {
   sprite.visible = true
 }
 
+// Teammates share lanes and can walk right through the camera. Use the
+// actual eye, including during spectator switches and replay seeks. Leave
+// a thin impression of the ally while they can still shield an opponent.
+function proximity(camera, target) {
+  const eye = camera.position
+  const height = Math.max(0, target.y - eye.y, eye.y - target.y - eyeHeight(target) - 0.2)
+  const distance = Math.hypot(eye.x - target.x, height, eye.z - target.z)
+  // A negative value disables even the near-lens barrel mask.
+  if (distance >= 2) return -1
+  if (distance >= 0.8) return 1
+  const smooth = T.MathUtils.smoothstep
+  return 0.25 * smooth(distance, 0.06, 0.28) + 0.75 * smooth(distance, 0.34, 0.8)
+}
+
 // Bind by stable seat, not by packet order. One set of pose history, prop
 // sockets, dropped weapon and muzzle pulse survives per occupied seat.
 export function squad(scene, makeActor) {
@@ -97,15 +111,17 @@ export function squad(scene, makeActor) {
       // Detach inactive roots so they incur no matrix updates in a duel.
       if (target && !member.root.parent) scene.add(member.root)
       if (!target) scene.remove(member.root)
-      if (member.draw(target, now, boards)) changed = true
       // Infection changes allegiance within a life, independently of seat
-      // parity. Keep player numbers stable through the outbreak and respawns.
+      // parity. The badge and camera share exactly the same team check.
+      const ally =
+        target?.hp &&
+        pov.hp !== 0 &&
+        (outbreak ? !!target.infected === !!pov.infected : target.seat % 2 === pov.seat % 2)
+      const visibility =
+        ally && !target.death && Number.isInteger(pov.seat) ? proximity(camera, target) : -1
+      if (member.draw(target, now, boards, visibility)) changed = true
       if (member.badge) member.badge.visible = false
       if (member.outbreakBadge) member.outbreakBadge.visible = false
-      if (!target?.hp || pov.hp === 0) continue
-      const ally = outbreak
-        ? !!target.infected === !!pov.infected
-        : target.seat % 2 === pov.seat % 2
       if (!ally) continue
       const key = outbreak ? 'outbreakBadge' : 'badge'
       if (!member[key]) {

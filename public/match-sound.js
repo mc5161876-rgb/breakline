@@ -79,6 +79,14 @@ export function glassSounds(play, map, listener, boards, previous, at = 0) {
   }
 }
 
+// A new life restarts counters inside the same room epoch. Keep any real
+// first shot, hit or reload in the first report after the respawn.
+export function previousGear(p, old) {
+  return p.life === old.life
+    ? equipped(old, p.sidearm)
+    : { ...p, shot: 0, cycle: 0, swing: 0, reload: 0, bladeHits: 0, breaches: 0 }
+}
+
 export function timberBreach(map, player, previous) {
   return (
     player.breaches > (previous.breaches ?? 0) && !maps[map]?.boards?.[player.lastBreach]?.glass
@@ -230,12 +238,7 @@ export function matchSound(sound = createSound()) {
     for (const [i, raw] of m.players.entries()) {
       const p = equipped(raw)
       if (!m.online[i]) continue
-      // Respawning restarts the weapon counters, not the room epoch. Skip
-      // comparisons to the old life but keep a real first shot or reload.
-      const prev =
-        p.life === old.players[i].life
-          ? equipped(old.players[i], p.sidearm)
-          : { ...p, shot: 0, cycle: 0, swing: 0, reload: 0 }
+      const prev = previousGear(p, old.players[i])
       const local = i === me
       const appearance = m.appearance?.[i]
       const location = {

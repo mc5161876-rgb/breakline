@@ -239,10 +239,10 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
       : avatar(group, new T.Group(), seat)
     const pulse = new T.Mesh(glint.geometry, glint.material.clone())
     group.add(pulse)
-    return (pose, now, boards) => {
+    return (pose, now, boards, visibility) => {
       const changed = draw(kicked(pose), now)
       flash(pose, group, pulse)
-      mask.apply(group, pose, covered(camera.position, pose, boards))
+      mask.apply(group, pose, covered(camera.position, pose, boards), null, visibility)
       return changed
     }
   }

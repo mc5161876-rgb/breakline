@@ -5,6 +5,7 @@ import { rolledHands, shortSleeves } from './wristband.js'
 import { rimLight } from './outfit-gear.js'
 import { paintFor, rigIndex, sanitizeWardrobe } from './wardrobe.js'
 import { paintGun } from './gun-finish.js'
+import { cellGrip, longGunGrip, pistolGrip, shellGrip, resetMagazine } from './reload-grip.js'
 import { wardrobeStage } from './wardrobe-stage.js'
 import { spasAction, spasModel } from './spas-model.js'
 import { clone as cloneRig } from './utils/SkeletonUtils.js'
@@ -120,6 +121,7 @@ export function arrangeRival({ rival, props }) {
   held.name = 'RivalLooks'
   for (const name of firearms) {
     const mesh = props.getObjectByName(name).clone()
+    resetMagazine(mesh)
     mesh.visible = name === 'Delta'
     mesh.getObjectByName(name + '_End').visible = false
     held.add(mesh)
@@ -834,6 +836,7 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
     models.forEach(({ end, accent, slide }) => {
       if (slide) slide.position.z = 0
       accent?.position.set(0, 0, 0)
+      accent?.rotation.set(0, 0, 0)
       end.visible = suppressed
     })
   }
@@ -1017,6 +1020,7 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
       }
       const item = utility.item || blade || model.root
       if (shown !== item) {
+        if (shown?.name === 'Spas') shown.userData.startAmmo = undefined
         if (shown) shown.visible = false
         shown = item
         shown.visible = true
@@ -1048,13 +1052,13 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
       const scoped = isSniper(style)
       const tail = scoped ? (reloadTail ?? finishMs(style) / duration) : 0
       const cycle = scoped ? cycleMotion(cycleProgress, t) : null
-      const { lift, reach, dip, settle, grasp, pull, returnKick } = cycle ?? motion(t, tail)
+      const { lift, dip, settle, grasp, pull, returnKick } = cycle ?? motion(t, tail)
       const gold = style === 'Deagle'
       const recoil = gold ? 1.91 * pistolKick(kick) : kick * (visualKick[style] ?? 1)
       const shotgun = style === 'Spas'
       const tempest = style === 'Tempest'
       if (tempest) {
-        const { lift, reach, dip, recoil, latch } = tempestAction(
+        const { lift, dip, recoil, latch } = tempestAction(
           item,
           now,
           kick,
@@ -1084,25 +1088,18 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
         }
         group.rotation.x -= 0.1 * lift
         group.position.z -= 1.1 * compact * lift
-        glove.position.set(
-          -0.017 - 0.22 * reach - 0.49 * dip,
-          -0.391 - 0.746 * reach - 1.71 * dip,
-          -2.412 + 1.407 * reach + 0.416 * dip,
-        )
-        glove.rotation.set(
-          0.101 + 0.221 * reach - 0.134 * dip,
-          0.106 * reach + 0.263 * dip,
-          -0.3 * reach - 0.135 * dip,
-        )
-        fingers[seat](0.13 * reach)
+        fingers[seat](cellGrip(group, glove, item, t, lift, dip, offset))
       } else if (shotgun) {
-        const { pump, rack, lift, reach, dip } = spasAction(
+        const action = spasAction(
           item,
           cycleProgress,
           t,
           kick,
           player?.ammo,
+          false,
+          player?.reloadStartAmmo,
         )
+        const { pump, rack, lift, dip } = action
         group.position.set(
           (1.59 - 0.22 * rack - 0.16 * lift) * offset,
           -1.52 + 0.142 * kick + 0.185 * rack + 0.29 * lift - 0.065 * dip,
@@ -1114,16 +1111,10 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
           -0.04 - 0.036 * kick - 0.136 * rack - 0.682 * lift,
           'YXZ',
         )
-        glove.position.set(
-          -0.055 - 0.128 * reach - 0.436 * dip,
-          -0.379 - 0.48 * reach - 1.27 * dip - 0.88 * dip * dip,
-          -3.292 + 0.824 * pump + 2.22 * reach + 0.775 * dip,
-        )
-        glove.rotation.set(0.066 + 0.021 * reach, -0.09 * reach, -0.072 + 0.55 * reach)
-        fingers[seat](0.17 * reach, 0, 0.2 * dip)
+        fingers[seat](shellGrip(group, glove, action, offset), 0, 0.2 * dip)
       } else if (sidearm || gold) {
         const ammo = gold ? player?.ammo : (player?.handgunAmmo ?? player?.ammo)
-        const magazine = pistolAction(item, kick, ammo, dip, t)
+        pistolAction(item, kick, ammo, dip, t)
         // Present the grip to the support hand. Keep the insertion path
         // clear of the sight and drive the palm and plate together.
         group.position.set(
@@ -1137,15 +1128,7 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
           -0.06 - 0.44 * lift + 0.06 * settle,
           'YXZ',
         )
-        glove.position
-          .set(
-            0.02 - 0.115 * reach,
-            -1.053 - (gold ? 0.915 : 0.568) * reach,
-            0.197 + (gold ? 0.41 : 0.46) * reach,
-          )
-          .add(magazine)
-        glove.rotation.set(0.12 + 0.31 * reach, -0.14 + 0.31 * reach, -0.185 - 0.1 * reach)
-        fingers[seat](0.15 * (1 - reach))
+        fingers[seat](pistolGrip(glove, item, t))
       } else {
         group.position.set(
           (1.59 - 0.12 * lift - 0.23 * grasp) * offset,
@@ -1171,13 +1154,18 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
           -0.036 - 0.19 * lift + 0.034 * settle - 0.27 * grasp - 0.045 * pull + 0.04 * returnKick,
           'YXZ',
         )
-        glove.position.copy(rests[seat])
-        glove.position.x -= 0.5 * reach + 0.24 * Math.sin(Math.PI * reach)
-        glove.position.y -= 0.88 * reach + 1.58 * dip + 0.45 * Math.sin(Math.PI * reach)
-        glove.position.z += (current === 1 ? 0.47 * (1 - reach) : 0) + 1.65 * reach
-        if (scoped) glove.position.y += 0.15 * reach
+        const clasp = longGunGrip(
+          group,
+          glove,
+          rests[seat],
+          model,
+          t / (1 - tail),
+          dip,
+          lift,
+          offset,
+        )
         const slide = model.slide
-        fingers[seat](grasp * grasp)
+        fingers[seat](clasp + (1 - clasp) * grasp * grasp)
         if (slide) {
           const travel = 0.7 * pull
           slide.position.z = travel
@@ -1186,13 +1174,12 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
           glove.position.x += (-0.79 - glove.position.x) * grasp - 0.3 * arc
           glove.position.y += (-0.12 - glove.position.y) * grasp - 0.18 * arc
           glove.position.z += (contact - glove.position.z) * grasp
+          if (grasp) {
+            glove.rotation.x += (0.14 - glove.rotation.x) * grasp
+            glove.rotation.y += (0.21 - glove.rotation.y) * grasp
+            glove.rotation.z += (-0.26 - glove.rotation.z) * grasp - 0.1 * pull
+          }
         }
-        glove.rotation.set(
-          0.42 * reach + 0.14 * grasp,
-          0.32 * reach + 0.21 * grasp,
-          -0.38 * reach - 0.26 * grasp - 0.1 * pull,
-        )
-        model.accent.position.y = -1.58 * dip
       }
       // The contact patch follows the glove as it leaves and rejoins the prop.
       if (daylight) daylight.grip.value.copy(glove.position)
