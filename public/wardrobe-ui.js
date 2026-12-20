@@ -223,7 +223,10 @@ const arrow = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" strok
     <path d="M4 12a8 8 0 1 1 3 6M4 5v7h7"/>
   </svg>`
 
-export function wardrobeEditor(root, { scene, preview, close, equip, hint, ringFirst }) {
+export function wardrobeEditor(
+  root,
+  { scene, preview, close, equip, hint, ringFirst, editEmotes },
+) {
   const editor = document.createElement('div')
   editor.id = 'locker'
   editor.hidden = true
@@ -245,6 +248,7 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint, ringF
     <div class="locker-panel">
       <div class="locker-tabs" role="group" aria-label="Locker categories">
         ${tabs.map((tab) => `<button data-tab="${tab}" aria-controls="locker-${tab}">${tab}</button>`).join('')}
+        <button id="locker-emotes" aria-haspopup="dialog">Emotes</button>
       </div>
       <div class="locker-shelf" id="locker-Crew">
         <div class="locker-roster">
@@ -296,7 +300,7 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint, ringF
       <div class="locker-shelf" id="locker-Guns">
         <div class="locker-weapon">
           <div class="locker-label">
-            <label for="locker-gun">Preview</label>
+            <label for="locker-gun">Weapon</label>
             <span role="status" id="locker-primary-state"></span>
           </div>
           <div>
@@ -629,9 +633,12 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint, ringF
     get('.locker-title span').textContent = description
     previewButton.textContent =
       tab === 'Blades' ? 'Inspect & swing' : prop() ? 'Inspect in hand' : 'Watch movement'
-    const changed = kits.changed || primary !== originalPrimary
-    reset.disabled =
-      firstCurved() === ringFirst() && !changed && JSON.stringify(saved) === JSON.stringify(draft)
+    const changed =
+      kits.changed ||
+      primary !== originalPrimary ||
+      firstCurved() !== ringFirst() ||
+      JSON.stringify(saved) !== JSON.stringify(draft)
+    reset.disabled = !changed
     confirm.textContent = changed ? 'Save & equip' : 'Equip'
     confirm.toggleAttribute('data-pending', changed)
     if (tab === 'Kits') kits.update()
@@ -713,6 +720,10 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint, ringF
     kits.revert()
     sync()
     categories[tabs.indexOf(tab)].focus()
+  }
+  get('#locker-emotes').onclick = () => {
+    previewFrom = get('#locker-emotes')
+    editEmotes(draft.wardrobe)
   }
   get('#locker-back').onclick = () => close()
   confirm.onclick = () => {

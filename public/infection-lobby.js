@@ -30,6 +30,9 @@ export function infectionLobby(query, send, refresh) {
     else refresh()
   }
   return {
+    select: (value) => {
+      selected = value
+    },
     get size() {
       return Number(count.value) / 2
     },

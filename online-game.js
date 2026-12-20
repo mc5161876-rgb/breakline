@@ -24,6 +24,7 @@ async function gameFiles(hosted, directory, client) {
     if (!file.isFile() || name.startsWith('listen')) continue
     if (
       /^[a-z0-9-]+\.(js|css|glb|png)$/.test(name) ||
+      /^lobby-[a-z]+\.(jpg|webp)$/.test(name) ||
       /^pick-finish-[a-z]+\.webp$/.test(name) ||
       /^ridge-(grass|trail|granite)\.jpg$/.test(name) ||
       /^ambience-(mercato|spillway|highline)\.m4a$/.test(name) ||

@@ -13,7 +13,7 @@ export function roundEndSound(sound, m, old, me, space, listener = m.players[me]
   )
     return
   // The last survivor has already switched in the final snapshot.
-  const team = m.mode === 'infected' ? Number(old.players[me].infected) : me % 2
+  const team = m.gun ? me : m.mode === 'infected' ? Number(old.players[me].infected) : me % 2
   const down = (i) => m.players[i].hp === 0 && old.players[i].hp > 0
   // On a simultaneous knockout each player hears their own fall.
   const seat = down(me) ? me : m.players.findIndex((_, i) => down(i))

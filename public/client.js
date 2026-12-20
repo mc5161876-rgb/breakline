@@ -4,6 +4,7 @@ import { practiceSummary, targetDisplay } from './practice-hud.js'
 import { snapshotSession } from './native-reader.js'
 import { allyInLine, drawAlly } from './ally-block.js'
 import { actionHint, drawHint } from './context-hint.js'
+import { gunHUD, gunMenu } from './gun-game.js'
 import { infectionHUD } from './infection-hud.js'
 import { infectionLobby, infectionMenu } from './infection-lobby.js'
 import { flagUI } from './flag-ui.js'
@@ -46,6 +47,7 @@ import {
 import { matchSound } from './match-sound.js'
 import { arenaTour } from './arena-tour.js'
 import { viewsFor, overview } from './views.js'
+import { playHub } from './play-hub.js'
 import { maps } from './maps.js'
 import { shotBloom, shotPulse } from './balance.js'
 import { pickSummary, roundUI, setReport } from './rounds.js'
@@ -223,6 +225,9 @@ function syncUtilities() {
   )
     send({ type: 'utilities', picks: utilities, epoch: state.epoch })
 }
+// A Gun Game stage only borrows the first-person model. Return the player's
+// actual primary when the same lobby changes back to normal rules.
+let regularGun
 function saveLoadout() {
   const { style, suppressed } = scene.view.status()
   try {
@@ -303,11 +308,71 @@ const outbreak = infectionLobby(query, send, display)
 const infection = infectionHUD()
 const canMove = (s) =>
   s.phase === 'live' || (s.mode === 'infected' ? s.phase === 'countdown' : s.phase === 'warmup')
-const respawns = (s) => s?.mode === 'flag' || s?.mode === 'infected'
+const respawns = (s) => s?.mode === 'flag' || s?.mode === 'infected' || !!s?.gun
 const rounds = roundUI(roomDefaults.goal, (goal) => {
   if (state && connected && !me) send({ type: 'settings', values: { goal } })
   else display()
 })
+let gunPicked = query.has('gun')
+let gunSize = Math.min(8, Math.max(2, Number.parseInt(query.get('players')) || 2)) / 2
+let fillBots = false,
+  lobbyDifficulty = 'normal',
+  lobbyRegen = roomDefaults.regen
+let classicLobby =
+  query.has('classic') ||
+  query.has('practice') ||
+  query.has('blockout') ||
+  query.get('layout') === 'classic'
+const hub = playHub({
+  send,
+  refresh: display,
+  online,
+  local,
+  classic: () => {
+    classicLobby = true
+    gunPicked = false
+    display()
+  },
+  choose(change) {
+    if (change.map) {
+      selectedArena = change.map
+      setMap(selectedArena)
+      const url = new URL(location.href)
+      url.searchParams.set('map', mapId)
+      for (const k of ['gun', 'infected', 'players']) url.searchParams.delete(k)
+      history.replaceState(history.state, '', url)
+    }
+    if (change.mode) {
+      gunPicked = change.mode === 'gun'
+      outbreak.select(change.mode === 'infected')
+      flags.select(change.mode === 'flag')
+    }
+    if (change.teamSize) {
+      if (outbreak.selected) $('infected-count').value = String(change.teamSize * 2)
+      else if (gunPicked) gunSize = change.teamSize
+      else teamSize = change.teamSize
+    }
+    if (change.fillBots !== undefined) fillBots = change.fillBots
+    if (change.difficulty) lobbyDifficulty = change.difficulty
+  },
+  settings(values) {
+    if (state) send({ type: 'settings', values })
+    else {
+      $('round-goal').value = String(values.goal)
+      grenadeRule.checked = values.grenades
+      lobbyRegen = values.regen
+    }
+  },
+})
+$('return-hub').onclick = () => {
+  classicLobby = false
+  display()
+}
+$('next-arena').onclick = () => {
+  classicLobby = false
+  display()
+  hub.maps()
+}
 const trainer = training({
   world,
   scene,
@@ -440,6 +505,7 @@ const dances = danceMenu({
   shortcut: () => hint('emote'),
   costume: () => outfit.wardrobe,
   close(resume, use) {
+    if (watch.active) return watch.resumeLocker()
     dirty = true
     showLook(false)
     display()
@@ -501,6 +567,7 @@ const watch = characterPreview({
   sound,
   hint,
   close: closeWatch,
+  editEmotes: (wardrobe) => dances.open(false, undefined, wardrobe),
   ringFirst: () => ringFirst,
   equip(value, kitsSaved, firstCurved, selected) {
     ringFirst = firstCurved
@@ -707,14 +774,20 @@ function canChoose() {
     !dead &&
     !watch.active &&
     !replay.active &&
-    !outbreak.selected &&
     (!state
       ? !room && !socket
       : connected && ['warmup', 'ready', 'match', 'countdown'].includes(state.phase))
   )
 }
 function openPicker() {
-  if (!canChoose() || picking || document.querySelector('dialog[open]')) return
+  if (
+    outbreak.selected ||
+    state?.gun ||
+    !canChoose() ||
+    picking ||
+    document.querySelector('dialog[open]')
+  )
+    return
   // Show the new weapon in the loadout preview instead of keeping the
   // low camera and hidden hands from the previous match.
   if (state?.phase === 'match') {
@@ -750,12 +823,17 @@ function choosePrimary(name) {
   if (!canChoose() || !primaryChoices.includes(name)) return
   equipSlot(0)
   scene.view.select(name)
+  if (state?.gun || state?.infection) {
+    regularGun = scene.view.status()
+    saveLoadout()
+    scene.view.select(state.appearance[me].style, false)
+  }
   showLook()
 }
 function toggleSilencer() {
   if (!scene.view) return
   const { style, suppressed } = scene.view.status()
-  if (style === 'Spas' || state?.infection) return
+  if (style === 'Spas' || state?.infection || state?.gun) return
   scene.view.select(style, !suppressed)
   showLook()
 }
@@ -813,7 +891,7 @@ function display() {
   const canDance =
     scene.view && (!s || (s.players[me].hp && ['warmup', 'live'].includes(phase))) && !dead
   $('kit-actions').hidden = !canChoose() && !canDance
-  $('open-loadout').hidden = !canChoose()
+  $('open-loadout').hidden = !!s?.infection || outbreak.selected || !!s?.gun || !canChoose()
   $('open-emotes').hidden = !canDance
   $('watch').hidden = !canPreview('watch')
   $('customize').hidden = !canPreview('customize')
@@ -1212,6 +1290,11 @@ function display() {
     type = (online ? 'Online' : 'Private') + '  /  ' + 2 * outbreak.size + ' players'
     localText = ''
     button = 'Create infected room'
+  } else if (s?.gun && connected) {
+    const menuState = gunMenu(s, me, maps[mapId].name, warning)
+    ;({ type, title, sub, button, localText = '' } = menuState)
+    $('action').disabled = !!menuState.disabled
+    $('practice').hidden = $('utility-rule').hidden = true
   } else if (s?.infection && connected) {
     const menuState = infectionMenu(s, me, maps[mapId].name, local, warning)
     ;({ type, title, sub, button, localText = '' } = menuState)
@@ -1235,6 +1318,28 @@ function display() {
   const updateFlags = () => {
     flags.update(s, mapId, me, changeMode, infected || !!s?.challenge || challengeRequested)
     infection.update(s, me)
+    const multiplayer = connected && s && !s.challenge && !s.hunt && !s.botMatch && !s.practice
+    const pregame = onStart || (multiplayer && ['warmup', 'ready'].includes(phase))
+    $('return-hub').hidden = !classicLobby || !pregame || !preview
+    $('next-arena').hidden = !multiplayer || phase !== 'match' || me !== 0 || voted
+    const useHub =
+      preview &&
+      !classicLobby &&
+      !menu.hidden &&
+      (pregame || (multiplayer && phase === 'match' && hub.browsing))
+    hub.update(useHub, s, me, {
+      map: mapId,
+      mode: s?.mode ?? (infected ? 'infected' : gunPicked ? 'gun' : flags.mode(mapId)),
+      cap: s?.online.length ?? 2 * (infected ? outbreak.size : gunPicked ? gunSize : teamSize),
+      goal: s?.next.goal ?? rounds.goal,
+      regen: s?.next.regen ?? lobbyRegen,
+      grenades: grenadeRule.checked,
+      fill: s?.fillBots ?? fillBots,
+      level: s?.lobbyDifficulty ?? lobbyDifficulty,
+      notice: saveNotice,
+    })
+
+    if (s?.gun) gunHUD(s, me, text)
   }
   if (!playing) return updateFlags()
   const practice = s.practice && !camera ? s.practice : null
@@ -1438,18 +1543,28 @@ function connect(create = false) {
             teamSize:
               challengeRequested || startPractice
                 ? 1
-                : outbreak.selected
-                  ? outbreak.size
-                  : teamSize,
+                : gunPicked && !huntRequested
+                  ? gunSize
+                  : outbreak.selected
+                    ? outbreak.size
+                    : teamSize,
             map: mapId,
             mode:
               challengeRequested || startPractice || huntRequested
                 ? undefined
-                : outbreak.selected
-                  ? 'infected'
-                  : flags.mode(mapId),
+                : gunPicked
+                  ? 'gun'
+                  : outbreak.selected
+                    ? 'infected'
+                    : flags.mode(mapId),
             challenge: challengeRequested,
             goal: huntRequested || challengeRequested || startPractice ? undefined : rounds.goal,
+            ...(!huntRequested &&
+            !challengeRequested &&
+            !startPractice &&
+            (fillBots || lobbyDifficulty !== 'normal')
+              ? { fillBots, difficulty: lobbyDifficulty }
+              : {}),
             ...huntRequested,
             resumeHost: quickStart && !challengeRequested && !huntRequested,
           }
@@ -1459,18 +1574,28 @@ function connect(create = false) {
   let firstSnapshot = true
   function receive(m) {
     if (m.type === 'mark') return signals.receive(m, state, me)
+    if (m.type === 'lobbyError') return hub.notify(m.reason)
     if (m.type === 'welcome') {
+      const newRoom = !connected && create
       room = m.id
       me = m.i
       connected = true
       if (
-        create &&
+        newRoom &&
         !outbreak.selected &&
         !challengeRequested &&
         !huntRequested &&
         grenadeRule.checked
       )
         send({ type: 'settings', values: { grenades: true } })
+      if (
+        newRoom &&
+        !challengeRequested &&
+        !huntRequested &&
+        !startPractice &&
+        lobbyRegen !== roomDefaults.regen
+      )
+        send({ type: 'settings', values: { regen: lobbyRegen } })
       pending = []
       if (scene.view) {
         scene.view.setSeat(me)
@@ -1576,7 +1701,11 @@ function update(m, firstSnapshot) {
   // Hand the screen back to the match before deciding whether to show a
   // kill, a team spectator or the next picker. Never save the hovered move
   // or request pointer lock without a fresh user gesture.
-  if (dances.active && (!p.hp || newLife || !['warmup', 'live'].includes(m.phase))) {
+  if (
+    dances.active &&
+    !watch.active &&
+    (!p.hp || newLife || !['warmup', 'live'].includes(m.phase))
+  ) {
     if (dances.dismiss()) {
       dragMode = active = true
       clickToLook = !touch.enabled && !freeCursor.checked
@@ -1746,7 +1875,25 @@ function update(m, firstSnapshot) {
   state = m
   playerNames.update(m, me)
   scores.refresh(m, me)
-  if (scene.view && m.infection) {
+  if (scene.view && m.gun) {
+    if (!old?.gun && !old?.infection) regularGun = scene.view.status()
+    if (
+      !old?.gun ||
+      firstSnapshot ||
+      newLife ||
+      old.epoch !== m.epoch ||
+      old.gun.levels[me] !== m.gun.levels[me]
+    ) {
+      clearTrigger()
+      cancelUtility()
+      sound.cancelInspect()
+      scope.close(true)
+      scene.view.select(m.appearance[me].style, false)
+      equipSlot(p.knife ? 2 : p.sidearm ? 1 : 0, p.knife && ringFirst)
+      showLook(false)
+    }
+  } else if (scene.view && m.infection) {
+    if (!old?.gun && !old?.infection) regularGun = scene.view.status()
     const changed = old?.epoch !== m.epoch || old?.players[me]?.infected !== p.infected
     if (changed || newLife || firstSnapshot) {
       cancelUtility()
@@ -1761,8 +1908,9 @@ function update(m, firstSnapshot) {
     ) {
       showLook(false)
     }
-  } else if (scene.view && old?.infection) {
-    const gear = m.appearance[me] ?? favorite
+  } else if (scene.view && (old?.infection || old?.gun)) {
+    const gear = regularGun ?? m.appearance[me] ?? favorite
+    regularGun = null
     scene.view.select(primaryId(gear?.style) || 'Delta', !!gear?.suppressed)
     showLook()
   }
@@ -1807,7 +1955,7 @@ function update(m, firstSnapshot) {
     if (active && old?.phase === 'countdown' && !m.infection) rounds.announce(m, me)
     // At the deadline the room owns the final choice, even if a click arrived late.
     const accepted = m.appearance[me] ?? { style: 'Delta', suppressed: false }
-    if (scene.view && !m.infection) {
+    if (scene.view && !m.infection && !m.gun) {
       scene.view.select(accepted.style, accepted.suppressed)
       showLook(false)
     }
@@ -1852,6 +2000,7 @@ function update(m, firstSnapshot) {
       m.players.some(
         (v, i) => v.infected !== old?.players[i]?.infected || v.points !== old?.players[i]?.points,
       )) ||
+    (m.gun && m.gun.levels.some((v, i) => v !== old?.gun?.levels[i])) ||
     old?.mode !== m.mode ||
     newLife ||
     old?.scores[0] !== m.scores[0] ||
@@ -1861,6 +2010,12 @@ function update(m, firstSnapshot) {
         (watching != null && low(old.players[watching]) !== low(m.players[watching])) ||
         m.players.some((v, i) => !!v.hp !== !!old?.players[i]?.hp))) ||
     old?.ready.join() !== m.ready.join() ||
+    (['ready', 'warmup'].includes(m.phase) &&
+      (old?.names?.join() !== m.names?.join() ||
+        old?.bots?.join() !== m.bots?.join() ||
+        old?.fillBots !== m.fillBots ||
+        old?.lobbyDifficulty !== m.lobbyDifficulty ||
+        old?.next.regen !== m.next.regen)) ||
     m.next.grenades !== old?.next.grenades ||
     m.config.goal !== old?.config.goal ||
     old?.epoch !== m.epoch
@@ -1892,7 +2047,7 @@ function enter() {
   world.focus({ preventScroll: true })
   for (const code of startingKeys) press(code)
   startingKeys.clear()
-  if (state.phase === 'countdown' && !state.infection) openPicker()
+  if (state.phase === 'countdown' && !state.infection && !state.gun) openPicker()
   else if (!freeCursor.checked && !clickToLook) captureMouse()
 }
 async function captureMouse() {
@@ -2127,7 +2282,11 @@ function drawSound(repeat = false) {
   // Scroll reversals can replace a choice partway through lowering. Seek
   // past the elapsed cloth rustle so both metal contacts stay on frame.
   const remaining = repeat ? 0 : Math.max(0, scene.view.raiseAt - performance.now())
-  sound.play('draw', { style, wardrobe: outfit.wardrobe, offset: Math.max(0, lowerMs - remaining) / 1000 })
+  sound.play('draw', {
+    style,
+    wardrobe: outfit.wardrobe,
+    offset: Math.max(0, lowerMs - remaining) / 1000,
+  })
 }
 function equipSlot(next, curved = scene.view.karambit) {
   quickStrike = null
@@ -2150,7 +2309,7 @@ function showLook(sync = true) {
   const { style, suppressed, character, knife, karambit, sidearm, blade, ring } =
     follow.own ?? scene.view.status()
   world.dataset.character = character
-  if (sync && !state?.infection) {
+  if (sync && !state?.infection && !state?.gun) {
     if (connected) send({ type: 'appearance', style, suppressed })
     saveLoadout()
   }
@@ -2258,6 +2417,14 @@ function showLook(sync = true) {
         '\n' +
         insert +
         emoteHint,
+    )
+  } else if (state?.gun) {
+    const action = knife ? hint('fire') + ' Finish' : hint('reload') + ' Reload'
+    const zoom =
+      !sidearm && !knife && isSniper(style) ? '  ·  ' + controls.hints('zoom') + ' Zoom' : ''
+    text(
+      'look',
+      gearName(world.dataset.look) + '  /  ' + action + zoom + '\nGun Game  ·  One kill per weapon',
     )
   } else if (state?.infection && !grenade) {
     text(
@@ -2455,7 +2622,7 @@ function press(code, id = controls.action(code)) {
     ['warmup', 'live'].includes(state.phase)
   ) {
     if (scene.view.knife) return primary()
-    if (state.infection) return
+    if (state.infection || state.gun) return
     // A quick strike uses the same selected blade, wind-up and interrupt
     // rules as ordinary play, then restores the gun that was in hand.
     const back = slot()
@@ -2479,6 +2646,22 @@ function press(code, id = controls.action(code)) {
     if (canMove(state)) pressed |= keyBits[id]
     return
   }
+  if (
+    state.gun &&
+    [
+      'knife',
+      'karambit',
+      'primary',
+      'handgun',
+      'swap',
+      'prevSlot',
+      'nextSlot',
+      'suppressor',
+      'utility1',
+      'utility2',
+    ].includes(id)
+  )
+    return
   if (state.infection) {
     const p = state.players[me]
     if (state.phase !== 'live') return
@@ -2639,7 +2822,8 @@ addEventListener('keydown', (e) => {
     !$('action').disabled
   ) {
     e.preventDefault()
-    if (menu.hasAttribute('data-inviting')) $('copy').click()
+    if (menu.hasAttribute('data-inviting') && !$('play-hub').hidden) hub.invite()
+    else if (menu.hasAttribute('data-inviting')) $('copy').click()
     else action()
     return
   }
@@ -3114,7 +3298,7 @@ function frame(now) {
             hint,
             touch.enabled,
             scene.view?.knife,
-            state.infection && !pose.infected,
+            !!state.gun || (state.infection && !pose.infected),
           )
   }
   if (active && !ending && !dancing && !camera && pose.hp)

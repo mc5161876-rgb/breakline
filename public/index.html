@@ -33,6 +33,7 @@
     <link rel="preload" as="style" href="./match-hud.css" />
     <link rel="preload" as="style" href="./finale.css" />
     <link rel="preload" as="style" href="./lobby.css" />
+    <link rel="preload" as="style" href="./play-hub.css" />
     <link rel="preload" as="style" href="./dance-menu.css" />
     <link rel="preload" as="style" href="./emote-wheel.css" />
     <link rel="preload" as="style" href="./replay.css" />
@@ -279,6 +280,7 @@
           ><span id="dance-meta"></span>
           <h2 id="dance-title" aria-live="polite"></h2>
           <div id="dance-actions">
+            <button type="button" id="dance-wheel" aria-haspopup="dialog">Edit wheel</button>
             <button type="button" id="dance-star" aria-pressed="false">☆ Favorite</button>
             <button type="button" id="dance-bind" aria-describedby="dance-status">Bind key</button>
             <button type="button" id="dance-clear" aria-label="Clear shortcut" hidden>Clear</button>
@@ -412,10 +414,13 @@
         </nav>
       </footer>
     </dialog>
+    <div id="play-hub" hidden></div>
+    <dialog id="play-panel" aria-labelledby="play-panel-title"><div id="play-sheet"></div></dialog>
     <main id="menu">
       <nav>
         <div class="brand" aria-label="Breakline"><i></i></div>
         <span class="play-label">Play</span>
+        <button id="return-hub" hidden>Play menu</button>
         <button
           id="open-scores"
           type="button"
@@ -674,6 +679,7 @@
           ><button id="practice" aria-keyshortcuts="P" hidden>
             <kbd>P</kbd> <span>Practice solo</span>
           </button>
+          <button id="next-arena" hidden>Next arena</button>
           <button id="leave" hidden>Leave room</button>
         </div>
         <div id="solo-strip">

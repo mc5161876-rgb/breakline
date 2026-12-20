@@ -208,7 +208,7 @@ function camera(p, yaw, top, bottom) {
   }
 }
 
-export function characterPreview({ scene, sound, close, equip, hint, ringFirst }) {
+export function characterPreview({ scene, sound, close, equip, hint, ringFirst, editEmotes }) {
   const query = new URLSearchParams(location.search)
   const gunLink = !query.has('inspect') && !query.has('swing') && reloadId(query.get('reload'))
   const emptyReload = !!gunLink && query.has('empty')
@@ -682,7 +682,7 @@ export function characterPreview({ scene, sound, close, equip, hint, ringFirst }
   }
   function openEditor() {
     customizing = true
-    editor ??= wardrobeEditor(root, { scene, preview, close, equip, hint, ringFirst })
+    editor ??= wardrobeEditor(root, { scene, preview, close, equip, hint, ringFirst, editEmotes })
     editor.open(draft, scene.view.status())
   }
   function leavePreview() {
@@ -757,6 +757,9 @@ export function characterPreview({ scene, sound, close, equip, hint, ringFirst }
       return !root.hidden
     },
     back,
+    resumeLocker() {
+      editor.resume()
+    },
     open(id, style, customize = false) {
       map = id
       customizing = customize

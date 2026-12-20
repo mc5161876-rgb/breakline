@@ -9,6 +9,8 @@ export const squeezes = [0.68, 1.08]
 // Use the decisive pair in a team game. During a timeout, favour a player
 // who survived. Never show a drill, an unfinished round or a draw here.
 export function finalists(s, before) {
+  if (s?.gun && s.phase === 'match' && s.winner >= 0 && s.finalVictim >= 0)
+    return { winner: s.winner, loser: s.finalVictim }
   if (!s || s.phase !== 'match' || s.hunt || s.practice || ![0, 1].includes(s.winner)) return
   const ids = s.players.map((_, i) => i)
   const infected = s.mode === 'infected'

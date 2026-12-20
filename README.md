@@ -1,4 +1,14 @@
-# Breakline · 0.18.8
+# Breakline · 0.19.0
+
+**Play with friends.** Pick Elimination, Gun Game, Capture the Flag or Infected. Choose **Arena** to preview all 15 maps, then select the match size and **Create lobby**. Use **Invite friends → Copy link**. Only share this private link with the people you want to join. Players can join without an account.
+
+**Bots start off.** Hosts can select one open seat to add a bot, or use **Customize → Add bots automatically → Fill open slots**. A friend can take a bot’s seat before the round. The host can move guests, change arenas or switch modes in the same lobby. Choose **Ready up** when everyone is in place.
+
+**Make a kit.** Open **Locker** and choose a character and gear. Under **Guns**, choose a weapon, apply a finish to one gun or all guns, and use **Set primary** for your starting weapon. Choose **Save & equip**. Gun Game and Infected supply their own weapons.
+
+**Edit your wheel.** In **Locker → Emotes**, select a move, choose **Edit wheel**, pick a slot from 1 to 8 and pin it. Hold **G** in a match and press that number, or select a wedge on touch. Wheel slots are saved in this browser.
+
+**Gun Game** is a free-for-all for 2–8 players. Each elimination advances your weapon. Respawn immediately and race through eight guns to the final knife kill.
 
 **Animated gun finishes** · In **Locker → Guns**, choose Void Bloom, Sunvault, Sunvault II, Riptide or Death Knell. Pick a finish for one gun or apply it to all guns, then choose **Save & equip**. Each design has its own moving parts and sounds for drawing, firing, reloading and inspecting. Reduced motion keeps the finish still.
 
@@ -11,14 +21,14 @@ Play 1v1 through 4v4 with friends, team up with bots or challenge God Bot. You c
 **Try it now** · [Emote library](https://breakline-west.onrender.com/?emotes) · [Fuel bridge](https://breakline-west.onrender.com/?map=oilrig&tour=8) · [Capture the flag](https://breakline-west.onrender.com/?map=flare&training=flag) · [Lotus house](https://breakline-west.onrender.com/?map=canopy&tour=6) · [Ride the Generator line](https://breakline-west.onrender.com/?map=flare&tour=8) · [Engine room](https://breakline-west.onrender.com/?map=solstice&tour=6) · [Team match](https://breakline-west.onrender.com/?map=highline&training=team) · [Undertow swings](https://breakline-west.onrender.com/?map=solstice&watch&swing=Undertow) · [Undertow inspect](https://breakline-west.onrender.com/?map=solstice&watch&inspect=Undertow) · [Oil Rig tour](https://breakline-west.onrender.com/?map=oilrig&tour) · [Locker](https://breakline-west.onrender.com/?customize)
 
 1. Open the game. The shared server can take a minute to wake up.
-2. Choose a team size and arena. Click **Create room**, then **Copy link**. Send that link privately to your friends. If a friend is hosting, open their room link.
+2. Choose a team size and arena. Click **Create lobby**, then **Invite friends → Copy link**. Send that link privately to your friends. If a friend is hosting, open their room link.
 3. Use **Locker** to equip a character, finishes and blades. When the room is full, everyone clicks **Ready up**.
 
 Players join Alpha and Bravo in turn, starting with the host on Alpha. Look for numbered markers above teammates. After an elimination you can follow a surviving teammate until the next round. First to five wins by default. Everyone can vote for a rematch.
 
 **Emotes** · Stand still and hold **G** to open the wheel. The dance loops until interrupted. Move, jump, attack or tap **G** to stop. A single tap to jump or shoot cancels the move. Wait for the **Recovering** indicator to clear (0.35 seconds) before pressing again.
 
-Filter the arena cards by **Best for 1v1** through **Best for 4v4**. A filter leaves your room size and selected map alone. Choose **All arenas** to see every option. All 15 maps support every team size.
+Choose **Arena → All arenas** to see every option. The recommended group sizes below are suggestions.
 
 | Suggested teams | Arenas |
 | --- | --- |
@@ -141,7 +151,7 @@ Aim at a breakable pane or a shutter and tap **V** to swing and switch back to y
 
 ### Infected
 
-Before inviting friends, turn on **Infected** above the title and choose the total number of players, from 2 to 8. Odd groups work. Any map is available. When the room fills, everyone chooses **Ready up**. Each match lasts one outbreak. A rematch picks a shared survivor loadout and draws patient zero again.
+Before inviting friends, choose **Infected** and choose the total number of players, from 2 to 8. Odd groups work. Any map is available. When the room fills, everyone chooses **Ready up**. Each match lasts one outbreak. A rematch picks a shared survivor loadout and draws patient zero again.
 
 - **Spread out** during the ten-second countdown. One random player turns when the clock reaches zero.
 - **Survivors** have the same primary, a Glock, smoke and flash. Stay alive for 2:30. Each new infection adds 30 seconds. With one survivor left, a radar sweep reveals their last position for two seconds every ten seconds.
@@ -158,7 +168,7 @@ In Hollow, climb to the organ loft or cross through the library galleries. Liste
 
 ### Rounds
 
-Choose **First to** above the title before inviting friends. Set the number of round wins needed from 1 to 15. The default is five. Each round starts with a loadout pick. The score shows match point and the deciding round. A draw awards no point. The results list shows the last 32 rounds from your perspective, with **W** for win, **L** for loss and **D** for draw. A rematch clears the list.
+Choose **Customize → First to** before inviting friends. Set the number of round wins needed from 1 to 15. The default is five. Each round starts with a loadout pick. The score shows match point and the deciding round. A draw awards no point. The results list shows the last 32 rounds from your perspective, with **W** for win, **L** for loss and **D** for draw. A rematch clears the list.
 
 In **Training**, choose 1, 3 or 5 aim rounds. Every round lasts 30 seconds with four seconds to reset between rounds. The recap shows each round and your combined score. For **Map sweep** and **Bot hunt**, choose **Best of** 1, 3 or 5. Each round starts with four fresh bots, one life and two minutes. Clear the map to win a round. The set ends when either side has enough wins. God Bot stays a single challenge.
 
@@ -201,7 +211,7 @@ For a solo game, open [Training → Bot drills → Capture the flag](https://bre
 
 Hold **Tab** in play or open **Scores** from the menu. Each row shows captures, pickups, carrier stops, kills and deaths. A stop goes to the opponent who takes down a carrier. On teams of two or more, **H**, middle-click or **Mark** calls out a position. A bot can cover the mark while its teammate runs for home.
 
-To play with friends, select **Flare**, then turn on **Capture the flag** before inviting players. The standard elimination rules stay available when the switch is off. The flag replaces armor on the service deck. The control room and the 14 m Crown are two levels above the objective. Take a ramp or face the ladder and hold W. Touch the flag and return to your own pad, **A** for Alpha or **B** for Bravo.
+To play with friends, choose **Capture the Flag**. Flare is selected automatically. The flag replaces armor on the service deck. The control room and the 14 m Crown are two levels above the objective. Take a ramp or face the ladder and hold W. Touch the flag and return to your own pad, **A** for Alpha or **B** for Bravo.
 
 A capture wins the round. Eliminations drop the flag, and players respawn after three seconds. A dropped flag returns to the tower after ten seconds. If time runs out without a capture, neither team scores.
 

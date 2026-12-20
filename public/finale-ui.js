@@ -17,8 +17,16 @@ export function matchCast(s, before, me) {
     name: playerName(s, seat),
     bot: !!s.challenge && seat === 1,
     kit: s.appearance?.[seat]?.wardrobe,
-    squad: s.teamSize > 1 && s.mode !== 'infected' ? tag(seat) : null,
+    squad: s.teamSize > 1 && !s.gun && s.mode !== 'infected' ? tag(seat) : null,
   })
+  if (s.gun)
+    return {
+      winner: member(picks.winner),
+      loser: member(picks.loser),
+      label: me === s.winner ? 'You won' : 'Gun Game over',
+      tally: 'Final knife kill',
+      previous: 0,
+    }
   const infection = s.mode === 'infected'
   const youWon = me % 2 === s.winner
   // Match the HUD and final report for players. A reel without a local

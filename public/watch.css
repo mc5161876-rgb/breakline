@@ -1940,3 +1940,24 @@
     padding: 8px 3px 4px;
   }
 }
+
+/* The draft remains mounted behind the full-screen Emotes dialog. */
+body:has(#dance-room[open]) #watch-view {
+  visibility: hidden;
+}
+.locker-tabs {
+  gap: clamp(4px, 0.6vw, 9px);
+}
+.locker-tabs button {
+  font-size: clamp(14px, min(1.52vw, 2.45vh), 22px);
+  letter-spacing: 0.015em;
+}
+@media (max-height: 460px) and (orientation: landscape), (max-width: 355px) {
+  .locker-tabs {
+    gap: 3px;
+    padding-inline: 6px;
+  }
+  .locker-tabs button {
+    font-size: clamp(11px, 2.4vw, 14px);
+  }
+}

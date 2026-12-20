@@ -94,7 +94,7 @@
   stroke-width: 0.8;
   scale: 1.04;
 }
-#emote-wheel .ew-ring button {
+:is(#emote-wheel, #wheel-editor) .ew-ring button {
   position: absolute;
   transform: translate(-50%, -50%);
   width: 23%;
@@ -255,4 +255,110 @@ body:has(#emote-wheel:not([hidden]))
   text-transform: uppercase;
   letter-spacing: 0.09em;
   border-bottom: 2px solid var(--bright);
+}
+
+#wheel-editor {
+  --size: min(55vw, 84dvh, 565px);
+  max-width: 98vw;
+  max-height: 98dvh;
+  margin: auto;
+  padding: clamp(12px, 3vw, 36px);
+  color: var(--paper);
+  border: 1px solid #82bbd04f;
+  border-radius: 12px;
+  background: linear-gradient(130deg, #183443, #081820 66%);
+  font:
+    700 18px/1 Barlow,
+    sans-serif;
+}
+#wheel-editor[open] {
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 3vw, 48px);
+}
+#wheel-editor::backdrop {
+  background: #020e17bf;
+  backdrop-filter: blur(10px);
+}
+#wheel-editor .ew-ring {
+  flex-shrink: 0;
+}
+#wheel-editor .ew-ring button {
+  padding: 0;
+  border: 0;
+}
+#wheel-editor .ew-ring button:hover {
+  background: #ffffff0d;
+  border-radius: 50%;
+}
+#wheel-editor .ew-ring button span {
+  font: 700 max(13px, 3.3cqw) Barlow;
+}
+#wheel-editor .ew-ring button b {
+  font: 700 max(11px, 2.6cqw) Barlow;
+}
+#wheel-editor section {
+  width: min(32vw, 280px);
+  display: grid;
+  gap: clamp(8px, 1.6vh, 18px);
+}
+#wheel-editor h2 {
+  font: italic 800 clamp(26px, 4vw, 56px)/1 Barlow;
+  margin: 0;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+#wheel-editor section small {
+  color: var(--bright);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+#wheel-editor section p {
+  font: 500 14px/1.45 system-ui;
+  color: #c5dce6;
+  margin: 0;
+}
+#wheel-editor section button {
+  font: 700 18px Barlow;
+  text-transform: uppercase;
+  padding: 9px;
+}
+#wheel-editor #wheel-pin {
+  color: var(--base);
+  background: var(--bright);
+}
+#wheel-editor #wheel-pin:hover:not(:disabled) {
+  background: white;
+}
+@media (max-width: 720px) and (orientation: portrait) {
+  #wheel-editor[open] {
+    --size: min(83vw, 48dvh);
+    flex-direction: column;
+  }
+  #wheel-editor section {
+    width: min(84vw, 410px);
+    gap: 7px;
+  }
+  #wheel-editor section p {
+    font-size: 12px;
+  }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  #wheel-editor {
+    padding: 8px;
+  }
+  #wheel-editor section {
+    width: 35vw;
+    gap: 6px;
+  }
+  #wheel-editor section p {
+    font-size: 11px;
+  }
+  #wheel-editor section button {
+    font-size: 15px;
+    padding: 6px;
+  }
+  #wheel-editor h2 {
+    font-size: 22px;
+  }
 }

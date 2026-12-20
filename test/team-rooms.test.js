@@ -10,10 +10,10 @@ const network = { timeout: 12000 }
 
 // Exercise the same socket path and browser cookie mechanism as an invite,
 // but never open an external interface, tunnel or launcher.
-async function lobby(t) {
+async function lobby(t, Match = Game) {
   const server = createServer()
   const path = '/friends/test/play'
-  const stop = rooms(server, Game, 60000, path)
+  const stop = rooms(server, Match, 60000, path)
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   t.after(() => {
@@ -48,6 +48,7 @@ async function lobby(t) {
     return {
       ...hello,
       callouts,
+      next,
       cookie: response.headers['set-cookie'][0].split(';')[0],
       send,
       join: { type: 'join', id: hello.id },
@@ -460,3 +461,161 @@ test('Flare flag training has private seats and an explicit drill type', network
     await host.leave()
   }
 })
+
+test(
+  'a host moves guests, keeps invitations and changes arenas without borrowing a reserved seat',
+  network,
+  async (t) => {
+    const open = await lobby(t)
+    const host = await open({ type: 'create', teamSize: 2 })
+    const guest = await open(host.join)
+    guest.send({ type: 'playerName', name: 'Echo' })
+    guest.send({ type: 'appearance', style: 'Swift' })
+    host.send({ type: 'settings', values: { goal: 4, grenades: true } })
+    const first = await host.state(
+      (s) => s.names[1] === 'Echo' && s.appearance[1]?.style === 'Swift' && s.config.goal === 4,
+    )
+    assert.deepEqual(first.bots, [false, false, false, false])
+    assert.equal(first.fillBots, false)
+    const change = { type: 'lobby', epoch: first.epoch, swap: [1, 2], map: 'vault' }
+    guest.send(change)
+    assert.match((await guest.next((m) => m.type === 'lobbyError')).reason, /host/)
+    host.send(change)
+    const moved = await guest.next((m) => m.type === 'welcome')
+    assert.equal(moved.i, 2)
+    assert.equal(moved.token, guest.token)
+    assert.equal(moved.id, host.id)
+    const state = await host.state((s) => s.map === 'vault')
+    assert.deepEqual(state.online, [true, false, true, false])
+    assert.equal(state.appearance[2].style, 'Swift')
+    assert.equal(state.names[2], 'Echo')
+    assert.equal(state.config.goal, 4)
+    assert(state.config.grenades)
+    guest.send({ type: 'playerName', name: 'Pilot' })
+    await host.state((s) => s.names[2] === 'Pilot')
+    host.send(change)
+    await host.next((m) => m.type === 'lobbyError')
+    await guest.close()
+    const paused = await host.state((s) => s.reserved[2])
+    host.send({ type: 'lobby', epoch: paused.epoch, bot: 2 })
+    assert.match((await host.next((m) => m.type === 'lobbyError')).reason, /reserved/)
+    const resumed = await open(guest.resume)
+    assert.equal(resumed.i, 2)
+    const together = await host.state((s) => s.online[2] && !s.reserved[2])
+    host.send({ type: 'lobby', epoch: together.epoch, teamSize: 1 })
+    const shrunk = await host.state((s) => s.teamSize === 1)
+    assert.equal(shrunk.names[1], 'Pilot')
+    assert.equal(shrunk.phase, 'ready')
+    assert.equal((await resumed.next((m) => m.type === 'welcome')).i, 1)
+    host.send({ type: 'lobby', epoch: shrunk.epoch, map: 'flare', mode: 'flag' })
+    const flag = await resumed.state((s) => s.mode === 'flag')
+    assert.equal(flag.map, 'flare')
+    assert.equal(flag.phase, 'ready')
+    assert.equal(flag.appearance[1].style, 'Swift')
+  },
+)
+
+test(
+  'multiplayer bots require opt-in, yield to friends and preserve ordinary human ready checks',
+  network,
+  async (t) => {
+    const open = await lobby(t)
+    const host = await open({ type: 'create', map: 'mercato', teamSize: 2 })
+    const start = await host.state()
+    const set = async (old, edit) => {
+      host.send({ type: 'lobby', epoch: old.epoch, ...edit })
+      return host.state((s) => s.epoch > old.epoch)
+    }
+    let s = await set(start, { bot: 1, difficulty: 'easy' })
+    assert.deepEqual(s.online, [true, true, false, false])
+    assert.equal(s.lobbyDifficulty, 'easy')
+    assert.equal(s.botMatch, undefined)
+    const guest = await open(host.join)
+    assert.equal(guest.i, 2)
+    s = await set(s, { removeBot: 1 })
+    assert.deepEqual(s.online, [true, false, true, false])
+    s = await set(s, { fillBots: true })
+    assert(s.fillBots)
+    assert.equal(s.phase, 'ready')
+    assert.deepEqual(s.bots, [false, true, false, true])
+    const rival = await open(host.join)
+    assert.equal(rival.i, 1)
+    s = await host.state((s) => s.phase === 'ready' && !s.bots[1])
+    assert.deepEqual(s.bots, [false, false, false, true])
+    await rival.leave()
+    s = await host.state((s) => s.phase === 'ready' && s.bots[1])
+    s = await set(s, { fillBots: false })
+    assert.equal(s.phase, 'warmup')
+    assert.deepEqual(s.bots, [false, false, false, false])
+    s = await set(s, { fillBots: true, difficulty: 'hard' })
+    assert.deepEqual(s.ready, [false, true, false, true])
+    host.send({ type: 'ready', epoch: s.epoch })
+    await host.state((s) => s.ready[0] && !s.ready[2])
+    guest.send({ type: 'ready', epoch: s.epoch })
+    s = await host.state((s) => s.phase === 'countdown')
+    assert.equal((await open(host.join)).reason, 'Room full')
+    host.send({ type: 'lobby', epoch: s.epoch, map: 'vault' })
+    await host.next((m) => m.type === 'lobbyError')
+    await guest.close()
+    await host.state((s) => s.phase === 'paused' && s.reserved[2])
+    const back = await open(guest.resume)
+    s = await host.state((s) => s.phase === 'ready')
+    assert.deepEqual(s.ready, [false, true, false, true])
+    host.send({ type: 'ready', epoch: s.epoch })
+    back.send({ type: 'ready', epoch: s.epoch })
+    s = await host.state((s) => s.phase === 'live' && s.players[1].seq > 3)
+    assert.equal(s.map, 'mercato')
+    assert.equal(s.players[0].seq, 0)
+    assert.equal(s.players[2].seq, 0)
+    assert(s.players[3].seq > 3)
+  },
+)
+
+test(
+  'a match winner can take the party to a new map and both players recover their normal kit',
+  network,
+  async (t) => {
+    class ShortMatch extends Game {
+      tick() {
+        if (this.phase === 'countdown') this.ticks = 1
+        super.tick()
+        if (this.phase === 'live') this.finish(0)
+      }
+    }
+    const open = await lobby(t, ShortMatch)
+    const a = await open({ type: 'create', goal: 1, map: 'spillway', teamSize: 1, fillBots: true })
+    const start = await a.state()
+    assert.equal(start.phase, 'ready')
+    assert.deepEqual(start.bots, [false, true])
+    const b = await open(a.join)
+    a.send({ type: 'appearance', style: 'Spas' })
+    b.send({ type: 'appearance', style: 'Swift' })
+    const ready = await a.state(
+      (s) => s.appearance[0]?.style === 'Spas' && s.appearance[1]?.style === 'Swift',
+    )
+    for (const peer of [a, b]) peer.send({ type: 'ready', epoch: ready.epoch })
+    const final = await a.state((s) => s.phase === 'match')
+    assert.equal(final.winner, 0)
+    a.send({ type: 'lobby', epoch: final.epoch, mode: 'gun', map: 'highline', teamSize: 1.5 })
+    const gun = await b.state((s) => s.mode === 'gun')
+    assert.equal(gun.phase, 'ready')
+    assert.equal(gun.map, 'highline')
+    assert.deepEqual(gun.scores, [0, 0])
+    assert.deepEqual(gun.bots, [false, false, true])
+    a.send({ type: 'lobby', epoch: gun.epoch, mode: 'infected' })
+    const infected = await b.state((s) => s.mode === 'infected')
+    a.send({
+      type: 'lobby',
+      epoch: infected.epoch,
+      mode: 'elimination',
+      map: 'mercato',
+      teamSize: 1,
+    })
+    const restored = await b.state((s) => s.map === 'mercato')
+    assert.equal(restored.appearance[0].style, 'Spas')
+    assert.equal(restored.appearance[1].style, 'Swift')
+    assert.equal(restored.mode, 'elimination')
+    assert.equal(restored.phase, 'ready')
+    assert(restored.online.every(Boolean))
+  },
+)

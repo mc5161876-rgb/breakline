@@ -4,7 +4,7 @@ import { eyeHeight } from './stance.js'
 // Predict only a body inside arm's reach, using the same pose that is
 // being drawn. Never query another team's position to drive this cue.
 export function allyInLine(view, others, state) {
-  if (!Array.isArray(others) || !view.hp || state.phase !== 'live') return false
+  if (state.gun || !Array.isArray(others) || !view.hp || state.phase !== 'live') return false
   for (const ally of others) {
     if (!ally.hp || ally.seat === view.seat || ally.death) continue
     if (state.infection ? !!view.infected !== !!ally.infected : ally.seat % 2 !== view.seat % 2)

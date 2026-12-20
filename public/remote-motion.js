@@ -11,7 +11,7 @@ export function remoteMotion(targetSeat) {
   const samples = []
   return {
     observe(state, me, now, firstSnapshot = false) {
-      const seat = targetSeat ?? (1 - me)
+      const seat = targetSeat ?? 1 - me
       const body = state.players[seat]
       if (state.practice || state.challenge || !state.online[seat] || body.hp <= 0) {
         samples.length = 0
@@ -19,7 +19,13 @@ export function remoteMotion(targetSeat) {
       }
       const last = samples.at(-1)
       let time = now
-      if (last && !firstSnapshot && last.epoch === state.epoch && last.body.seat === seat) {
+      if (
+        last &&
+        !firstSnapshot &&
+        last.epoch === state.epoch &&
+        last.body.seat === seat &&
+        last.body.life === body.life
+      ) {
         const expected = last.time + interval
         const error = now - expected
         // Follow persistent clock drift slowly. Snap after a stall or reconnect.

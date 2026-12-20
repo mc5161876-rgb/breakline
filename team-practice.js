@@ -4,6 +4,7 @@ import { sideRoute } from './team-routes.js'
 import { walkBit } from './public/gait.js'
 import { patrol, clear } from './god-bot.js'
 import { angle, clamp, graph, heading, navigator } from './bot-navigation.js'
+import { isSniper } from './public/duel.js'
 import { castWorld, dt } from './public/arena.js'
 import { movementSounds, spatial } from './public/contacts.js'
 import { cosmetics } from './public/cosmetics.js'
@@ -37,7 +38,7 @@ function equip(game, i) {
   const paint = i % 2 ? 'Strata' : 'Regatta'
   game.names[i] = 'Bot ' + name
   game.appearance[i] = {
-    style,
+    style: game.gun || game.infection ? game.appearance[i].style : style,
     suppressed: false,
     ...cosmetics({ wardrobe: { rig, head, vest, suit, gloves: suit, paint } }),
   }
@@ -52,7 +53,7 @@ function routes(game, p, role, flank) {
   const grid = graph(id)
   const team = p.seat % 2
   const goals = patrol(id, team, grid, game.random)
-  if (game.teamSize === 1) return { goals }
+  if (game.teamSize === 1 || game.gun || game.infection) return { goals }
   const flankRoute = sideRoute(game, team, role, grid, flank)
   if (flankRoute) return { goals: [...flankRoute, ...goals], vantage: flankRoute.at(-1) }
   const { width, spawnZ, sea } = maps[id]
@@ -120,7 +121,7 @@ function teammate(game, p, flank) {
   const allies = game.players.filter((q) => q !== p && game.allies(q.seat, p.seat))
   const level = levels[game.difficulty]
   const slot = Math.floor(p.seat / 2)
-  const role = (slot + game.round - 1) % game.teamSize
+  const role = (slot + game.round - 1) % Math.ceil(game.teamSize)
   const { goals, vantage } = game.flag ? {} : routes(game, p, role, flank)
   const drive = navigator(game.map)
   const runFlag = game.flag && flagOrders(game, p, role, drive)
@@ -144,7 +145,7 @@ function teammate(game, p, flank) {
   // The scout takes the front, the wing checks the cross-lane and the
   // remaining pair trail. Break formation for a contact or a teammate in
   // a nearby fight. Pairs stay closer to their partner's pace.
-  const formation = game.teamSize > 1
+  const formation = game.teamSize > 1 && !game.gun && !game.infection
   const pair = game.teamSize === 2
   const side = p.seat % 2 ? -1 : 1
   const start = maps[game.map].spawnZ
@@ -332,7 +333,17 @@ function teammate(game, p, flank) {
 
   function think() {
     tick++
-    if (runFlag) {
+    if (game.infection) {
+      // Patient zero and every conversion change the two groups in place.
+      rivals.length = allies.length = 0
+      for (const q of game.players) {
+        if (q === p) continue
+        if (q.infected !== p.infected) rivals.push(q)
+        else allies.push(q)
+      }
+      if (memory && game.allies(memory.enemy, p.seat)) memory = null
+    }
+    if (runFlag || game.gun) {
       // Respawns replace one seat without interrupting anyone else's
       // reaction time, path progress or view of the rest of the fight.
       for (let i = 0; i < allies.length; i++) allies[i] = game.players[allies[i].seat]
@@ -363,6 +374,35 @@ function teammate(game, p, flank) {
     }
     settingUp = opening = false
     const { enemy, aim, range } = target
+    // The final stage must close the gap. A shotgun should also press in
+    // instead of spending its entire magazine across the arena.
+    const style = game.appearance[p.seat]?.style
+    if (p.knife || (style === 'Spas' && range > 5)) {
+      // Throw only after seeing a reachable enemy. The normal projectile
+      // simulation still decides if they evaded the throw or reached cover.
+      if (p.throwKnife && range > 4 && range < 12 && !p.swing) {
+        const turn = angle(heading(p, enemy) - p.yaw)
+        const aimPitch =
+          Math.atan2(enemy.y + eyeHeight(enemy) - 0.25 - p.y - eyeHeight(p), range) + range * 0.0048
+        return {
+          k: Math.abs(turn) < 0.4 ? 1 : 0,
+          yaw: p.yaw + clamp(turn, level.turn),
+          pitch: p.pitch + clamp(aimPitch - p.pitch, level.turn),
+          throwKnife: Math.abs(turn) < 0.04 && Math.abs(p.pitch - aimPitch) < 0.045,
+        }
+      }
+      if (range > 2.4) {
+        const move = drive.follow(p, enemy, game.boards)
+        if (move) return move
+      }
+      const turn = angle(heading(p, enemy) - p.yaw)
+      return {
+        k: range > 1 && Math.abs(turn) < 0.4 ? 1 : 0,
+        yaw: p.yaw + clamp(turn, level.turn),
+        pitch: p.pitch * 0.8,
+        swing: p.knife && range < 1.9 && Math.abs(turn) < 0.2,
+      }
+    }
     if (lock !== enemy.seat) {
       lock = enemy.seat
       if (!stride) drive.reset()
@@ -412,7 +452,10 @@ function teammate(game, p, flank) {
       k: stride?.k ?? k,
       yaw: p.yaw + clamp(turn, level.turn),
       pitch: p.pitch + clamp(pitch - p.pitch, level.turn * 0.75),
+      scoped: isSniper(style),
       fire:
+        (!(isSniper(style) || p.sidearm || style === 'Spas' || style === 'Surge') ||
+          tick % 2 === 1) &&
         !shield &&
         !dodge &&
         seen >= react &&
@@ -429,33 +472,43 @@ function teammate(game, p, flank) {
   return think
 }
 
-// A private training session has one socket. Bots are actual living seats
-// so the team HUD, armor, scoring and flag returns use normal match rules.
-export class TeamPractice extends Game {
-  constructor(map, teamSize, difficulty, series = 1, mode = 'elimination') {
-    const length = [1, 3, 5].includes(series) ? series : 1
-    super(map, teamSize, mode === 'flag' ? mode : 'elimination', (length + 1) / 2)
+// AI players occupy ordinary game seats but never own a network identity.
+// The same controller serves both opt-in multiplayer bots and solo training.
+export class BotMatch extends Game {
+  constructor(map, teamSize, mode, goal, bots, difficulty) {
+    super(map, teamSize, mode, goal)
+    this.bots = bots ?? this.online.map((_, i) => i > 0)
     this.difficulty =
       typeof difficulty === 'string' && Object.hasOwn(levels, difficulty) ? difficulty : 'normal'
-    this.series = length
-    this.next.pickSeconds = 4
-    this.online.fill(true, 1)
-    for (let i = 1; i < this.players.length; i++) equip(this, i)
+    this.agents = []
+    for (const [i, bot] of this.bots.entries())
+      if (bot) {
+        this.online[i] = true
+        equip(this, i)
+      }
   }
-  connect(i) {
-    if (i !== 0) return
-    super.connect(i)
-    this.ready.fill(true, 1)
+  readyBots() {
+    for (const [i, bot] of this.bots.entries()) if (bot) this.ready[i] = true
+  }
+  connect(i, reserved) {
+    super.connect(i, reserved)
+    this.readyBots()
+  }
+  disconnect(i) {
+    super.disconnect(i)
+    this.readyBots()
   }
   reset(phase) {
     super.reset(phase)
-    this.ready.fill(true, 1)
+    this.readyBots()
     this.agents = []
     this.backup = null
     if (phase !== 'countdown') return
     const flank = this.random() < 0.5 ? -1 : 1
     this.flank = flank
-    this.agents = this.players.slice(1).map((p) => ({ p, think: teammate(this, p, flank) }))
+    this.agents = this.players
+      .filter((p) => this.bots[p.seat])
+      .map((p) => ({ p, think: teammate(this, p, flank) }))
   }
   rally(point) {
     // Send one nearby teammate. Keep the remaining opening routes intact.
@@ -481,16 +534,8 @@ export class TeamPractice extends Game {
     this.backup = { seat: helper.seat, point, goal, until: this.roundTick + Math.round(4.5 / dt) }
     return helper.seat
   }
-  input(i, m) {
-    if (
-      i !== 0 ||
-      !['ready', 'appearance', 'cosmetics', 'playerName', 'move', 'reload'].includes(m.type)
-    )
-      return
-    super.input(i, m)
-  }
   tick() {
-    if (this.phase === 'live') {
+    if (this.phase === 'live' || (this.infection && this.phase === 'countdown')) {
       for (const a of this.agents) {
         const p = this.players[a.p.seat]
         if (this.backup?.seat === p.seat && (!p.hp || this.flag?.carrier === p.seat))
@@ -513,7 +558,37 @@ export class TeamPractice extends Game {
   }
   finish(winner) {
     super.finish(winner)
-    this.ready.fill(true, 1)
+    this.readyBots()
+  }
+}
+
+// A private training session has one socket. Bots are actual living seats
+// so the team HUD, armor, scoring and flag returns use normal match rules.
+export class TeamPractice extends BotMatch {
+  constructor(map, teamSize, difficulty, series = 1, mode = 'elimination') {
+    const length = [1, 3, 5].includes(series) ? series : 1
+    super(
+      map,
+      teamSize,
+      mode === 'flag' ? mode : 'elimination',
+      (length + 1) / 2,
+      undefined,
+      difficulty,
+    )
+    this.series = length
+    this.next.pickSeconds = 4
+  }
+
+  connect(i) {
+    if (i === 0) super.connect(i)
+  }
+  input(i, m) {
+    if (
+      i !== 0 ||
+      !['ready', 'appearance', 'cosmetics', 'playerName', 'move', 'reload'].includes(m.type)
+    )
+      return
+    super.input(i, m)
   }
   state() {
     return { ...super.state(), botMatch: { difficulty: this.difficulty, series: this.series } }

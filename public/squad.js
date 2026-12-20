@@ -89,7 +89,7 @@ function proximity(camera, target) {
 export function squad(scene, makeActor) {
   const members = new Array(8)
   const poses = new Array(8)
-  return (others, pov, camera, now, effects, outbreak = false, boards) => {
+  return (others, pov, camera, now, effects, outbreak = false, boards, freeForAll = false) => {
     poses.fill(null)
     if (others) {
       camera.updateMatrix()
@@ -114,6 +114,7 @@ export function squad(scene, makeActor) {
       // Infection changes allegiance within a life, independently of seat
       // parity. The badge and camera share exactly the same team check.
       const ally =
+        !freeForAll &&
         target?.hp &&
         pov.hp !== 0 &&
         (outbreak ? !!target.infected === !!pov.infected : target.seat % 2 === pov.seat % 2)

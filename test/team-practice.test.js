@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { TeamPractice } from '../team-practice.js'
+import { BotMatch, TeamPractice } from '../team-practice.js'
 import { Game } from '../game.js'
 import { heading } from '../god-bot.js'
 import { maps } from '../public/maps.js'
@@ -232,4 +232,34 @@ test('the scout leads an active second wave and roles rotate between rounds', ()
   advance(g, g.ticks)
   const second = opening()
   assert(second[7] > second[1] + 1)
+})
+
+test('mixed matches control only bot seats, ready on rematch and can win the weapon ladder or spread infection', () => {
+  for (const mode of ['elimination', 'flag', 'infected', 'gun']) {
+    const map = mode === 'flag' ? 'flare' : 'mercato'
+    const size = mode === 'infected' || mode === 'gun' ? 1.5 : 2
+    const bots = Array.from({ length: size * 2 }, (_, i) => i !== 0 && i !== 2)
+    const g = new BotMatch(map, size, mode, 1, bots, 'hard')
+    g.random = () => 0.5
+    g.connect(0)
+    g.connect(2)
+    assert.deepEqual(g.ready, bots)
+    for (const i of [0, 2]) g.input(i, { type: 'ready', epoch: g.epoch })
+    advance(g, g.ticks + 6)
+    assert.equal(g.players[0].seq, 0)
+    assert.equal(g.players[2].seq, 0)
+    assert(g.players[1].seq > 0)
+    if (mode === 'gun' || mode === 'infected') {
+      for (let n = 0; n < 18000 && g.phase === 'live'; n++) g.tick()
+      assert.equal(g.phase, 'match')
+      assert.equal(g.winner, 1)
+      if (g.gun) assert(g.gun.levels[1] >= 8)
+      if (g.infection) assert(g.players.every((p) => p.infected))
+    } else g.finish(0)
+    assert.equal(g.phase, 'match')
+    assert.deepEqual(g.ready, bots)
+    for (const i of [0, 2]) g.input(i, { type: 'ready', epoch: g.epoch })
+    assert.equal(g.phase, 'countdown')
+    assert.equal(g.agents.length, bots.filter(Boolean).length)
+  }
 })

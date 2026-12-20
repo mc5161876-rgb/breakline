@@ -15,6 +15,7 @@ import { protocol } from './public/build.js'
 import { cancelEmote, isEmote, stopEmote } from './public/emotes.js'
 import { crouchBit, eyeHeight, chestHeight } from './public/stance.js'
 import { advanceStride, walkBit } from './public/gait.js'
+import { ladder } from './public/gun-game.js'
 import { primaryChoices } from './public/gear-names.js'
 import {
   visibleFrom,
@@ -250,11 +251,15 @@ export class Game {
   config = { ...defaults }
   constructor(map, teamSize = 1, mode = 'elimination', goal) {
     if (validGoal(goal)) this.config.goal = this.next.goal = goal
-    const sizes = mode === 'infected' ? [1, 1.5, 2, 2.5, 3, 3.5, 4] : [1, 2, 3, 4]
+    const sizes = mode === 'infected' || mode === 'gun' ? [1, 1.5, 2, 2.5, 3, 3.5, 4] : [1, 2, 3, 4]
     this.teamSize = sizes.includes(teamSize) ? teamSize : 1
     this.map = validMap(map) ? map : 'spillway'
     this.mode =
-      mode === 'infected' ? mode : this.map === 'flare' && mode === 'flag' ? 'flag' : 'elimination'
+      mode === 'infected' || mode === 'gun'
+        ? mode
+        : this.map === 'flare' && mode === 'flag'
+          ? 'flag'
+          : 'elimination'
     this.online = Array(this.teamSize * 2).fill(false)
     this.names = this.online.map(() => null)
     this.appearance = this.online.map(() => null)
@@ -345,14 +350,31 @@ export class Game {
       this.flagStats ??= new FlagStats(this.online.length)
       this.flagStats.begin()
     } else this.flagStats = null
-    this.armorSpot = this.flag || this.infection ? null : armorSpots[this.map]
+    this.gun =
+      this.mode === 'gun'
+        ? { levels: this.online.map(() => 0), deaths: this.online.map(() => 0) }
+        : null
+    if (this.gun) {
+      this.config = { ...this.config, grenades: false, goal: 1, pickSeconds: 3 }
+      this.appearance = this.appearance.map((gear) => ({
+        ...gear,
+        style: ladder[0],
+        suppressed: false,
+      }))
+    }
+    this.armorSpot = this.flag || this.infection || this.gun ? null : armorSpots[this.map]
     this.players = this.appearance.map((gear, i) => player(i, this.config, gear?.style, this.map))
     if (this.infection) for (const p of this.players) Object.assign(p, survivor())
-    if (this.flag)
+    if (this.flag || this.gun)
       for (const p of this.players) {
         p.life = 0
         p.respawnTicks = 0
       }
+    if (this.gun) {
+      for (const [i, p] of this.players.entries()) {
+        if (i >= 2) this.gunSpawn(p, this.players.slice(0, i))
+      }
+    }
     this.refreshUtilities()
     this.held = this.online.map(() => false)
     this.queues = this.online.map(() => [])
@@ -362,6 +384,78 @@ export class Game {
     this.regenCredit = this.online.map(() => 0)
     this.ready = this.online.map(() => false)
   }
+  // Use tested team starts and playable tour stops. Spread the initial
+  // field out, then favour cover when returning from a knockout.
+  gunSpawn(p, others) {
+    const spots = Array.from({ length: 8 }, (_, i) => start(i, this.map))
+    for (const view of viewsFor(this.map)) spots.push({ ...view, map: this.map, y: view.y - eye })
+    let high = -Infinity
+    for (const spot of spots) {
+      let nearest = Infinity,
+        exposed = false
+      for (const other of others) {
+        if (!other.hp) continue
+        nearest = Math.min(
+          nearest,
+          Math.hypot(spot.x - other.x, spot.z - other.z, spot.y - other.y),
+        )
+        if (
+          !exposed &&
+          visibleFrom(spot, eye, other.x, other.y + eyeHeight(other), other.z, this.boards)
+        )
+          exposed = true
+      }
+      const score = Math.min(24, nearest) + (nearest > 6 && !exposed ? 10 : 0)
+      if (score <= high) continue
+      high = score
+      Object.assign(p, { x: spot.x, y: spot.y, z: spot.z, yaw: spot.yaw })
+    }
+  }
+  equipStage(i, p) {
+    const weapon = ladder[this.gun.levels[i]]
+    const style = weapon === 'Cove' || weapon === 'Knife' ? ladder[0] : weapon
+    this.appearance[i] = { ...this.appearance[i], style, suppressed: false }
+    Object.assign(p, counters(this.config, style), {
+      sidearm: weapon === 'Cove',
+      knife: weapon === 'Knife',
+      handgunAmmo: handgunCapacity,
+      handgunReload: 0,
+      handgunTotal: 0,
+      handgunCool: 0,
+      cycle: 0,
+      queueShell: false,
+      recoil: 0,
+      recoilYaw: 0,
+      recoilHold: 0,
+      _kickBeat: 0,
+    })
+    this.held[i] = false
+    this.cool[i] = 0
+    this.queues[i].length = 0
+  }
+  scoreGun(previousHP) {
+    // Commit after the full volley. Several shotgun pellets (or several
+    // victims) from one shot can only advance a shooter one weapon.
+    const up = new Set()
+    const winners = []
+    this.players.forEach((p, i) => {
+      if (p.hp || !previousHP[i]) return
+      this.gun.deaths[i]++
+      const owner = p.fatal?.owner
+      if (!this.validSeat(owner) || owner === i || up.has(owner)) return
+      const weapon = ladder[this.gun.levels[owner]]
+      if (weapon === 'Knife') {
+        if (!this.players[owner].knife) return
+        this.finalVictim = i
+        winners.push(owner)
+      } else if (weapon !== p.fatal.weapon) return
+      up.add(owner)
+    })
+    for (const seat of up) {
+      if (++this.gun.levels[seat] < ladder.length) this.equipStage(seat, this.players[seat])
+    }
+    if (winners.length) this.finish(winners.length === 1 ? winners[0] : -1)
+  }
   stepRespawns() {
     if (this.flag?.returnTicks && --this.flag.returnTicks === 0) this.flag = neutralFlag()
     this.players.forEach((p, i) => {
@@ -370,7 +464,10 @@ export class Game {
       fresh.life = p.life + 1
       fresh.respawnTicks = 0
       if (this.infection) respawnInfected(this, fresh, p, start)
-      else fresh.utilities = this.config.grenades ? [...this.picks[i]] : []
+      else if (this.gun) {
+        this.gunSpawn(fresh, this.players)
+        this.equipStage(i, fresh)
+      } else fresh.utilities = this.config.grenades ? [...this.picks[i]] : []
       this.players[i] = fresh
       this.queues[i].length = 0
       this.held[i] = false
@@ -476,8 +573,8 @@ export class Game {
       this.queuedCut[i] = false
       stopEmote(p)
     }
-    if (!p.hp && (this.flag || this.infection)) {
-      p.respawnTicks = 3 * ticksPerSecond
+    if (!p.hp && (this.flag || this.infection || this.gun)) {
+      p.respawnTicks = this.gun ? 1 : 3 * ticksPerSecond
       this.flagStats?.down(i, attacker, this.flag?.carrier)
       if (this.flag?.carrier === i) this.flag = droppedFlag(p)
     }
@@ -499,7 +596,7 @@ export class Game {
     }
   }
   setPractice(i, mode, start) {
-    if (this.flag || this.infection) return
+    if (this.flag || this.infection || this.gun) return
     if (this.phase !== 'warmup' || !this.online[i] || this.online.filter(Boolean).length !== 1)
       return
     if (this.teamSize > 1 && i !== 0) return
@@ -640,24 +737,24 @@ export class Game {
       if (m.type === 'mode') {
         if (
           (m.mode === 'flag' && this.map !== 'flare') ||
-          (m.mode !== 'infected' && !Number.isInteger(this.teamSize)) ||
+          (m.mode !== 'infected' && m.mode !== 'gun' && !Number.isInteger(this.teamSize)) ||
           this.practice ||
-          !['elimination', 'flag', 'infected'].includes(m.mode) ||
+          !['elimination', 'flag', 'infected', 'gun'].includes(m.mode) ||
           m.mode === this.mode
         )
           return
-        if (m.mode === 'infected') this.previousGear = this.appearance[0]
-        if (this.infection) {
+        if (this.infection || this.gun) {
           this.appearance = this.online.map(() => null)
           this.appearance[0] = this.previousGear ?? null
           this.previousGear = null
         }
+        if (m.mode === 'infected' || m.mode === 'gun') this.previousGear = this.appearance[0]
         this.mode = m.mode
         this.reset('warmup')
         return
       }
       if (!validMap(m.map) || this.map === m.map) return
-      if (!this.infection) this.mode = 'elimination'
+      if (!this.infection && !this.gun) this.mode = 'elimination'
       const mode = this.practice?.mode
       this.map = m.map
       if (mode) {
@@ -680,10 +777,11 @@ export class Game {
       if (kit.ring !== this.appearance[i]?.ring) delete this.players[i].swingReverse
       const defaults = { style: 'Delta', suppressed: false }
       this.appearance[i] = { ...(this.appearance[i] ?? defaults), ...kit }
-      if (this.infection && i === 0)
+      if ((this.infection || this.gun) && i === 0)
         this.previousGear = { ...(this.previousGear ?? defaults), ...kit }
       return
     }
+    if (this.gun && ['appearance', 'utilities'].includes(m.type)) return
     if (this.infection && ['appearance', 'utilities', 'settings'].includes(m.type)) return
     if (m.type === 'utilities') {
       if (
@@ -735,7 +833,8 @@ export class Game {
       return
     }
     if (m.type === 'settings' && i === 0) {
-      if (typeof m.values?.grenades === 'boolean') this.next.grenades = m.values.grenades
+      if (!this.gun && typeof m.values?.grenades === 'boolean')
+        this.next.grenades = m.values.grenades
       for (const [k, min, max, step] of [
         ['goal', 1, maxGoal, 1],
         ['pickSeconds', 3, 12, 1],
@@ -765,6 +864,7 @@ export class Game {
           )
         const newUtilities = this.config.grenades !== this.next.grenades
         this.config = { ...this.next }
+        if (this.gun) this.config = { ...this.config, grenades: false, goal: 1, pickSeconds: 3 }
         if (newUtilities) {
           this.effects = []
           this.refreshUtilities()
@@ -773,7 +873,8 @@ export class Game {
     }
     if (
       m.type === 'ready' &&
-      ((!this.flag && !this.infection && m.epoch === undefined) || m.epoch === this.epoch) &&
+      ((!this.flag && !this.infection && !this.gun && m.epoch === undefined) ||
+        m.epoch === this.epoch) &&
       ['ready', 'match'].includes(this.phase) &&
       this.online.every(Boolean)
     ) {
@@ -789,7 +890,7 @@ export class Game {
     if (!this.online[i] || m.epoch !== this.epoch || !moving) return
     if (!this.players[i].hp) return
     // Other seats stay in the same epoch when only one player respawns.
-    if ((this.flag || this.infection) && (m.life ?? 0) !== this.players[i].life) return
+    if ((this.flag || this.infection || this.gun) && (m.life ?? 0) !== this.players[i].life) return
     if (m.type === 'practice') return this.setPractice(i, m.mode, m.start)
     if (m.type === 'reload' && this.phase !== 'countdown') return this.requestReload(i)
     if (m.type !== 'move') return
@@ -831,6 +932,15 @@ export class Game {
         command.utilitySlot = command.throwSlot = null
       }
     }
+    if (this.gun) {
+      const stage = ladder[this.gun.levels[i]]
+      command.sidearm = stage === 'Cove'
+      command.knife = stage === 'Knife'
+      command.karambit = command.knife && m.karambit === true
+      command.swing = command.knife && m.swing === true
+      command.fire = !command.knife && command.fire
+      command.utilitySlot = command.throwSlot = null
+    }
     enqueue(q, command)
   }
   finish(i) {
@@ -848,6 +958,12 @@ export class Game {
     }
     this.players.forEach((_, seat) => this.stopBurst(seat))
     this.winner = i
+    if (this.gun) {
+      this.phase = 'match'
+      this.ticks = 0
+      this.ready = this.online.map(() => false)
+      return
+    }
     // Keep the last 32 outcomes even if repeated draws extend a match.
     // Scores and the round number stay independent of this display window.
     this.history = (this.history + (i < 0 ? 'D' : i)).slice(-32)
@@ -882,6 +998,7 @@ export class Game {
   // Evaluate the entire ray against the same set of living players for each
   // shot in this tick. A teammate can shield an opponent but takes no damage.
   allies(i, j) {
+    if (this.gun) return i === j
     return this.infection ? this.players[i].infected === this.players[j].infected : i % 2 === j % 2
   }
   resolveRay(i, direction, previousHP, sniper = isSniper(this.players[i].lastStyle), heads) {
@@ -971,7 +1088,10 @@ export class Game {
     if (!target || (live && this.allies(i, target.seat))) return
     p.bladeHits = (p.bladeHits ?? 0) + 1
     if (!live) this.hitDummy(60, { distance: nearest, blade: true })
-    else if (this.damage(target.seat, p.infected ? 100 : 60, !p.infected, i) && !target.hp) {
+    else if (
+      this.damage(target.seat, p.infected || this.gun ? 100 : 60, !p.infected, i) &&
+      !target.hp
+    ) {
       const kit = this.appearance[i]
       target.fatal = {
         owner: i,
@@ -1030,7 +1150,7 @@ export class Game {
     if (this.phase === 'countdown') {
       if (--this.ticks === 0) {
         this.phase = 'live'
-        this.ticks = this.config.seconds * 60
+        this.ticks = this.gun ? 0 : this.config.seconds * 60
         if (this.infection) outbreak(this)
         return
       }
@@ -1046,7 +1166,7 @@ export class Game {
     // The remaining clock becomes a recap timer on the decisive tick.
     // Keep a monotonic simulation clock through that last snapshot.
     if (this.phase === 'live') this.roundTick++
-    if ((this.flag || this.infection) && this.phase === 'live') this.stepRespawns()
+    if ((this.flag || this.infection || this.gun) && this.phase === 'live') this.stepRespawns()
     const previousHP = this.players.map((p) => p.hp)
     this.stepPractice()
     const commands = this.queues.map(take)
@@ -1274,7 +1394,7 @@ export class Game {
       const totals = [0, 0]
       this.players.forEach((p, i) => {
         if (!p.hp) {
-          if ((this.teamSize > 1 || this.flag || this.infection) && previousHP[i]) {
+          if ((this.teamSize > 1 || this.flag || this.infection || this.gun) && previousHP[i]) {
             this.queues[i].length = 0
             this.stopBurst(i)
             p.utility = null
@@ -1285,6 +1405,7 @@ export class Game {
         if (p.hp === previousHP[i] && p.armor >= previousArmor[i]) this.stepHealth(p, i)
         totals[i % 2] += p.hp
       })
+      if (this.gun) return this.scoreGun(previousHP)
       if (this.infection) return scoreInfection(this, previousHP)
       if (this.flag) {
         // Finish the volley first: a carrier killed on the line cannot score.
@@ -1320,6 +1441,7 @@ export class Game {
       mode: this.mode,
       flag: this.flag,
       infection: this.infection,
+      ...(this.gun ? { gun: this.gun } : {}),
       boards: this.boards,
       map: this.map,
       armorSpot: this.armorSpot,
@@ -1339,7 +1461,7 @@ export class Game {
         : {}),
       history: this.history,
       config,
-      next: this.infection ? config : next,
+      next: this.infection || this.gun ? config : next,
       phase,
       winner,
       round,

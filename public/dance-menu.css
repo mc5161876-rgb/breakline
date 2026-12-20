@@ -556,3 +556,19 @@ body:has(#dance-room[open]) #menu {
     font-size: clamp(19px, 5vw, 25px);
   }
 }
+
+#dance-room #dance-wheel {
+  background: var(--bright);
+  color: var(--base);
+}
+#dance-room #dance-wheel:hover {
+  background: white;
+}
+#dance-actions {
+  flex-wrap: wrap;
+}
+@media (max-width: 1100px) {
+  #dance-hint {
+    display: none;
+  }
+}

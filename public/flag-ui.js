@@ -162,6 +162,9 @@ export function flagUI(send, refresh, sound) {
     update,
     frame,
     observe,
+    select: (value) => {
+      selected = value
+    },
     mode: (id) => (id === 'flare' && selected ? 'flag' : 'elimination'),
   }
 }

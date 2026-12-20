@@ -1,7 +1,14 @@
 // Decisions are made from the running round's rules. A pending host change
 // belongs to the next countdown, not the point being played.
 export function roundMatch(s) {
-  return !!s && s.mode !== 'infected' && !s.challenge && !s.practice && (!s.hunt || s.hunt.series > 1)
+  return (
+    !!s &&
+    !s.gun &&
+    s.mode !== 'infected' &&
+    !s.challenge &&
+    !s.practice &&
+    (!s.hunt || s.hunt.series > 1)
+  )
 }
 
 export function pointLabel(s, seat) {
@@ -92,7 +99,7 @@ export function roundUI(initial, change) {
     select.blur()
   }
   function update(s, me, canChoose) {
-    el('round-choice').hidden = !canChoose || s?.mode === 'infected'
+    el('round-choice').hidden = !canChoose || !!s?.gun || s?.mode === 'infected'
     if (canChoose) {
       if (s) select.value = String(s.next.goal)
       label('round-target', 'First to ' + select.value)

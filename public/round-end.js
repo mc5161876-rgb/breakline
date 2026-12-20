@@ -47,13 +47,25 @@ function opponent(state, me) {
 
 export function recap(state, me) {
   const down = state.players[me].hp === 0
+  if (state.gun) {
+    return {
+      title: state.winner < 0 ? 'Draw' : state.winner === me ? 'You won' : 'Gun Game over',
+      detail: state.gun.levels[me] + ' kills  ·  ' + state.gun.deaths[me] + ' deaths',
+      down,
+      trade: false,
+      head: false,
+    }
+  }
   if (state.mode === 'infected') {
     const count = state.players.filter((p) => !p.infected).length
     const final = state.phase === 'match'
     return {
       title: !final ? 'Infected' : state.winner === 0 ? 'Survivors win' : 'Infected win',
-      detail: (count ? count + (count === 1 ? ' survivor' : ' survivors') : 'Everyone turned') +
-        '  ·  You scored ' + state.players[me].points + ' pts',
+      detail:
+        (count ? count + (count === 1 ? ' survivor' : ' survivors') : 'Everyone turned') +
+        '  ·  You scored ' +
+        state.players[me].points +
+        ' pts',
       down,
       trade: false,
       head: false,
@@ -124,7 +136,7 @@ function followThrough(player) {
 }
 
 export function roundEnd(state, me, now, yaw, pitch) {
-  if (['flag', 'infected'].includes(state.mode) && ['result', 'match'].includes(state.phase))
+  if (['flag', 'infected', 'gun'].includes(state.mode) && ['result', 'match'].includes(state.phase))
     return { report: recap(state, me), start: now, render() {} }
   const player = state.players[me]
   const rival = state.players[opponent(state, me)]
@@ -171,7 +183,10 @@ export function roundEnd(state, me, now, yaw, pitch) {
       const bounce = Math.sin(since * 26) * Math.exp(-since * 9)
       const h = player.y + eyeHeight(player)
       const lift = Math.max(0, player.vy || 0) * time * Math.exp(-time * 10)
-      const aim = Math.atan2(rival.y + (theirs ? 0.32 : chestHeight(rival)) - floor - 0.225, distance)
+      const aim = Math.atan2(
+        rival.y + (theirs ? 0.32 : chestHeight(rival)) - floor - 0.225,
+        distance,
+      )
       view.vx = view.vz = 0
       view.lower = smooth(0.018, 0.38, time)
       view.handSide = side

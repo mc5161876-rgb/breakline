@@ -1,5 +1,6 @@
 import { keyboardCode, label } from './bindings.js'
 import { emotePreferences } from './emote-preferences.js'
+import { wheelEditor } from './emote-wheel.js'
 import { outfits, rigIndex } from './wardrobe.js'
 import { emotes, emoteList, griddy, isEmote } from './emotes.js'
 import { rolePreview } from './role-preview.js'
@@ -55,6 +56,10 @@ export function danceMenu({ view, costume, close, shortcut, controls, recovering
   }
   const equip = find('equip')
   const star = find('star')
+  let lockerDraft
+  const editWheel = find('wheel')
+  const editor = wheelEditor(prefs, actions)
+  editWheel.onclick = () => editor.open(current.id, selected.id)
   const bind = find('bind')
   const clear = find('clear')
   const status = find('status')
@@ -92,6 +97,12 @@ export function danceMenu({ view, costume, close, shortcut, controls, recovering
   }
   function actions() {
     const id = current.id
+    const slot = prefs.wheel.indexOf(id)
+    editWheel.textContent = slot < 0 ? 'Edit wheel' : 'Wheel · ' + (slot + 1)
+    editWheel.setAttribute(
+      'aria-label',
+      slot < 0 ? 'Edit wheel' : 'Edit wheel, pinned to slot ' + (slot + 1),
+    )
     const code = prefs.assigned(id)
     const blocked = code && prefs.conflict(id, code)
     star.setAttribute('aria-pressed', String(prefs.isFavorite(id)))
@@ -234,6 +245,8 @@ export function danceMenu({ view, costume, close, shortcut, controls, recovering
     if (!modal.open) return false
     drag = null
     listening = false
+    editor.close()
+    lockerDraft = null
     clothing.show(null)
     modal.close()
     return activeMatch
@@ -335,6 +348,9 @@ export function danceMenu({ view, costume, close, shortcut, controls, recovering
     get selected() {
       return selected
     },
+    get wheel() {
+      return prefs.wheel
+    },
     get favorites() {
       return prefs.favorites
     },
@@ -342,7 +358,7 @@ export function danceMenu({ view, costume, close, shortcut, controls, recovering
     toggleFavorite: favorite,
     keyFor: prefs.keyFor,
     emoteFor: prefs.emoteFor,
-    open(active, id) {
+    open(active, id, draft) {
       if (!view || modal.open) return
       activeMatch = active
       query.value = ''
@@ -351,7 +367,9 @@ export function danceMenu({ view, costume, close, shortcut, controls, recovering
       find('speed').textContent = '1×'
       find('speed').setAttribute('aria-pressed', 'false')
       modal.showModal()
-      clothing.show(costume())
+      lockerDraft = draft
+      find('back').textContent = draft ? '← Locker' : '← Back'
+      clothing.show(lockerDraft || costume())
       paired = false
       mode = 'all'
       current = isEmote(id) ? emotes[id] : selected
@@ -369,7 +387,7 @@ export function danceMenu({ view, costume, close, shortcut, controls, recovering
       seek.value = tick
       find('time').textContent =
         (tick / 60).toFixed(1) + ' / ' + (current.ticks / 60).toFixed(1) + ' s'
-      const wardrobe = costume()
+      const wardrobe = lockerDraft || costume()
       const other = paired && pairs.get(current)
       const companion = other
         ? {

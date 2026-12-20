@@ -370,6 +370,7 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
             match?.effects ?? [],
             match?.mode === 'infected',
             match?.boards,
+            !!match?.gun,
           )
         )
           renderer.shadowMap.needsUpdate = true

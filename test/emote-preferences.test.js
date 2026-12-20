@@ -48,7 +48,7 @@ test('shortcuts never steal controls or overwrite another move, even after rebin
   assert.equal(emotePreferences(controls).emoteFor('KeyU'), undefined)
 })
 
-test('malformed data is ignored and disabled storage still supports tab-only use', () => {
+test('malformed data is ignored and disabled storage still supports tab-only use', (t) => {
   saved.clear()
   saved.set(emotePreferencesKey, '{')
   assert.deepEqual(emotePreferences(bindings()).favorites, [])
@@ -64,11 +64,38 @@ test('malformed data is ignored and disabled storage still supports tab-only use
   assert.equal(prefs.keyFor(two), undefined)
   assert.equal(prefs.emoteFor('Mouse4'), undefined)
   assert.equal(prefs.emoteFor('KeyU'), undefined)
-  localStorage.setItem = () => {
+  t.mock.method(localStorage, 'setItem', () => {
     throw Error('Storage unavailable')
-  }
+  })
   assert(prefs.toggleFavorite(two))
   assert(prefs.bind(two, 'KeyU'))
   assert.equal(prefs.saved, false)
   assert.equal(prefs.emoteFor('KeyU'), two)
+})
+
+test('wheel pins persist independently, swap positions, and allow automatic picks again', () => {
+  saved.clear()
+  const prefs = emotePreferences(bindings())
+  assert(!prefs.setSlot(-1, one))
+  assert(!prefs.setSlot(8, one))
+  assert(!prefs.setSlot(2, 'constructor'))
+  assert(prefs.setSlot(3, one))
+  assert(prefs.setSlot(0, two))
+  assert(prefs.setSlot(0, one))
+  prefs.toggleFavorite(three)
+  const restored = emotePreferences(bindings())
+  assert.deepEqual(restored.wheel, [one, null, null, two, null, null, null, null])
+  restored.setSlot(3, null)
+  assert.equal(emotePreferences(bindings()).wheel[3], null)
+  saved.set(emotePreferencesKey, JSON.stringify({ wheel: [4, one, one, null, 'constructor', two] }))
+  assert.deepEqual(emotePreferences(bindings()).wheel, [
+    null,
+    one,
+    null,
+    null,
+    null,
+    two,
+    null,
+    null,
+  ])
 })

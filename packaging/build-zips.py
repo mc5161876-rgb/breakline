@@ -46,7 +46,7 @@ FONTS = tuple('files/barlow-condensed-latin-' + weight + '.woff2'
 ENTRY_POINTS = ('server.js', 'online.js', 'desktop.js', 'tunnel-client.js')
 ROOT_JS = re.compile(r'[A-Za-z0-9_-]+\.js')
 LOCAL_IMPORT = re.compile(r"""(?:\bfrom\s+|\bimport\s*(?:\(\s*)?)['"](\./[^'"]+\.js)['"]""")
-PUBLIC = re.compile(r'(?:index\.html|[a-z0-9_-]+\.(?:js|css|png|glb)|pick-finish-[a-z]+\.webp|'
+PUBLIC = re.compile(r'(?:index\.html|[a-z0-9_-]+\.(?:js|css|png|glb)|lobby-[a-z]+\.(?:jpg|webp)|pick-finish-[a-z]+\.webp|'
                     r'ridge-(?:grass|trail|granite)\.jpg|(?:wardrobe|glove)-portraits\.jpg|(?:footsteps|blade-passes|reload-foley|skin-foley)\.wav|'
                     r'(?:kit-shading|actor-detail)\.bin|'
                     r'ambience-(?:highline|mercato|spillway)\.m4a)')
@@ -195,7 +195,8 @@ Keep Play Breakline beside the Game folder.
 1. Your online room opens automatically in your default browser.
    The first launch downloads and verifies a Cloudflare helper.
    A temporary link can take a few minutes to work.
-2. Choose 1v1, 2v2, 3v3 or 4v4 and a map. Click Copy link and share it
+2. Choose Change mode, Team size and Arena. Use Invite friends, then
+   Copy link and share it
    privately. Friends join in a desktop browser, alternating teams.
 3. All players choose Ready up. Keep this computer awake and the
    terminal open while you play.
@@ -208,6 +209,8 @@ Before you ready up, try Locker. Pick a character, choose a finish for
 each gun and equip one blade per slot. For the chained pair, choose
 Blades > Undertow, save it and press 6 in the warmup. I inspects it.
 Each left click swings one blade. The next click uses the other hand.
+Locker > Emotes > Edit wheel lets you pin a move to a slot. Hold G in
+play and press 1-8. Bots are off unless you add one or turn on fill.
 
 Play
   WASD to move, Shift to walk, Space to jump. Face a ladder and hold
