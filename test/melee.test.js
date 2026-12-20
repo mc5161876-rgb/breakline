@@ -4,7 +4,8 @@ import { Game } from '../game.js'
 import { bladeReach, strikeTick, swingTicks } from '../public/duel.js'
 import { blades } from '../public/blade-catalog.js'
 import { bladeInput } from '../public/blade-input.js'
-import { dt, move } from '../public/arena.js'
+import { dt, move, trace } from '../public/arena.js'
+import { chestHeight, crouchBit, crouchTicks, eyeHeight } from '../public/stance.js'
 import { maps } from '../public/maps.js'
 import { actionHint } from '../public/context-hint.js'
 
@@ -162,6 +163,47 @@ for (const { id, curved } of blades) {
     assert.equal(g.winner, 0)
   })
 }
+
+test('a direct cut between standing and crouching players tolerates steep pitch only', () => {
+  for (const kneeling of [0, 1]) {
+    const g = duel()
+    const p = place(g, 0, 1, -3)
+    const q = place(g, 1, 1, kneeling === 1 ? -3.8 : -3.5, Math.PI)
+    command(g, kneeling, { k: crouchBit })
+    ticks(g, crouchTicks)
+    assert.equal(g.players[kneeling].crouch, 1)
+    const targetY = kneeling === 1 ? chestHeight(q) : eyeHeight(q)
+    p.pitch = Math.atan2(targetY - eyeHeight(p), p.z - q.z)
+    assert.ok(Math.abs(p.pitch) > 0.7)
+    assert.equal(trace(p, q, undefined, g.boards).hit, true)
+    swing(g, 0, { k: kneeling === 0 ? crouchBit : 0 })
+    ticks(g, strikeTick)
+    assert.equal(q.hp, 100)
+    g.tick()
+    assert.equal(q.hp, 40)
+    assert.equal(p.bladeHits, 1)
+  }
+})
+
+test('a steep cut still respects yaw, a missed ray and solid cover', () => {
+  for (const [reason, x, fromZ, toZ, yaw, pitch] of [
+    ['yaw', 1, -3, -3.52, 0.82, -0.83],
+    ['miss', 1, -3, -4.65, 0, -1.24],
+    ['cover', -1.38, -2.951, -4.75, 0, -0.83],
+  ]) {
+    const g = duel()
+    const p = place(g, 0, x, fromZ, yaw)
+    const q = place(g, 1, x, toZ, Math.PI)
+    command(g, 1, { k: crouchBit })
+    ticks(g, crouchTicks)
+    p.pitch = pitch
+    assert.equal(trace(p, q, undefined, g.boards).hit, reason === 'yaw', reason)
+    swing(g)
+    ticks(g, swingTicks)
+    assert.equal(q.hp, 100, reason)
+    assert.equal(p.bladeHits ?? 0, 0, reason)
+  }
+})
 
 test('armor, allies, mutual knockouts and an opponent stepping out of reach', () => {
   const g = duel('vault', 2)

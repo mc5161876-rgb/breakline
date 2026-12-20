@@ -1,3 +1,4 @@
+import { sleeveArt, stitchedSleeve } from './sleeve-art.js'
 import * as T from './three.js'
 import { attachment, dyes } from './outfit-gear.js'
 import { dressInfected } from './infected-fx.js'
@@ -81,9 +82,9 @@ const tailoring = `
   }
 `
 
-function dye(source, color, region, cover = false, custom = null, band = null) {
+function dye(source, color, region, cover = false, custom = null, band = null, detail = 0) {
   const active = color !== 'Standard' || !!custom
-  const key = active || cover ? [region, color, cover, custom, band].join(':') : null
+  const key = active || cover ? [region, color, cover, custom, band, detail].join(':') : null
   return refinish(source, key, (original) => {
     const m = original.clone()
     m.onBeforeRender = original.onBeforeRender
@@ -91,7 +92,7 @@ function dye(source, color, region, cover = false, custom = null, band = null) {
     const costume = region === 'body'
     const sleeve = region === 'sleeve'
     m.customProgramCacheKey = () =>
-      original.customProgramCacheKey() + '-dye-' + (band ? 'arm' : region)
+      original.customProgramCacheKey() + '-dye-' + (band ? 'arm' : detail ? 'pattern' : region)
     m.userData.cloth = color
     m.onBeforeCompile = (shader, renderer) => {
       original.onBeforeCompile(shader, renderer)
@@ -117,6 +118,8 @@ function dye(source, color, region, cover = false, custom = null, band = null) {
             '#include <color_fragment>',
             '#include <color_fragment>\n' + tailoring,
           )
+      } else if (detail) {
+        stitchedSleeve(shader, detail, original.name)
       } else if (band) {
         shader.fragmentShader = pigments + shader.fragmentShader
         wristband(shader, band)
@@ -163,14 +166,18 @@ const sleeves = {
   Claus: [0x5e0d18, 0x9d1b21, 0xf9e8d6],
   ChristmasElf: [0x203c22, 0x3d6236, 0xc39229],
   Farmer: [0x4b1b16, 0xb83b29, 0xe5cdb2],
+  Toymaker: [0x244735, 0xf0dfbc, 0xdfaa43],
   DrDisrespect: [0x0c0c0f, 0x1a191e, 0xc2192b],
 }
 export function dressHands(rig, kit) {
   const { pants, shirt, trim } = rolePalette(kit)
-  const custom = kit.role
-    ? (kit.suit === 'Standard' && sleeves[kit.role]) || [pants, shirt, trim]
-    : null
+  const classic =
+    kit.sex === 'Female' && kit.role === 'ChristmasElf'
+      ? [0x3a6541, 0xeee0c4, 0xb4352e]
+      : sleeves[kit.role]
+  const custom = kit.role ? (kit.suit === 'Standard' && classic) || [pants, shirt, trim] : null
   const band = forearm(kit)
+  const detail = band ? 0 : sleeveArt(kit)
   if (kit.role) prepareRole(kit)
   rig.traverse((o) => {
     if (!o.isMesh) return
@@ -183,6 +190,7 @@ export function dressHands(rig, kit) {
         false,
         custom,
         /Forearm/.test(name) ? band : null,
+        detail,
       )
     else if (['Graphite weave', 'Leather', 'Rubber trim'].includes(name))
       o.material = dye(o.material, kit.gloves, 'glove')

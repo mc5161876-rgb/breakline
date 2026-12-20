@@ -1,3 +1,4 @@
+import { coverHeight } from './structures.js'
 import { vaultFrame } from './vault-panels.js'
 
 // The teller hall, records archive and safe-deposit gallery have different
@@ -53,8 +54,8 @@ export function vault() {
   box(-3.4, 3.85, 1.3, 1.3, height, 'pillar')
   box(3.15, -3.85, 1.3, 1.3, height, 'pillar')
   box(3.15, 3.85, 1.3, 1.3, height, 'pillar')
-  box(-1.38, -3.85, 2.74, 1.14, 1.36, 'desk')
-  box(1.4, 3.85, 2.2, 1.14, 1.36, 'desk')
+  box(-1.38, -3.85, 2.74, 1.14, coverHeight, 'desk')
+  box(1.4, 3.85, 2.2, 1.14, coverHeight, 'desk')
   box(-9.3, 17.8, 2.1, 3.15, 2.38, 'archive')
   box(10, -17.5, 2.3, 2.65, 2.48, 'deposit')
   box(-10.6, -15.25, 2, 2.15, 1.1, 'pale')

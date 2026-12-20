@@ -1,3 +1,4 @@
+import { crouchBit } from './stance.js'
 import { dances } from './dance-library.js'
 // The room owns the clock. Snapshots and local prediction use the same
 // elapsed ticks for the pose, forward travel and foot contacts.
@@ -53,6 +54,7 @@ export function stepEmote(p, keys, knife, m) {
     !!p.knife !== !!knife || (m && (!!p.karambit !== !!m.karambit || !!p.sidearm !== !!m.sidearm))
   const busy =
     p.hp === 0 ||
+    p.crouch ||
     !p.on ||
     p.climbing ||
     (!p.emote && Math.hypot(p.vx, p.vz) > 0.05) ||
@@ -74,7 +76,7 @@ export function stepEmote(p, keys, knife, m) {
       m.utilitySlot != null ||
       m.throwSlot != null ||
       m.emote === 'stop')
-  if (switching || busy || keys & 31 || interrupt) return stopEmote(p)
+  if (switching || busy || keys & (31 | crouchBit) || interrupt) return stopEmote(p)
   if (isEmote(m?.emote)) {
     if (m.emote === p.emote) return stopEmote(p)
     p.emote = m.emote

@@ -1,6 +1,7 @@
 import { maps } from './maps.js'
 import { footSurface } from './footing.js'
-import { eye, trace, validMap } from './arena.js'
+import { eyeHeight, chestHeight } from './stance.js'
+import { trace, validMap } from './arena.js'
 import { ease } from './gait.js'
 
 // Maximum open-air ranges in game metres, tuned per arena.
@@ -43,7 +44,7 @@ export function contactPath(map, listener, p, name, material, distance) {
   // Trace only at a foot plant. A low obstacle screens the sole but leaves
   // more of the sound than a wall or a whole bridge between the two players.
   function blocked(height) {
-    const rise = dy + height - eye
+    const rise = dy + height - eyeHeight(listener)
     const length = Math.hypot(dx, rise, dz)
     return (
       length > 0.01 &&
@@ -55,7 +56,12 @@ export function contactPath(map, listener, p, name, material, distance) {
         length - 0.055
     )
   }
-  const cover = validMap(map) && distance > 0.45 && blocked(0.14) ? (blocked(1.22) ? 1 : 0.42) : 0
+  const cover =
+    validMap(map) && distance > 0.45 && blocked(0.14)
+      ? blocked(chestHeight(p) + 0.12)
+        ? 1
+        : 0.42
+      : 0
   const yaw = listener.yaw ?? 0
   const behind = Math.max(0, (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / Math.max(0.5, distance))
   return contactFalloff(map, name, material, distance, cover, behind, dy)

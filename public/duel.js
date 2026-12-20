@@ -9,6 +9,7 @@ import {
   stepEmote,
   stopEmote,
 } from './emotes.js'
+import { crouchScale, stepStance } from './stance.js'
 import { advanceStride, walkScale, walkBit } from './gait.js'
 import { maps } from './maps.js'
 
@@ -111,7 +112,11 @@ export function stepPlayer(p, keys, config, knife = p.knife, boards, command) {
   }
   p.knife = knife
   const { x, z, gait } = p
-  p.walk = !p.emote && !!(keys & walkBit)
+  const sea = maps[p.map]?.sea
+  stepStance(p, keys, p.on && !p.climbing && !p.emote && !(keys & 16) && (!sea || p.y >= sea.level))
+  const scale = 1 - (1 - crouchScale) * (p.crouch ?? 0)
+  const stride = keys & walkBit ? Math.min(scale, walkScale) : scale
+  p.walk = !p.emote && (!!(keys & walkBit) || scale <= walkScale)
   if (p.emote) {
     // Drive the usual collision solver at the choreographed speed, with
     // no boost from knives or room settings and no momentum when stopped.
@@ -134,7 +139,7 @@ export function stepPlayer(p, keys, config, knife = p.knife, boards, command) {
     move(p, 1, speed, boards)
     p.yaw = facing
     if (!p.on || Math.hypot(p.x - x, p.z - z) < distance - 1e-6) stopEmote(p)
-  } else move(p, keys, config.speed * multiplier * (p.walk ? walkScale : 1), boards)
+  } else move(p, keys, config.speed * multiplier * stride, boards)
   advanceStride(p, x, z)
   if (p.emote === griddy.id) p.gait = griddyGait(gait, p.emoteTick)
   const speed = Math.hypot(p.vx, p.vz) / config.speed

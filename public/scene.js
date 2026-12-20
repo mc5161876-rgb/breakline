@@ -1,4 +1,5 @@
 import { eye } from './arena.js'
+import { barrier, wallMask } from './gear-cover.js'
 import { practiceScreen } from './practice-screen.js'
 import { isEmote } from './emotes.js'
 import { followDancer, visibleToDancer } from './emote-camera.js'
@@ -163,12 +164,14 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
     }
     return finishes.get(type)
   }
-  let clearMap, releasePrevious, shutters
+  const mask = wallMask(renderer)
+  let clearMap, releasePrevious, shutters, covered
   function setMap(id) {
     if (id === mapId && clearMap) return
     releasePrevious?.()
     releasePrevious = clearMap?.(true)
     mapId = id
+    covered = barrier(maps[id])
     shutters?.dispose()
     shutters = maps[id].boards ? vaultFX(scene, maps[id].boards, id, keep) : null
     clearMap = buildLandscape(terrain, maps[id], pilot, sun, hemi, keep)
@@ -236,9 +239,10 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
       : avatar(group, new T.Group(), seat)
     const pulse = new T.Mesh(glint.geometry, glint.material.clone())
     group.add(pulse)
-    return (pose, now) => {
+    return (pose, now, boards) => {
       const changed = draw(kicked(pose), now)
       flash(pose, group, pulse)
+      mask.apply(group, pose, covered(camera.position, pose, boards))
       return changed
     }
   }
@@ -332,6 +336,7 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
         champion(preview.assets.flint, crowned)
         renderer.shadowMap.needsUpdate = true
       }
+      let planes
       const teams = Array.isArray(other)
       if (teams !== inTeams) {
         if (teams) {
@@ -357,13 +362,12 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
           renderer.shadowMap.needsUpdate = true
       } else {
         if (opponent(kicked(other), now)) renderer.shadowMap.needsUpdate = true
-        flash(
-          other,
-          rigIndex(other?.appearance?.wardrobe, other?.seat)
-            ? preview?.assets.flint
-            : preview?.assets.rival,
-          glint,
-        )
+        const rig = rigIndex(other?.appearance?.wardrobe, other?.seat)
+          ? preview?.assets.flint
+          : preview?.assets.rival
+        flash(other, rig, glint)
+        if (!home && !match?.rangeScene)
+          planes = mask.apply(rig ?? bot, other, covered(camera.position, other, match?.boards), glint)
       }
       if (match?.mode === 'infected') drawInfection ??= infectedFX(scene)
       drawInfection?.(match, now)
@@ -401,16 +405,17 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
           fog.far = p.aerial * 2.3 + 21
         }
         renderer.render(match?.rangeScene ?? scene, camera)
+        if (!home && match?.challenge && p.seat === 0 && other?.seat === 1 && other.hp > 0) {
+          outline ??= botVision()
+          outline(renderer, scene, camera, bot, planes)
+        }
       } finally {
         if (fog) {
           fog.near = near
           fog.far = far
         }
         restoreTarget?.()
-      }
-      if (!home && match?.challenge && p.seat === 0 && other?.seat === 1 && other.hp > 0) {
-        outline ??= botVision()
-        outline(renderer, scene, camera, bot)
+        mask.restore()
       }
       releasePrevious?.()
       releasePrevious = undefined

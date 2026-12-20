@@ -2,7 +2,7 @@ import * as T from './three.js'
 import { canvas, texture, seeded } from './land-surface.js'
 import { visibleFrom } from './utility.js'
 import { flagHome } from './flag-home.js'
-import { eye } from './arena.js'
+import { crouchDrop, eyeHeight } from './stance.js'
 
 const navy = '#102030',
   paper = '#fff9df',
@@ -310,11 +310,11 @@ export function flagMarker(scene) {
             ? others
             : null) ?? match.players?.[seat]
       if (!carrier?.hp || carrier.death) return
-      if (carrier.map && !visibleFrom(carrier, eye, pov.x, pov.y, pov.z)) return
+      if (carrier.map && !visibleFrom(carrier, eyeHeight(carrier), pov.x, pov.y, pov.z)) return
       const yaw = carrier.yaw ?? 0
       pole.position.set(
         carrier.x + 0.18 * Math.cos(yaw) + 0.243 * Math.sin(yaw),
-        carrier.y + 1.084,
+        carrier.y + 1.084 - crouchDrop * (carrier.crouch ?? 0),
         carrier.z - 0.18 * Math.sin(yaw) + 0.243 * Math.cos(yaw),
       )
       pole.rotation.y = yaw - 0.41

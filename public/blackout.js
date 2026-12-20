@@ -1,4 +1,4 @@
-import { structure } from './structures.js'
+import { coverHeight, structure } from './structures.js'
 
 // Trauma hall links a surgical suite on the west to the cold store in the east.
 export function blackout() {
@@ -38,8 +38,8 @@ export function blackout() {
   box(11.5, 0.5, 1.18, 2.68, 1.32, 'bed')
   box(-3.62, 3.65, 1.14, 1.14, height, 'pillar')
   box(3.5, -3.3, 1.14, 1.14, height, 'pillar')
-  box(-1.4, 3.65, 3.3, 1.14, 1.32, 'bed')
-  box(1.26, -3.3, 3.34, 1.14, 1.32, 'bed')
+  box(-1.4, 3.65, 3.3, 1.14, coverHeight, 'bed')
+  box(1.26, -3.3, 3.34, 1.14, coverHeight, 'bed')
   box(-3.85, -3.8, 1.12, 2.68, 2.24, 'locker')
   box(3.49, 4.64, 1.16, 2.6, 2.24, 'locker')
   box(-9.1, 17.2, 1.14, 2.85, 1.32, 'bed')

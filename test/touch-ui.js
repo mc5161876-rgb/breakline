@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { setup } from './browser.js'
 import { walkBit } from '../public/gait.js'
+import { crouchBit } from '../public/stance.js'
 
 const { url, tab, done } = await setup()
 try {
@@ -142,6 +143,25 @@ try {
   assert.equal(await page.textContent('#touch-emote'), 'Griddy')
   assert(await page.isVisible('#touch-target'))
   assert.equal(moves.filter((m) => m.emote === 'griddy').length, 1)
+  await page.tap('#touch-crouch')
+  await wait(() => player().crouch === 1 && moves.at(-1).k === crouchBit)
+  await page.waitForSelector('#touch-stick[data-low]')
+  assert.equal(await page.getAttribute('#touch-crouch', 'aria-pressed'), 'true')
+  assert.equal(await page.innerText('#touch-crouch'), 'STAND')
+  assert(await page.isDisabled('#touch-emote'))
+  assert.equal(await page.textContent('#touch-emote'), 'Stand to dance')
+  await layout('crouched', 390, 844)
+  await page.tap('#touch-menu')
+  await page.waitForSelector('#menu:visible')
+  await page.tap('#action')
+  await page.waitForSelector('#touch-crouch[aria-pressed=true]')
+  await layout('crouched', 568, 320)
+  assert.equal(player().crouch, 1)
+  await page.tap('#touch-crouch')
+  await wait(() => !player().crouch && !moves.at(-1).k)
+  await page.waitForSelector('#touch-stick:not([data-low])')
+  assert.equal(await page.innerText('#touch-crouch'), 'CROUCH')
+  assert(await page.isEnabled('#touch-emote'))
   for (const [w, h] of [
     [320, 568],
     [390, 780],
@@ -179,11 +199,18 @@ try {
   const view = { id: 2, x: 346, y: 125 }
   const jump = await centre(3, '#touch-jump')
   const fire = await centre(4, '#touch-fire')
+  const stance = await centre(5, '#touch-crouch')
   const startZ = player().z
   await touch('Start', stick)
   await touch('Move', steer(0, -0.4))
   await wait(() => moves.at(-1)?.k === (1 | walkBit) && player().walk && player().z < startZ)
   assert.equal(await page.getAttribute('#touch-stick', 'data-gait'), 'Walk')
+  await touch('Start', stance)
+  await touch('End', stance)
+  await wait(() => moves.at(-1)?.k === (1 | walkBit | crouchBit) && player().crouch === 1)
+  await touch('Start', stance)
+  await touch('End', stance)
+  await wait(() => moves.at(-1)?.k === (1 | walkBit) && !player().crouch)
   await touch('Start', view)
   await touch('Move', steer(0.7, -0.7), { ...view, x: view.x + 35, y: view.y + 22 })
   await wait(

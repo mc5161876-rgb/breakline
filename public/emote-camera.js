@@ -1,3 +1,4 @@
+import { eyeHeight } from './stance.js'
 import { eye, trace } from './arena.js'
 import { visibleFrom } from './utility.js'
 
@@ -41,7 +42,7 @@ export function visibleToDancer(p, others, boards) {
     return (
       target &&
       (target.x - p.x) * sin + (target.z - p.z) * cos < 0 &&
-      visibleFrom(p, eye, target.x, target.y + eye, target.z, boards)
+      visibleFrom(p, eyeHeight(p), target.x, target.y + eyeHeight(target), target.z, boards)
     )
   }
   return Array.isArray(others) ? others.filter(visible) : visible(others) ? others : null

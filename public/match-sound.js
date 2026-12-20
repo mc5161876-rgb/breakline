@@ -5,7 +5,8 @@ import { swingStyle } from './blade-pass.js'
 import { createSound } from './sound.js'
 import { cycleTicks, equipped, spasCycleTicks, spasShellTicks } from './duel.js'
 import { maps } from './maps.js'
-import { dt, eye, trace, validMap } from './arena.js'
+import { eyeHeight } from './stance.js'
+import { dt, trace, validMap } from './arena.js'
 import { ease } from './gait.js'
 
 const bridges = new Map(
@@ -28,7 +29,7 @@ const impactRange = { stone: 15, steel: 16, wood: 14, glass: 21, tile: 15, grave
 // point rather than hearing it at the player who created the event.
 export function playImpact(play, map, listener, material, point, at = 0) {
   if (!listener || !Object.hasOwn(impactRange, material) || !point) return
-  const ear = { ...listener, y: (listener.y ?? 0) + eye }
+  const ear = { ...listener, y: (listener.y ?? 0) + eyeHeight(listener) }
   const location = spatial(ear, point)
   const d = location.distance
   const reach = impactRange[material]
@@ -127,8 +128,7 @@ export function weaponHandling(play, p, prev, location, at = 0) {
     play('cycle', location, at)
 }
 
-export function matchSound() {
-  const sound = createSound()
+export function matchSound(sound = createSound()) {
   const hud = document.getElementById('hud')
   let activeMap
   function refreshAmbience() {
@@ -192,17 +192,20 @@ export function matchSound() {
     if (!document.hidden) playImpact(sound.play, arena, listener, material, point)
   }
   // Compare server snapshots so repeated frames and rejected inputs stay silent.
-  function update(m, old, me) {
+  function update(m, old, me, watching) {
     arena = m.map
-    listener = m.players[me]
+    // Follow the camera after a fall. Only the owner gets damage, hit
+    // markers and input-driven blade cues, even while watching a teammate.
+    const ear = !m.players[me].hp && watching != null && m.online[watching] ? watching : me
+    listener = m.players[ear]
     space = acousticSpace(m.map, listener)
     const infected = m.mode === 'infected'
     const playingMap =
       m.phase === 'live' || m.phase === 'warmup' || (infected && m.phase === 'countdown')
         ? space
         : null
-    const selected = m.appearance?.[me],
-      prior = old?.appearance?.[me]
+    const selected = m.appearance?.[ear],
+      prior = old?.appearance?.[ear]
     if (
       playingMap &&
       (playingMap !== activeMap ||
@@ -237,7 +240,7 @@ export function matchSound() {
       const location = {
         space,
         style: p.sidearm ? 'Cove' : appearance?.style,
-        ...(local ? {} : spatial(listener, p)),
+        ...(i === ear ? {} : spatial(listener, p)),
       }
       movement(i, p, prev, location, m.map)
       if (p.shot !== prev.shot) {
@@ -278,7 +281,7 @@ export function matchSound() {
         m.players.some((p, i) => !p.hp && old.players[i].hp))
     ) {
       if (m.phase === 'live' && old.phase !== 'live') sound.play('start')
-      roundEndSound(sound, m, old, me, space)
+      roundEndSound(sound, m, old, me, space, listener)
     }
   }
   return {

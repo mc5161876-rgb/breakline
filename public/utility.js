@@ -1,3 +1,4 @@
+import { eyeHeight } from './stance.js'
 import { direction, dt, eye, trace } from './arena.js'
 import { maps } from './maps.js'
 
@@ -45,7 +46,7 @@ export function throwUtility(game, seat, kind) {
     kind,
     map: game.map,
     x: p.x,
-    y: p.y + eye - 0.23,
+    y: p.y + eyeHeight(p) - 0.23,
     z: p.z,
     velocity: [10.7 * x, 4 + 10.7 * y, 10.7 * z],
     age: 0,
@@ -56,7 +57,7 @@ export function throwUtility(game, seat, kind) {
 // Record the view at the instant of the pulse. Both clients see the same outcome
 // even when the next snapshot arrives after one player has already turned.
 function exposure(e, p, boards) {
-  const y = p.y + eye
+  const y = p.y + eyeHeight(p)
   const dx = e.x - p.x,
     dy = e.y - y,
     dz = e.z - p.z

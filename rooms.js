@@ -1,4 +1,5 @@
 import { broadcast, snapshotClient } from './snapshot.js'
+import { TeamPractice } from './team-practice.js'
 import { Hunt, validSeries } from './hunt.js'
 import { validGoal } from './game.js'
 import { GodDuel } from './god-bot.js'
@@ -65,7 +66,9 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
     if (!room.seats.some((s) => writable(s?.ws))) return
     // Every recipient gets the same snapshot. Keep tokens and browser keys
     // on the server and serialize the state only once even in an 8-seat game.
-    const online = room.seats.map((s, i) => !!s?.ws || (room.solo && i % 2 === 1))
+    const online = room.seats.map(
+      (s, i) => !!s?.ws || (room.solo && (room.game instanceof TeamPractice ? i > 0 : i % 2 === 1)),
+    )
     const reserved = room.seats.map((s) => !!s && !s.ws)
     const frame = JSON.stringify({ type: 'state', online, reserved, ...room.game.state() })
     broadcast(room, frame, writable)
@@ -185,23 +188,35 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
       if (!resumeHost && m.type === 'create') {
         const id = key()
         const challenge = m.challenge === true
-        const training = m.hunt === 'hunt' || m.hunt === 'sweep'
+        const team = m.hunt === 'team'
+        const training = team || m.hunt === 'hunt' || m.hunt === 'sweep'
+        if (team && m.mode != null && m.mode !== 'elimination') return reject('Invalid drill')
+        if (team && m.difficulty != null && !['easy', 'normal', 'hard'].includes(m.difficulty))
+          return reject('Invalid difficulty')
         if (m.hunt != null && (!training || challenge)) return reject('Invalid drill')
         if (training && m.series !== undefined && !validSeries(m.series))
           return reject('Invalid series')
         if (!training && !challenge && m.goal !== undefined && !validGoal(m.goal))
           return reject('Invalid goal')
-        const size = training ? 4 : challenge || m.teamSize === undefined ? 1 : m.teamSize
+        const size = team
+          ? m.teamSize
+          : training
+            ? 4
+            : challenge || m.teamSize === undefined
+              ? 1
+              : m.teamSize
         if (!validTeamSize(size, m.mode)) return reject('Invalid team size')
         room = {
           id,
           solo: challenge || training,
           seats: Array(2 * size).fill(null),
-          game: training
-            ? new Hunt(m.map, m.hunt, m.difficulty, m.series)
-            : challenge
-              ? new GodDuel(m.map)
-              : new Game(m.map, size, m.mode, m.goal),
+          game: team
+            ? new TeamPractice(m.map, size, m.difficulty, m.series)
+            : training
+              ? new Hunt(m.map, m.hunt, m.difficulty, m.series)
+              : challenge
+                ? new GodDuel(m.map)
+                : new Game(m.map, size, m.mode, m.goal),
         }
         all.set(id, room)
       } else if (m.type === 'join') {

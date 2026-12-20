@@ -37,7 +37,13 @@ try {
       $('look'),
       'Ballista  /  Bolt action  ·  X Silencer off',
       ['1 Primary', '2 Glock', 'Mouse 5 Butterfly', 'Page down Switchclaw', 'G Griddy', 'N Emotes'],
-      ['R Reload', 'Right click / Z 3× zoom', 'I Inspect', 'B Loadout'],
+      [
+        'R Reload',
+        'Right click / Z 3× zoom',
+        'I Inspect',
+        'B Loadout',
+        'Left Shift Hold to crouch',
+      ],
     )
     draw({ hp: 100, armor: 200 }, { damage: 100 })
     $('bar').style.setProperty('--life', '100%')

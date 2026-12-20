@@ -21,7 +21,8 @@ import { bindMenu } from './bind-menu.js'
 import { makeScene, loadCenter } from './scene.js'
 import { scopeView, magnification } from './focus.js'
 import { preferences } from './preferences.js'
-import { eye, dt, validMap } from './arena.js'
+import { crouchBit, eyeHeight } from './stance.js'
+import { dt, validMap } from './arena.js'
 import {
   cycleTicks,
   spasCycleTicks,
@@ -49,6 +50,8 @@ import { cosmetics, cosmeticsKey, readCosmetics, applyCosmetics } from './cosmet
 import { finaleSeconds } from './finale.js'
 import { matchCast, finaleUI } from './finale-ui.js'
 import { installPlayerNames } from './player-names.js'
+import { matchScores } from './scoreboard.js'
+import { eliminationFeed } from './elimination-feed.js'
 import { bladeInput } from './blade-input.js'
 import { bladeCue } from './blade-catalog.js'
 import { characterPreview } from './watch.js'
@@ -287,6 +290,9 @@ let viewRecoil = 0,
   rivalKickAt = -500
 let keys = 0,
   pressed = 0,
+  crouchToggled = false,
+  shownCrouch,
+  shownLow,
   emotePressed = null,
   swingPressed = false,
   quickStrike = null,
@@ -313,6 +319,8 @@ const send = (m) => {
   if (socket?.readyState === 1) socket.send(JSON.stringify(m))
 }
 const playerNames = installPlayerNames(send)
+const scores = matchScores(world)
+const eliminations = eliminationFeed($('eliminations'))
 const flags = flagUI(send, display)
 const outbreak = infectionLobby(query, send, display)
 const infection = infectionHUD()
@@ -335,10 +343,10 @@ const trainer = training({
     dirty = true
     display()
   },
-  launchBots(map, hunt, difficulty, series) {
+  launchBots(map, hunt, difficulty, series, size) {
     if (room || state || socket || picking) return
     setMap(map)
-    huntRequested = { hunt, difficulty, series }
+    huntRequested = { hunt, difficulty, series, ...(hunt === 'team' && { teamSize: size }) }
     connect(true)
   },
 })
@@ -348,6 +356,7 @@ $('training').onclick = () => {
 // A flag duel, like a team game, needs independent fall animations while
 // the clock and any surviving players continue moving.
 const independentLives = (s) => s?.teamSize > 1 || respawns(s)
+const eliminated = (s) => independentLives(s) && !s.players[me].hp
 const text = (id, v) => {
   if ($(id).textContent !== String(v)) $(id).textContent = v
 }
@@ -359,30 +368,48 @@ const melee = bladeInput((now) => {
 })
 // A start can still be in flight when the player moves, fires or exits.
 const emoteSent = () => state?.players[me]?.emote || pending.some((cmd) => isEmote(cmd.emote))
-const clear = () => {
-  melee.cancel()
-  endQuickStrike()
+const low = (p) => p?.crouch >= 0.5
+const heldCrouch = () => controls.slots('holdCrouch').find((code) => held.has(code))
+const crouchInput = () => (crouchToggled ? 'toggle' : keys & crouchBit ? heldCrouch() : null)
+function releaseControls(keepStance = false) {
   touch.reset()
-  sound.cancelInspect()
-  scope.close(true)
-  held.clear()
-  mouseButtons.clear()
+  // A deliberate pause keeps cover. Keyup still releases a physical hold
+  // in the menu, and a window blur forgets all physical inputs.
+  for (const code of held)
+    if (!keepStance || controls.action(code) !== 'holdCrouch') held.delete(code)
+  for (const [button, code] of mouseButtons) if (!held.has(code)) mouseButtons.delete(button)
   cursorOrigin()
   secondaryAt = -Infinity
-  keys = pressed = 0
+  keys = keepStance && heldCrouch() ? crouchBit : 0
+  pressed = 0
   arrows.clear()
+}
+const clear = (keepStance = false) => {
+  melee.cancel()
+  endQuickStrike()
+  releaseControls(keepStance)
+  sound.cancelInspect()
+  scope.close(true)
   down = tap = swingPressed = reloadPressed = throwBlade = placeInsert = false
   emotePressed = null
   // Movement ticks stop in the menu. Release held gear and any emote
   // before another tab takes focus, even if the start is still in flight.
-  if (connected && state && ((grenade && !grenade.until) || emoteSent()))
+  const crouch = !!crouchInput()
+  const sent = pending.length ? !!(pending.at(-1).k & crouchBit) : !!state?.players[me]?.crouchHeld
+  if (
+    connected &&
+    state &&
+    ((grenade && !grenade.until) ||
+      emoteSent() ||
+      (keepStance && canMove(state) && state.players[me].hp && crouch !== sent))
+  )
     send({
       type: 'move',
       emote: 'stop',
       epoch: state.epoch,
       life: state.players[me].life,
       seq: ++seq,
-      k: 0,
+      k: crouch ? crouchBit : 0,
       yaw,
       pitch,
       knife: !!scene.view?.knife,
@@ -405,6 +432,7 @@ const touch = touchControls({
   look,
   exit: returnToMenu,
   change: () => {
+    if (!touch.enabled && hint('crouch') === '—') crouchToggled = false
     if (active || camera) unlock()
     if (scene.view) showLook(false)
     display()
@@ -429,6 +457,8 @@ const dances = danceMenu({
   },
 })
 function beginEmote() {
+  // Never stand someone out of cover to start a dance.
+  if (crouchInput() || pose.crouch) return
   // An accepted cut still owns the hand until recovery. Check both
   // clocks so an in-flight command or delayed snapshot cannot hide it.
   if (state.players[me].swing || !scene.view.beginEmote(performance.now())) return
@@ -510,6 +540,7 @@ function canPreview(button) {
     state.phase === 'ready' &&
     !state.challenge &&
     !state.hunt &&
+    !state.botMatch &&
     readyAt === null &&
     !state.ready[me]
   )
@@ -665,7 +696,7 @@ function openPicker() {
     ending = null
   }
   picking = true
-  if (active && state.phase === 'warmup') clear()
+  if (active && state.phase === 'warmup') clear(true)
   if (state?.phase === 'warmup') syncUtilities()
   if (active) {
     dragMode = true
@@ -722,7 +753,7 @@ function unlock(keepVote = false) {
   active = false
   dragMode = false
   camera = null
-  clear()
+  clear(connected && !!state)
   startingKeys.clear()
   if (document.activeElement === world) world.blur()
   if (document.pointerLockElement) document.exitPointerLock()
@@ -751,6 +782,7 @@ function display() {
   const playing =
     showing || (!!s && (active || camera) && connected && !inLobby && phase !== 'paused')
   menu.hidden = playing || watch.active || replay.active || picking
+  scores.update(connected && !showing ? s : null, me, active && playing && !picking, !menu.hidden)
   $('maps').hidden = !((!state && !socket && !room && !dead) || (connected && waiting && me === 0))
   const canDance =
     scene.view && (!s || (s.players[me].hp && ['warmup', 'live'].includes(phase))) && !dead
@@ -762,7 +794,8 @@ function display() {
   const onStart = !s && !socket && !room && !dead
   const teams = s?.teamSize > 1
   const team = me % 2
-  const out = independentLives(s) && !s.players[me].hp
+  const out = eliminated(s)
+  const spectating = out && !respawns(s) && phase === 'live'
   if (s && !s.infection) teamSize = s.teamSize ?? 1
   const sizeName = teamSize + 'v' + teamSize
   const hostAlone = waiting && me === 0 && occupied(s) === 1 && !s.reserved?.some(Boolean)
@@ -800,25 +833,31 @@ function display() {
   $('aim').hidden = $('hud').hidden = !playing || picking || watch.active
   $('hud').toggleAttribute('data-final', showing)
   $('recap').hidden = !showing
-  $('hud').toggleAttribute('data-lost', !!showing && ending.report.down)
+  // A player can be eliminated before their teammates win or draw.
+  const lost = teams && !respawns(s) ? s.winner === 1 - team : ending?.report.down
+  $('hud').toggleAttribute('data-lost', !!showing && lost)
   if (showing) {
     const { title, detail, down } = ending.report
     text('outcome', title)
     text('finisher', detail)
     $('aim').hidden = down
   }
-  $('spectating').hidden = !(out && s.mode !== 'flag' && phase === 'live' && playing)
+  $('spectating').hidden = !spectating || !playing
   $('hud').toggleAttribute('data-out', !!out)
   if (out) {
     $('aim').hidden = true
     text(
       'spectating',
-      squad.watching == null ? 'Eliminated' : 'Spectating  ·  ' + tag(squad.watching),
+      squad.watching == null
+        ? 'Eliminated'
+        : 'Spectating  ·  ' +
+            tag(squad.watching) +
+            (low(s.players[squad.watching]) ? '  ·  Crouched' : ''),
     )
   }
   touch.show(
-    !$('hud').hidden && !showing && !out,
-    !!camera,
+    !$('hud').hidden && !showing && (!out || spectating),
+    !!camera || spectating,
     s?.players[me]?.emote ? null : s?.practice,
   )
   menu.classList.toggle('room', !!s || !!room)
@@ -949,7 +988,12 @@ function display() {
           (s.practice.mode === 'moving' ? ' stops the dummy.' : ' starts the dummy moving.') +
           ' Hold ' +
           hint('walk') +
-          ' to walk.'
+          ' to walk. ' +
+          (hint('crouch') !== '—'
+            ? hint('crouch') + ' toggles crouch.'
+            : hint('holdCrouch') !== '—'
+              ? 'Hold ' + hint('holdCrouch') + ' to crouch.'
+              : '')
       button = 'Resume practice'
       localText = warning || practiceSummary(s.practice.lastHit)
     }
@@ -965,6 +1009,11 @@ function display() {
       const count = occupied(s)
       const total = s.players.length
       const votes = s.ready.filter(Boolean).length
+      if (spectating) {
+        title = 'Eliminated'
+        sub = 'Your team is still playing. Follow a surviving teammate until the round ends.'
+        button = 'Watch team'
+      }
       type =
         sizeName +
         '  /  ' +
@@ -1085,6 +1134,29 @@ function display() {
         'The clock keeps running while the menu is open. Stripes show where cover blocks your shots.'
     }
   }
+  if (s?.botMatch && connected) {
+    const { difficulty } = s.botMatch
+    type = maps[mapId].name + '  /  ' + sizeName + '  /  ' + difficulty
+    $('extras').hidden = $('invite').hidden = $('arena-heading').hidden = true
+    $('leave').textContent = 'Change drill'
+    $('action').disabled = !!voted
+    localText = ''
+    if (inLobby) {
+      const final = phase === 'match'
+      title = final ? (s.winner === team ? 'Victory' : 'Defeat') : 'Team match'
+      sub = final
+        ? 'Final score  ' + s.scores[team] + ' – ' + s.scores[1 - team]
+        : 'First to ' + s.config.goal + '  ·  ' + s.config.seconds + ' seconds per round'
+      button = voted ? 'Starting…' : final ? 'Rematch' : 'Start match'
+      localText = teams
+        ? 'You’re Alpha 1. Numbered markers show your teammates.'
+        : 'One life each. Eliminate the bot to win the round.'
+    } else if (!spectating) {
+      title = phase === 'countdown' ? 'Get ready' : 'Team match'
+      sub = 'First to ' + s.config.goal + '. The clock keeps running in the menu.'
+      button = 'Resume'
+    }
+  }
   if (s?.hunt && connected) {
     const report = setReport(s, huntReport(s))
     type = maps[mapId].name + '   /   ' + report.name
@@ -1143,7 +1215,9 @@ function display() {
         ? side(1 - team) + ' · ' + alive(s, 1 - team)
         : s.challenge
           ? 'God Bot'
-          : 'Rival',
+          : s.botMatch
+            ? 'Bot'
+            : 'Rival',
   )
   text('mine', practice ? practice.hits : s.scores[team])
   text('theirs', practice ? practice.downs : s.scores[1 - team])
@@ -1180,7 +1254,8 @@ function display() {
           hint('target') +
           ' ' +
           (practice.mode === 'moving' ? 'Stop' : 'Move')
-        : !touch.enabled &&
+        : !out &&
+            !touch.enabled &&
             dragMode &&
             !freeCursor.checked &&
             !clickToLook &&
@@ -1270,6 +1345,7 @@ function protectMatch(s) {
     !!s &&
     !s.challenge &&
     !s.hunt &&
+    !s.botMatch &&
     !s.practice &&
     ['countdown', 'live', 'result', 'paused'].includes(s.phase)
   if (guardingMatch === needed) return
@@ -1294,13 +1370,13 @@ function home() {
   clearTimeout(retry)
   send({ type: 'leave' })
   socket?.close()
-  if (state?.hunt)
+  if (state?.hunt || state?.botMatch)
     return location.replace(
       location.pathname +
         '?map=' +
         mapId +
         '&training=' +
-        state.hunt.mode +
+        (state.hunt?.mode ?? 'team') +
         (freeCursor.checked ? '&free' : ''),
     )
   if (state?.challenge || state?.practice)
@@ -1419,7 +1495,7 @@ function update(m, firstSnapshot) {
     (firstSnapshot && m.protocol !== protocol) ||
     !validMap(m.map) ||
     (challengeRequested && !m.challenge) ||
-    (huntRequested && !m.hunt)
+    (huntRequested && (huntRequested.hunt === 'team' ? !m.botMatch : !m.hunt))
   ) {
     dead = true
     warning = 'Older server'
@@ -1435,6 +1511,19 @@ function update(m, firstSnapshot) {
     arrived = performance.now()
   const watching = squad.watching
   const newLife = respawns(m) && old?.epoch === m.epoch && old.players[me].life !== p.life
+  if (m.epoch !== old?.epoch || newLife || (!p.hp && old?.players[me].hp)) {
+    // Never carry cover into a new spawn. A reconnected seat can still be
+    // crouched, but only latch it if the player has a way to stand.
+    crouchToggled = !!(
+      firstSnapshot &&
+      p.hp &&
+      p.crouchHeld &&
+      (touch.enabled || hint('crouch') !== '—')
+    )
+    keys &= ~crouchBit
+    pressed &= ~crouchBit
+    for (const code of controls.slots('holdCrouch')) held.delete(code)
+  }
   // Hand the screen back to the match before deciding whether to show a
   // kill, a team spectator or the next picker. Never save the hovered move
   // or request pointer lock without a fresh user gesture.
@@ -1449,7 +1538,8 @@ function update(m, firstSnapshot) {
   if (!p.hp || newLife || old?.phase !== m.phase || old?.epoch !== m.epoch) emotePressed = null
   if (independentLives(m)) squad.observe(m, me, arrived, firstSnapshot, yaw, pitch)
   replay.observe(m)
-  sound.update(m, firstSnapshot ? null : old, me)
+  eliminations(m, firstSnapshot ? null : old, me)
+  sound.update(m, firstSnapshot ? null : old, me, independentLives(m) ? squad.watching : null)
   if (m.practice?.target.hp === 0) {
     if (!dummyFall || firstSnapshot)
       dummyFall = {
@@ -1583,7 +1673,13 @@ function update(m, firstSnapshot) {
   received = performance.now()
   if (!independentLives(m)) remote.observe(m, me, arrived, firstSnapshot)
   if (!p.hp && independentLives(m)) {
-    if (respawns(m) && (firstSnapshot || old?.players[me].hp || newLife)) {
+    if (firstSnapshot || old?.players[me].hp || newLife) {
+      // An eliminated player watches a teammate. No held or buffered
+      // controls from this life should reach the next round.
+      if (!respawns(m)) {
+        releaseControls()
+        quickStrike = null
+      }
       clearTrigger()
       cancelUtility()
       sound.cancelInspect()
@@ -1595,6 +1691,7 @@ function update(m, firstSnapshot) {
   }
   state = m
   playerNames.update(m, me)
+  scores.refresh(m, me)
   if (scene.view && m.infection) {
     const changed = old?.epoch !== m.epoch || old?.players[me]?.infected !== p.infected
     if (changed || newLife || firstSnapshot) {
@@ -1623,7 +1720,7 @@ function update(m, firstSnapshot) {
       utilityChanged()
     }
   }
-  if (huntRequested && m.hunt && !old) {
+  if (huntRequested && (m.hunt || m.botMatch) && !old) {
     huntRequested = null
     if (m.phase === 'ready') enter()
   }
@@ -1707,6 +1804,7 @@ function update(m, firstSnapshot) {
     old?.scores[1] !== m.scores[1] ||
     (m.teamSize > 1 &&
       (watching !== squad.watching ||
+        (watching != null && low(old.players[watching]) !== low(m.players[watching])) ||
         m.players.some((v, i) => !!v.hp !== !!old?.players[i]?.hp))) ||
     old?.ready.join() !== m.ready.join() ||
     m.next.grenades !== old?.next.grenades ||
@@ -1764,7 +1862,9 @@ document.addEventListener('pointerlockchange', () => {
     if (!active || picking || freeCursor.checked || clickToLook) return document.exitPointerLock()
     dragMode = false
   } else if (active && !dragMode) {
-    unlock()
+    // Some browsers release capture on Escape before forwarding the key.
+    if (scores.release()) dragMode = clickToLook = true
+    else unlock()
   }
   display()
 })
@@ -1864,7 +1964,8 @@ $('restore-room').onclick = () => {
   text('hint', 'Default rules selected. Choose Apply rules to save.')
 }
 function roomSettings() {
-  if (!state || state.challenge || state.infection || !connected) return
+  if (!state || state.challenge || state.botMatch || state.hunt || state.infection || !connected)
+    return
   unlock(true)
   display()
   const minimum = state.phase === 'match' ? 1 : 1 + Math.max(...state.scores)
@@ -1996,6 +2097,8 @@ function showLook(sync = true) {
   const dancing = isEmote(state?.players[me]?.emote)
   const currentEmote = dancing ? emotes[state.players[me].emote] : dances.selected
   const canEmote = state?.phase === 'warmup' || state?.phase === 'live'
+  shownCrouch = crouchInput()
+  shownLow = low(pose)
   // The extra rows below the clock would cover the dancer on short screens.
   $('input-help').hidden = dancing
   $('notice').hidden = dancing && !state?.hunt
@@ -2016,6 +2119,7 @@ function showLook(sync = true) {
       grenade,
       !!state?.players[me]?.infected,
       canEmote && { name: currentEmote.name, active: dancing },
+      { crouch: !!shownCrouch, low: shownLow },
     )
   const heading = knife
     ? world.dataset.look + '   /   +' + state.config.knifeBoost + '% run speed'
@@ -2042,12 +2146,28 @@ function showLook(sync = true) {
   // stable when drawing either blade, including custom key assignments.
   const tools = [hint('primary') + ' Primary', hint('handgun') + ' Glock']
   if (!state?.infection) tools.push(hint('knife') + ' ' + blade, hint('karambit') + ' ' + ring)
-  const emoteKeys = []
-  if (canEmote && hint('emote') !== '—') {
+  const emoteKeys = shownLow ? ['Crouched'] : []
+  if (shownCrouch) {
+    const stand =
+      shownCrouch === 'toggle' ? hint('crouch') + ' Stand' : 'Release ' + label(shownCrouch)
+    emoteKeys.push(stand + (canEmote && !grenade ? ' to emote' : ''))
+  } else if (canEmote && hint('emote') !== '—') {
     emoteKeys.push(hint('emote') + ' ' + currentEmote.name)
     if (hint('emoteMenu') !== '—') emoteKeys.push(hint('emoteMenu') + ' Emotes')
   }
-  const emoteHint = emoteKeys.length ? '  ·  ' + emoteKeys.join('  ·  ') : ''
+  const stanceKey = shownCrouch
+    ? ''
+    : hint('crouch') !== '—'
+      ? hint('crouch') + ' Crouch'
+      : hint('holdCrouch') !== '—'
+        ? hint('holdCrouch') + ' Hold to crouch'
+        : hint('bindings') !== '—'
+          ? hint('bindings') + ' Bind crouch'
+          : ''
+  const emoteHint = [stanceKey, ...emoteKeys]
+    .filter(Boolean)
+    .map((key) => '  ·  ' + key)
+    .join('')
   if (dancing) {
     text('look', currentEmote.name + '\n' + hint('emote') + ' Stop  ·  Look to steer')
   } else if (state?.players[me]?.infected) {
@@ -2095,7 +2215,12 @@ function showLook(sync = true) {
         '   ·   ' +
         hint('swap') +
         ' Cancel'
-    gearHints($('look'), name + '   /   Grenade\n' + prompt, tools)
+    gearHints(
+      $('look'),
+      name + '   /   Grenade\n' + prompt,
+      tools,
+      stanceKey ? [stanceKey] : emoteKeys,
+    )
   } else {
     const actions = knife
       ? [hint('swap') + ' ' + gearName(style), hint('fire') + ' Swing']
@@ -2103,6 +2228,7 @@ function showLook(sync = true) {
     if (!knife && !sidearm && isSniper(style)) actions.push(controls.hints('zoom') + ' 3× zoom')
     actions.push(hint('inspect') + ' Inspect')
     if (canChoose()) actions.push(hint('loadout') + ' Loadout')
+    if (stanceKey) actions.push(stanceKey)
     gearHints($('look'), heading, [...tools, ...emoteKeys], actions)
   }
   $('look').hidden = false
@@ -2116,6 +2242,9 @@ function lookKeys() {
   return ['lookLeft', 'lookUp', 'lookDown', 'lookRight'].map(hint).join(' ')
 }
 function refreshHints() {
+  // Unbinding the last toggle must never strand the player in a crouch.
+  if (!touch.enabled && hint('crouch') === '—') crouchToggled = false
+  if (keys & crouchBit) releaseControls(true)
   text('move-keys', moveKeys())
   text('feedback-key', hint('feedback'))
   text('note', 'Feedback  ' + hint('feedback'))
@@ -2163,7 +2292,15 @@ function primary(repeat = false) {
   down = tap = true
 }
 
-const keyBits = { forward: 1, back: 2, left: 4, right: 8, jump: 16, walk: walkBit }
+const keyBits = {
+  forward: 1,
+  back: 2,
+  left: 4,
+  right: 8,
+  jump: 16,
+  walk: walkBit,
+  holdCrouch: crouchBit,
+}
 const direction = (id) => (keyBits[id] && id !== 'jump') || id?.startsWith('look')
 const menus = { crosshair: 'settings', sensitivity: 'mouse', bindings: 'bindings' }
 
@@ -2176,9 +2313,9 @@ function press(code, id = controls.action(code)) {
   if (!state || !connected) return
   if (id === 'feedback') return show('feedback')
   if (!active && !camera) return
-  if (respawns(state) && !state.players[me].hp) {
+  if (eliminated(state)) {
     // Track held movement, never a buffered shot, throw, jump or look delta.
-    if (active && keyBits[id] && id !== 'jump') {
+    if (respawns(state) && active && keyBits[id] && id !== 'jump' && id !== 'holdCrouch') {
       held.add(code)
       keys |= keyBits[id]
     }
@@ -2209,6 +2346,11 @@ function press(code, id = controls.action(code)) {
     (isEmote(emotePressed) || emoteSent())
   )
     emotePressed = 'stop'
+  if (id === 'crouch') {
+    if (active && state.players[me].hp && (canMove(state) || state.phase === 'countdown'))
+      crouchToggled = !crouchToggled
+    return
+  }
   if (
     active &&
     id === 'melee' &&
@@ -2318,6 +2460,7 @@ function release(code, id = controls.action(code)) {
 
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return
+  if (scores.keydown(e)) return
   if (replay.active) return replay.keydown(e)
   if (ending?.show && state.phase === 'match') {
     if (e.key === 'Escape' || e.key === 'Enter') {
@@ -2411,7 +2554,7 @@ addEventListener('blur', () => {
   clear()
 })
 function look(dx, dy) {
-  if (respawns(state) && !state.players[me].hp) return
+  if (eliminated(state)) return
   if (picking || !active || !['warmup', 'live', 'countdown'].includes(state.phase)) return
   const next = prefs.look(yaw, pitch, dx / scope.zoom, dy / scope.zoom)
   yaw = next.yaw
@@ -2474,14 +2617,23 @@ addEventListener('mouseup', (e) => {
   if (code === 'Mouse2') secondaryAt = performance.now()
   release(code)
 })
-// Capture ends on mouse-down. The release can land on the dialog beneath
-// it, where a side button would otherwise navigate away from the game.
-for (const type of ['mouseup', 'auxclick']) {
+// Capture can end on mouse-down, or Escape can open Menu before release.
+// Consume both release events for an in-game press without taking over
+// ordinary browser navigation that starts in the menu.
+const gameSides = new Set()
+for (const type of ['mousedown', 'mouseup', 'auxclick']) {
   addEventListener(
     type,
     (e) => {
-      if (e.button >= 3 && (active || camera || document.querySelector('dialog[open]')))
-        e.preventDefault()
+      if (e.button < 3) return
+      const playing = active || camera || document.querySelector('dialog[open]')
+      if (type === 'mousedown') {
+        if (playing) gameSides.add(e.button)
+        else gameSides.delete(e.button)
+      } else {
+        if (playing || gameSides.has(e.button)) e.preventDefault()
+        if (type === 'auxclick') gameSides.delete(e.button)
+      }
     },
     true,
   )
@@ -2515,7 +2667,7 @@ addEventListener(
     if (!action) return
     if (picking && action !== 'suppressor') return
     e.preventDefault()
-    if (['nextSlot', 'prevSlot', 'suppressor', 'emote'].includes(action)) {
+    if (['nextSlot', 'prevSlot', 'suppressor', 'emote', 'crouch'].includes(action)) {
       const gap = e.timeStamp - wheelAt
       if (gap > 120 || code !== wheelDir) wheelFine = e.deltaMode === 0 && Math.abs(e.deltaY) < 40
       const drift = code === wheelDir && (gap < 28 || (wheelFine && gap < 120))
@@ -2684,7 +2836,7 @@ function frame(now) {
       seq: ++seq,
       yaw,
       pitch,
-      k: keys | pressed,
+      k: keys | pressed | (crouchToggled ? crouchBit : 0),
       knife,
       sidearm: !grenade && !!scene.view?.sidearm,
       scoped: scope.active && scope.zoom === magnification,
@@ -2711,10 +2863,12 @@ function frame(now) {
     pending.push(cmd)
     if (pending.length > 24) pending.shift()
     pose.yaw = cmd.yaw
-    previousStep = { x: pose.x, y: pose.y, z: pose.z }
+    previousStep = { x: pose.x, y: pose.y, z: pose.z, crouch: pose.crouch }
     pose.pitch = cmd.pitch
     stepPlayer(pose, cmd.k, state.config, cmd.knife, state.boards, cmd)
   }
+  if (scene.view && active && (shownCrouch !== crouchInput() || shownLow !== low(pose)))
+    showLook(false)
   let rival = null
   if (!independentLives(state) && (state.online[1 - me] || (state.practice && !camera))) {
     rival = state.practice
@@ -2758,7 +2912,7 @@ function frame(now) {
     emote: dancing ? pose.emote : undefined,
     emoteTick: dancing ? Math.max(0, pose.emoteTick - 1 + budget / dt) : undefined,
     x: position.x,
-    y: position.y + eye,
+    y: position.y + eyeHeight(position),
     z: position.z,
     zoom: scope.zoom,
     yaw: yaw + (grenade ? 0 : viewRecoilYaw),

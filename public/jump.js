@@ -10,7 +10,10 @@ export function viewPosition(previous, player, fraction) {
   // A reset or a large server correction is not a path through the map.
   if (dx * dx + dy * dy + dz * dz > 0.32 ** 2) return player
   const t = Math.max(0, Math.min(1, fraction))
-  return { x: previous.x + dx * t, y: previous.y + dy * t, z: previous.z + dz * t }
+  const position = { x: previous.x + dx * t, y: previous.y + dy * t, z: previous.z + dz * t }
+  if (previous.crouch || player.crouch)
+    position.crouch = (previous.crouch ?? 0) * (1 - t) + (player.crouch ?? 0) * t
+  return position
 }
 
 // Right and left endpoints may alias the output, so read both before
@@ -29,6 +32,7 @@ const motionFields = [
   'vz',
   'air',
   'clearance',
+  'crouch',
   'landingLoad',
   'emoteTick',
 ]

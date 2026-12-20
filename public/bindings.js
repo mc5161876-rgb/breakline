@@ -18,6 +18,8 @@ export const groups = {
     ['right', 'Strafe right', 'KeyD'],
     ['jump', 'Jump', 'Space'],
     ['walk', 'Hold to walk', 'ShiftLeft', 'ShiftRight'],
+    ['crouch', 'Toggle crouch', 'KeyE'],
+    ['holdCrouch', 'Hold to crouch', null],
     ['lookUp', 'Look up', 'ArrowUp'],
     ['lookDown', 'Look down', 'ArrowDown'],
     ['lookLeft', 'Look left', 'ArrowLeft'],
@@ -117,7 +119,7 @@ function load() {
     }
     if (Array.isArray(data?.primary)) {
       const used = new Set(Object.values(data).flat())
-      for (const id of ['walk', 'melee', 'emote', 'emoteMenu'])
+      for (const id of ['walk', 'melee', 'emote', 'emoteMenu', 'crouch', 'holdCrouch'])
         if (!Object.hasOwn(data, id))
           data[id] = result[id].map((key) => (used.has(key) ? null : key))
     }

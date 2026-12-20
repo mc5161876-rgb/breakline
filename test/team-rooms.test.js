@@ -307,3 +307,71 @@ test(
     assert.deepEqual(empty.appearance, [null, null])
   },
 )
+
+test(
+  'solo team drills reserve the entire roster for one player and their configured bots',
+  network,
+  async (t) => {
+    const open = await lobby(t)
+    const drill = {
+      type: 'create',
+      hunt: 'team',
+      map: 'oilrig',
+      series: 3,
+      difficulty: 'normal',
+      teamSize: 2,
+    }
+    for (const [invalid, reason] of [
+      [{ mode: 'infected' }, 'Invalid drill'],
+      [{ mode: 'flag', map: 'flare' }, 'Invalid drill'],
+      [{ challenge: true }, 'Invalid drill'],
+      [{ difficulty: 'expert' }, 'Invalid difficulty'],
+      [{ difficulty: {} }, 'Invalid difficulty'],
+      [{ series: 4 }, 'Invalid series'],
+      [{ teamSize: undefined }, 'Invalid team size'],
+      [{ teamSize: 2.5 }, 'Invalid team size'],
+      [{ teamSize: 6 }, 'Invalid team size'],
+      [{ teamSize: '2' }, 'Invalid team size'],
+    ])
+      assert.equal((await open({ ...drill, ...invalid })).reason, reason)
+    for (const size of [1, 2, 3, 4]) {
+      const host = await open({ ...drill, teamSize: size })
+      assert.equal(host.i, 0)
+      const s = await host.state()
+      assert.equal(s.map, 'oilrig')
+      assert.equal(s.phase, 'ready')
+      assert.deepEqual(s.botMatch, { difficulty: 'normal', series: 3 })
+      assert.equal(s.mode, 'elimination')
+      assert.equal(s.teamSize, size)
+      assert.equal(s.scoreboard.length, size * 2)
+      assert.deepEqual(s.online, Array(size * 2).fill(true))
+      assert.deepEqual(s.reserved, Array(size * 2).fill(false))
+      assert.deepEqual(s.ready, [false, ...Array(size * 2 - 1).fill(true)])
+      assert.equal((await open(host.join)).reason, 'Room full')
+      assert.equal((await open(host.join, host.cookie)).reason, 'Room full')
+      assert.equal((await open(host.resume)).reason, 'Seat busy')
+      host.send({ type: 'map', map: 'flare', epoch: s.epoch })
+      host.send({ type: 'mode', mode: 'infected', epoch: s.epoch })
+      host.send({ type: 'teamSize', teamSize: size === 4 ? 1 : 4 })
+      host.send({ type: 'settings', values: { goal: 1, grenades: true, seconds: 30 } })
+      host.send({ type: 'ready', epoch: s.epoch })
+      const playing = await host.state((m) => m.phase === 'countdown')
+      assert.equal(playing.mode, 'elimination')
+      assert.equal(playing.teamSize, size)
+      assert.equal(playing.map, 'oilrig')
+      assert.equal(playing.config.goal, 2)
+      assert.equal(playing.config.seconds, 75)
+      assert.equal(playing.config.grenades, false)
+      await host.close()
+      assert.equal((await open(host.join)).reason, 'Room full')
+      const again = await open(host.resume)
+      assert.equal(again.i, 0)
+      const restored = await again.state()
+      assert.equal(restored.phase, 'ready')
+      assert.deepEqual(restored.botMatch, s.botMatch)
+      assert.deepEqual(restored.names, s.names)
+      await again.leave()
+      assert.equal((await open(host.resume)).reason, 'Room expired')
+    }
+  },
+)

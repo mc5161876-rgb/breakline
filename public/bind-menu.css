@@ -275,3 +275,29 @@
     font-size: 11px;
   }
 }
+/* Leave only the bindings list scrollable in landscape split views. */
+@media (max-height: 395px) {
+  #bind-panel {
+    padding: 8px 11px;
+  }
+  #bind-panel .eyebrow,
+  #bind-panel > p {
+    display: none;
+  }
+  #bind-panel h2 {
+    margin: 0;
+    font-size: 25px;
+  }
+  #bind-panel header {
+    margin-bottom: 5px;
+  }
+  #bind-panel .bind-head {
+    padding-block: 5px;
+  }
+  #bind-panel footer {
+    padding-top: 4px;
+  }
+  #bind-panel [data-bind-save] {
+    margin-bottom: 4px;
+  }
+}

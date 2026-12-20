@@ -108,6 +108,7 @@ maps.vault.boards = vaultBoards
 for (const map of Object.values(maps)) {
   if (map.panels?.length) map.boards = panelBoards(map.panels)
   map.stairs = map.boxes.filter((b) => b.step)
+  map.crates = map.boxes.filter((b) => b.material === 'pale')
   if (map.panels) map.obstacles = map.boxes.concat(map.boards)
 }
 

@@ -59,23 +59,33 @@ test('only game preferences sync, and switching accounts preserves the original 
   assert.deepEqual(snapshot(), guest)
 })
 
-test('pre-emote profiles and guest backups preserve custom bindings and only use free shortcut keys', (t) => {
+test('older profiles and guest backups preserve custom bindings and only use free shortcut keys', (t) => {
   const s = storage(t)
   bindings().reset()
   const prior = JSON.parse(s.getItem(bindKey))
   delete prior.emote
   delete prior.emoteMenu
+  delete prior.crouch
+  delete prior.holdCrouch
+  prior.forward[0] = 'KeyE'
   prior.inspect[0] = 'KeyN'
   prior.inspect[1] = 'KeyG'
   s.setItem(bindKey, JSON.stringify(prior))
-  const earlier = { ...prior, inspect: ['KeyH', null] }
+  const earlier = { ...prior, inspect: ['KeyH', null], forward: ['KeyW', null] }
   delete earlier.melee
   activate('older', { [bindKey]: JSON.stringify(earlier) })
   assert.equal(bindings().action('KeyH'), 'inspect')
   assert.equal(bindings().action('KeyG'), 'emote')
   assert.equal(bindings().action('KeyN'), 'emoteMenu')
   assert.equal(bindings().action('KeyV'), 'melee')
+  assert.equal(bindings().action('KeyE'), 'crouch')
+  assert.deepEqual(bindings().slots('holdCrouch'), [null, null])
   restoreGuest()
+  assert.equal(bindings().action('KeyE'), 'forward')
+  assert.deepEqual(bindings().slots('crouch'), [null, null])
+  assert(bindings().assign('holdCrouch', 1, 'Mouse3'))
+  assert.equal(bindings().action('Mouse3'), 'holdCrouch')
+  assert(!validateSettings({ [bindKey]: JSON.stringify({ ...prior, crouch: ['KeyE', null] }) }))
   assert.equal(bindings().action('KeyG'), 'inspect')
   assert.deepEqual(bindings().slots('emote'), [null, null])
   assert.equal(bindings().action('KeyN'), 'inspect')

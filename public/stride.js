@@ -32,7 +32,8 @@ export function rigLeg(T, body, side) {
   const center = new T.Vector3(),
     axis = new T.Vector3()
   const level = new T.Quaternion()
-  let last,
+  let prevBrace = 0,
+    last,
     before,
     locked,
     lockX,
@@ -44,12 +45,25 @@ export function rigLeg(T, body, side) {
     const cos = Math.cos(yaw),
       sin = Math.sin(yaw)
     const dt = now - last
+    // At rest brace on the right toe and left sole. During takeoff release
+    // with the tuck. On grades use a two-foot squat so both soles match the ramp.
+    const low = p.crouch || 0
+    const transfer = !p.slope ? low * (1 - p.tuck) : 0
+    const brace = side > 0 ? transfer * (1 - ease(0.23, 1.31, p.speed)) : 0
+    const leadSupport = side < 0 ? transfer * (1 - ease(0.94, 1.43, p.speed)) : 0
+    const home =
+      leadSupport && p.speed > 0.04 && p.speed >= Math.hypot(actor.vx || 0, actor.vz || 0)
+        ? ease(0.26, 0.035, p.speed)
+        : 0
+    const release = brace > 0.018 || prevBrace > 0.018
+    prevBrace = brace
     const follow =
+      !release &&
       !p.dance &&
       dt >= 0 &&
       (dt <= 115 || wasStill) &&
       p.phase >= before &&
-      p.phase - before < 1.85 &&
+      (p.phase - before < 1.85 || (wasStill && leadSupport > 0.75)) &&
       !actor.preview &&
       Math.hypot(rootX - lockX, rootZ - lockZ) < 1.1
     const seconds = Math.min(0.055, wasStill ? 1 / 60 : dt / 1000)
@@ -63,9 +77,12 @@ export function rigLeg(T, body, side) {
     // Narrow the running stance. A sideways step keeps its two tracks
     // offset in depth, so the returning shoe passes the supporting leg.
     const sideTravel = Math.abs(across)
-    const ankleX = side * (0.121 + 0.043 * sideTravel) + across * offset
-    const ankleZ = -offset * forward + side * (0.02 + 0.104 * sideTravel)
-    const rock = side * 0.01 * amount * Math.sin(p.phase + 0.32)
+    const ankleX = side * (0.121 + 0.043 * sideTravel + 0.057 * low) + across * offset
+    const ankleZ = -offset * forward + side * (0.02 + 0.104 * sideTravel + 0.014 * low)
+    // Shift the rear hip to keep the kneecap just above ground on both
+    // exported thigh lengths, including while the player looks up and down.
+    const rearTilt = brace * Math.max(-0.07, Math.min(0.07, (hip.y - 0.409) * low - p.dip))
+    const rock = side * 0.01 * amount * Math.sin(p.phase + 0.32) - rearTilt
     thigh.position.copy(hip)
     thigh.position.z -= side * 0.111 * pivot
     thigh.position.y += rock
@@ -75,11 +92,15 @@ export function rigLeg(T, body, side) {
     const lead = Math.cos(p.phase) * p.weight
     const split = (0.024 + side * (0.071 + 0.12 * lead)) * tuck
     let z = (hip.z + heel.z) * (1 - amount) + ankleZ * amount + split
+    if (brace) {
+      x += (hip.x + heel.x - x) * brace
+      z += ((rig ? 0.391 : 0.365) - z) * brace
+    }
 
     // Keep the support foot at its world contact as velocity and facing
     // change. A short weight transfer releases the foot back to rest.
     const supportWeight = side * Math.sin(p.phase) >= 0 ? 1 - p.run : 0
-    const levelOfContact = height * amount
+    const levelOfContact = height * amount * (1 - 0.43 * low) * (1 - leadSupport)
     let recovery = 0
     if (follow && grounded && p.speed > 0.04) {
       const dx = lockX - rootX,
@@ -90,25 +111,38 @@ export function rigLeg(T, body, side) {
       // Keep all planted vertices travelling together as the support side
       // changes. Free the returning foot rapidly once the sole is clear.
       const clearance = ease(0, 0.065, levelOfContact)
-      const support = locked && planted
+      const support = (locked && planted) || leadSupport > 0.45
       const allowed = seconds * (support ? 0 : 2.7 + 13.2 * clearance)
       const followAmount = distance > 0.0001 ? Math.min(1, allowed / distance) : 1
-      const alpha = 1 - (1 - followAmount) * ease(0.04, 0.53, p.speed)
+      // Support the trailing knee until it clears the floor. Step the
+      // front boot back to neutral only once the rear toe bears weight.
+      const followRate = support ? leadSupport : 0
+      const alpha =
+        1 -
+        (1 - followAmount) *
+          (ease(0.04, 0.53, p.speed) * (1 - followRate) + followRate * (1 - home))
       x = prevX + (x - prevX) * alpha
       z = prevZ + (z - prevZ) * alpha
-      if (!support && !planted)
+      if (!support && !planted && leadSupport < 0.38)
         recovery = Math.min(0.038, Math.max(0, distance - 0.055) * 0.4) * (1 - supportWeight)
+      recovery = Math.max(
+        recovery,
+        low * Math.min(0.026, Math.max(0, distance * alpha - 0.003) * 0.64),
+      )
     }
+    if (home) recovery = Math.max(recovery, 0.032 * leadSupport * Math.sin(Math.PI * home))
     wasStill = p.speed < 0.04
     locked = grounded && (planted || wasStill || (levelOfContact < 0.012 && recovery < 0.008))
-    const turnAngle = -across * amount * (0.64 + 0.19 * side * across)
+    const turnAngle = -across * amount * (1 - 0.55 * low) * (0.64 + 0.19 * side * across)
     let direction = turnAngle * 0.93 - side * 0.056 * amount
     if (follow && grounded && locked && !wasStill) {
       const diff = Math.atan2(
         Math.sin(lastAngle - yaw - direction),
         Math.cos(lastAngle - yaw - direction),
       )
-      direction += Math.max(-0.72, Math.min(0.72, diff)) * ease(0.02, 0.61, p.speed)
+      direction +=
+        Math.max(-0.72, Math.min(0.72, diff)) *
+        (leadSupport > 0.48 ? 1 - home : ease(0.02, 0.61, p.speed))
     }
     if (tap) {
       x = tap.x
@@ -135,18 +169,25 @@ export function rigLeg(T, body, side) {
     const soleHeight = hip.y + heel.y
     const lift = soleHeight * (Math.hypot(1, surface) - 1)
     const rise = Math.max(levelOfContact, recovery) + (0.17 - side * (0.035 + 0.054 * lead)) * tuck
-    const toe = tap ? pitch : pitch * amount - (side < 0 ? 0.31 : 0.46) * tuck
+    const toe = tap
+      ? pitch
+      : pitch * amount * (1 - 0.52 * low) * (1 - leadSupport) -
+        (side < 0 ? 0.31 : 0.46) * tuck -
+        1.1 * brace
     let clearance = Math.max(
       rise,
-      (toe < 0 ? 0.205 : 0.094) * Math.abs(Math.sin(toe)) - soleHeight * (1 - Math.cos(toe)),
+      (toe < 0 ? 0.205 + (rig ? 0.009 : 0.002) * brace : 0.094) * Math.abs(Math.sin(toe)) -
+        soleHeight * (1 - Math.cos(toe)),
     )
+    // Lift the boot while bringing it under the knee.
+    if (brace) clearance += 0.075 * Math.sin(Math.PI * brace)
     if (tap) clearance = tap.height
     // The pelvis drops during the stride, then straightens in flight.
     const dip = p.dip
     target.set(
       x - thigh.position.x - weight,
       heel.y + dip + clearance + grade + lift - rock,
-      z - thigh.position.z,
+      z - thigh.position.z - (p.push || 0),
     )
     if (tap?.target) {
       const [lateral, height, forward] = tap.target
@@ -177,13 +218,14 @@ export function rigLeg(T, body, side) {
       else target.sub(center).setLength(Math.sqrt(sq)).add(center)
     }
     const actualX = target.x + thigh.position.x + weight,
-      actualZ = target.z + thigh.position.z
+      actualZ = target.z + thigh.position.z + (p.push || 0)
     lockX = rootX + cos * actualX + sin * actualZ
     lockZ = rootZ + cos * actualZ - sin * actualX
     const distance = target.length()
     const along = (thighLength ** 2 - shinLength ** 2 + distance ** 2) / (2 * distance)
     // The knee follows the direction of travel when cutting sideways.
-    bend.copy(pole).applyAxisAngle(yAxis, turnAngle)
+    bend.copy(pole).applyAxisAngle(yAxis, turnAngle - side * 0.355 * low)
+    if (brace) bend.lerp(axis.set(0.11, -0.94, -1), brace)
     bend.addScaledVector(target, -bend.dot(target) / distance ** 2)
     bend.setLength(Math.sqrt(Math.max(0, thighLength ** 2 - along ** 2)))
     knee

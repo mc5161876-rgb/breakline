@@ -46,11 +46,12 @@ function aim(v) {
   )
 }
 function controls(v) {
-  // Older cloud saves and guest backups can predate quick melee or emotes.
+  // Older cloud saves and guest backups can predate these actions.
   // The bindings reader fills missing actions without taking an occupied key.
   if (!record(v)) return false
   const actions = Object.keys(names).filter(
-    (id) => !['melee', 'emote', 'emoteMenu'].includes(id) || Object.hasOwn(v, id),
+    (id) =>
+      !['melee', 'emote', 'emoteMenu', 'crouch', 'holdCrouch'].includes(id) || Object.hasOwn(v, id),
   )
   if (!shape(v, actions)) return false
   const seen = new Set()

@@ -164,11 +164,13 @@ export function fallRig(T, body, equipment, contacts, seat) {
       root.rotation.x = pitch
       const pivot = V(0, 0.89, 0).applyQuaternion(root.quaternion)
       const ready = ease(0, 0.17, t)
+      // Retain the low start until the hips roll back to the floor.
+      const settle = p.crouch ? drop : ready
       root.position
         .set(
           root.position.x * (1 - ready) + side * 0.075 * slide,
-          0.89 + root.position.y * (1 - ready) - (pack ? 0.668 : 0.689) * drop + 0.03 * hit,
-          0.31 * slide,
+          0.89 + root.position.y * (1 - settle) - (pack ? 0.668 : 0.689) * drop + 0.03 * hit,
+          root.position.z * (1 - slide) + 0.31 * slide,
         )
         .sub(pivot)
       spine.quaternion.slerp(

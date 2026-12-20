@@ -1,3 +1,4 @@
+import { lowerPosture } from './low-pose.js'
 import { dancePose } from './dance-pose.js'
 import { griddy, isEmote } from './emotes.js'
 import { griddyPose } from './griddy-pose.js'
@@ -56,7 +57,7 @@ export function torsoPose(p, phase = p.gait ?? 0) {
     pull,
     returnKick,
   } = motion(p.knife ? 1 : (p.reloadProgress ?? 1), p.reloadTail)
-  return {
+  return lowerPosture(p, {
     speed,
     dip: bodyDip(p, phase, velocity),
     lean:
@@ -83,13 +84,13 @@ export function torsoPose(p, phase = p.gait ?? 0) {
       0.029 * drive * Math.sin(phase + 0.48) -
       0.1 * lift -
       0.085 * grasp,
-  }
+  })
 }
 
 // Shared center measured on both exported meshes. Apply the rig's YXZ rotation
 // about the Torso joint, then the player's facing, without a renderer on Node.
 export function headCenter(p) {
-  const { dip, lean, twist, roll, hip = 0, dance } = torsoPose(p)
+  const { dip, lean, twist, roll, hip = 0, dance, back = 0 } = torsoPose(p)
   const pivot = 0.916
   const x = 0.026,
     y = 1.665 - pivot,
@@ -98,7 +99,7 @@ export function headCenter(p) {
   const up = x * Math.sin(roll) + y * Math.cos(roll)
   const depth = up * Math.sin(lean) + z * Math.cos(lean)
   const facing = (p.yaw ?? 0) + (dance?.spin ?? 0)
-  const forward = dance?.forward ?? 0
+  const forward = (dance?.forward ?? 0) - back
   const yaw = facing + twist
   return {
     x:

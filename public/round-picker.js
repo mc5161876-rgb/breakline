@@ -191,6 +191,7 @@ export function roundPicker({ choose, toggle, confirm, hint, utility }) {
         <span hidden><kbd data-key="utility1"></kbd> Utility 1</span>
         <span hidden><kbd data-key="utility2"></kbd> Utility 2</span>
         <span><kbd data-cycle></kbd> Cycle</span>
+        <span><kbd data-crouch></kbd> <span data-stance></span></span>
       </div>
     </div>`
   document.body.append(root)
@@ -275,6 +276,13 @@ export function roundPicker({ choose, toggle, confirm, hint, utility }) {
       cycle.parentElement.hidden = !keys.length
       cycle.textContent =
         keys.length === 2 && keys.every((key) => key.startsWith('Wheel ')) ? 'Wheel' : keys[0]
+      const toggle = hint('crouch')
+      const held = hint('holdCrouch')
+      const crouch = find('[data-crouch]')
+      const tap = toggle && toggle !== '—'
+      crouch.parentElement.hidden = !tap && (!held || held === '—')
+      crouch.textContent = tap ? toggle : held
+      find('[data-stance]').textContent = tap ? 'Toggle crouch' : 'Hold to crouch'
     }
     if (grenades) {
       for (const [index, slot] of slots.entries()) {

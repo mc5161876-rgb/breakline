@@ -1,0 +1,439 @@
+/* Scores takes the static Play marker's place, outside the action row. */
+#menu nav:has(#open-scores:not([hidden])) .play-label {
+  display: none;
+}
+#menu #open-scores {
+  flex: none;
+  border-color: #cef46980;
+  background: #0c2029ad;
+  padding: 8px 10px;
+  gap: 7px;
+  color: var(--bright);
+  text-transform: uppercase;
+  font:
+    700 18px/1 Barlow,
+    sans-serif;
+  letter-spacing: 0.04em;
+}
+#menu #open-scores svg {
+  width: 16px;
+}
+#menu #open-scores:hover {
+  background: var(--bright);
+  color: var(--base);
+}
+/* Add touch reach inside the surrounding gaps without enlarging the nav. */
+[data-touch] :is(#open-scores, #match-scores button) {
+  position: relative;
+}
+[data-touch] :is(#open-scores, #match-scores button)::after {
+  content: '';
+  position: absolute;
+  inset: -5px 0;
+}
+#scores-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 10px;
+}
+@media (max-width: 1130px) {
+  #menu #open-scores {
+    padding: 7px 6px;
+    font-size: 16px;
+  }
+  #menu #open-scores svg {
+    display: none;
+  }
+}
+@media (max-width: 980px) {
+  #hud #shortcuts:has(#scores-hint:not([hidden])) {
+    padding: 5px;
+    font-size: 11px;
+    gap: 4px;
+  }
+  #shortcuts #scores-hint {
+    margin-right: 2px;
+    gap: 4px;
+  }
+  #shortcuts:has(#scores-hint:not([hidden])) span {
+    padding: 3px;
+    margin: 0;
+  }
+}
+
+#scores-peek,
+#scores-dialog::backdrop {
+  background: #030c13a6;
+}
+#scores-peek {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 60;
+}
+#scores-dialog {
+  max-width: 100vw;
+  max-height: 100dvh;
+  border: 0;
+  padding: 0;
+  color: var(--paper);
+  background: none;
+}
+#scores-peek button,
+#scores-dialog .scores-head > span,
+#match-scores[data-final] footer div:last-child span {
+  display: none;
+}
+
+#match-scores {
+  --gap: clamp(12px, 1.7vw, 26px);
+  --row: clamp(48px, 7.6vh, 72px);
+  --number: clamp(34px, 4.1vw, 50px);
+  --name: clamp(18px, 1.8vw, 24px);
+  --digit: clamp(19px, 1.9vw, 26px);
+  --label: 13px;
+  width: min(1140px, 95vw);
+  max-height: 96dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--gap);
+  color: var(--paper);
+  background: linear-gradient(121deg, #12242ef7, #07141df7 76%);
+  border: 1px solid #92aab74a;
+  border-radius: 8px;
+  box-shadow: 0 16px 72px #0005;
+  font:
+    700 16px/1 Barlow,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+#match-scores :is(h2, h3) {
+  margin: 0;
+  font:
+    italic 800 42px/1 Barlow,
+    sans-serif;
+  text-transform: uppercase;
+}
+#match-scores small,
+#match-scores thead,
+#match-scores .scores-head > span {
+  font:
+    700 var(--label)/1 Barlow,
+    sans-serif;
+  letter-spacing: 0.085em;
+  text-transform: uppercase;
+  color: #c3d4da;
+}
+#match-scores header,
+#match-scores footer {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+}
+#match-scores .scores-head {
+  margin-bottom: var(--gap);
+}
+#match-scores h2 {
+  line-height: 1.16;
+}
+#match-scores .scores-head small {
+  display: block;
+}
+#match-scores .scores-head div:first-child small {
+  color: var(--bright);
+  margin-bottom: 4px;
+}
+#match-scores .score-round {
+  margin-left: auto;
+  text-align: right;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#match-scores time {
+  color: var(--bright);
+}
+#match-scores .score-round strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 23px;
+}
+#match-scores button,
+#match-scores .scores-head > span {
+  background: #263d49;
+  color: var(--paper);
+  padding: 12px 16px;
+  border: 1px solid #8da7b67d;
+  border-radius: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  transition: none;
+  outline-offset: -3px;
+}
+#match-scores button:is(:hover, :focus-visible) {
+  background: var(--bright);
+  color: var(--base);
+}
+#match-scores .score-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+}
+#match-scores .score-cards section {
+  --team: #83d6ff;
+  background: #07141e;
+}
+#match-scores .score-cards [data-own] {
+  --team: var(--bright);
+}
+#match-scores .score-cards header {
+  border-left: 4px solid var(--team);
+  padding: 8px calc(var(--gap) * 0.75);
+  gap: 12px;
+  background: linear-gradient(105deg, #29414e, #172a35);
+}
+#match-scores h3 {
+  font-size: 28px;
+}
+#match-scores .score-cards strong {
+  margin-left: auto;
+  color: var(--team);
+  font:
+    italic 800 36px/1 Barlow,
+    sans-serif;
+}
+#match-scores table {
+  table-layout: fixed;
+  border-collapse: collapse;
+  width: 100%;
+  text-align: center;
+}
+#match-scores tr {
+  border-bottom: 1px solid #96b0bf30;
+}
+#match-scores :is(td, th) {
+  font-weight: 700;
+  padding: 0;
+}
+#match-scores thead th {
+  height: 30px;
+}
+#match-scores th:not(:first-child) {
+  width: var(--number);
+}
+#match-scores th:last-child {
+  width: calc(var(--number) * 1.75);
+}
+#match-scores th:first-child {
+  text-align: left;
+  padding-left: calc(var(--gap) * 0.75);
+}
+#match-scores td {
+  font-size: var(--digit);
+}
+#match-scores tr[data-you] {
+  background: #d3fb5214;
+  box-shadow: inset 3px 0 var(--bright);
+}
+#match-scores .score-player {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: var(--row);
+  gap: 4px;
+  padding: 4px 0;
+}
+#match-scores .score-name {
+  font-size: var(--name);
+  font-size: clamp(11.5px, var(--fit), var(--name));
+  line-height: 1.16;
+  overflow-wrap: anywhere;
+}
+#match-scores .score-tags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--label);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #adbec6;
+}
+#match-scores .score-tags b {
+  font-weight: 700;
+}
+#match-scores .score-tags b:nth-child(2) {
+  color: var(--bright);
+}
+#match-scores .score-tags b:last-child {
+  color: #ffc2ae;
+}
+#match-scores .score-tags b:last-child::before {
+  content: '× ';
+}
+#match-scores footer {
+  margin-top: var(--gap);
+  justify-content: space-between;
+  color: #beccd3;
+  font-size: calc(var(--label) + 2px);
+  line-height: 1.2;
+}
+#match-scores footer b {
+  color: var(--paper);
+}
+#match-scores footer b + b {
+  margin-left: 10px;
+}
+
+/* Stack on portrait screens, keeping both full teams in view. */
+@media (max-width: 900px) {
+  #match-scores {
+    --gap: 10px;
+    --number: clamp(22px, 4.3vw, 39px);
+    --label: 11px;
+    --name: clamp(14px, 2vw, 18px);
+    --digit: clamp(15px, 2.1vw, 19px);
+  }
+  #match-scores h2 {
+    font-size: 31px;
+  }
+  #match-scores .score-round strong,
+  #match-scores h3 {
+    font-size: 21px;
+  }
+  #match-scores .score-cards strong {
+    font-size: 26px;
+  }
+  #match-scores .score-cards header {
+    padding: 4px 8px;
+  }
+  #match-scores thead th {
+    height: 22px;
+  }
+}
+@media (max-width: 439px), (max-width: 900px) and (min-height: 550px) {
+  #match-scores {
+    --row: clamp(36px, 6.6vh, 56px);
+    --number: clamp(24px, 8vw, 50px);
+    --name: clamp(14px, 4.4vw, 20px);
+    --digit: clamp(15px, 4.8vw, 21px);
+    width: min(595px, 97vw);
+  }
+  #match-scores .score-cards {
+    grid-template-columns: 1fr;
+  }
+  #match-scores footer {
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+  #match-scores .score-player {
+    gap: 2px;
+    padding-block: 2px;
+  }
+}
+@media (max-height: 580px), (max-width: 539px) {
+  #match-scores {
+    --gap: 6px;
+    --label: 10px;
+    --row: clamp(34px, 10.9vh, 48px);
+  }
+  #match-scores h2 {
+    font-size: 25px;
+  }
+  #match-scores .score-round strong,
+  #match-scores h3 {
+    font-size: 18px;
+  }
+  #match-scores button,
+  #match-scores .scores-head > span {
+    padding: 10px 9px;
+    font-size: 12px;
+  }
+  #match-scores .score-cards strong {
+    font-size: 22px;
+  }
+  #match-scores .score-player {
+    padding-block: 2px;
+    gap: 2px;
+  }
+}
+@media (max-width: 539px) and (min-height: 500px) {
+  #match-scores {
+    --row: clamp(36px, 6.6vh, 52px);
+    --name: clamp(13px, 4.1vw, 20px);
+  }
+}
+@media (min-width: 440px) and (max-height: 400px) {
+  #match-scores {
+    --name: clamp(12px, 2.1vw, 16px);
+    --digit: clamp(13px, 2.5vw, 16px);
+    width: 98vw;
+  }
+  #match-scores footer b + b {
+    margin-left: 4px;
+  }
+}
+@media (max-width: 900px) and (min-height: 550px) and (max-height: 610px) {
+  #match-scores {
+    --row: 36px;
+    --name: clamp(13px, 4.1vw, 18px);
+  }
+}
+@media (max-width: 439px) and (max-height: 540px) {
+  #match-scores {
+    --gap: 4px;
+    --row: clamp(16px, 10vh - 15px, 31px);
+    --name: 13px;
+    --number: clamp(20px, 6.25vw, 28px);
+    --digit: 13px;
+  }
+  #match-scores .score-player {
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 4px;
+  }
+  #match-scores .score-tags {
+    flex-shrink: 0;
+    gap: 2px;
+    letter-spacing: 0;
+    font-size: 9px;
+  }
+  #match-scores .score-cards header {
+    padding: 1px 6px;
+  }
+  #match-scores h3,
+  #match-scores .score-cards strong {
+    font-size: 16px;
+  }
+  #match-scores thead th {
+    height: 16px;
+  }
+  #match-scores footer {
+    font-size: 11px;
+  }
+}
+@media (max-width: 439px) and (max-height: 420px) {
+  #match-scores .score-player {
+    padding-block: 1px;
+  }
+  #match-scores .score-name {
+    font-size: 11px;
+  }
+}
+@media (max-height: 327px) {
+  #match-scores .score-player {
+    padding-block: 0;
+  }
+  #match-scores .scores-head div:first-child small {
+    display: none;
+  }
+  #match-scores .scores-head button {
+    padding-block: 8px;
+  }
+  #match-scores .score-round strong {
+    margin-bottom: 2px;
+  }
+}

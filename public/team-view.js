@@ -1,4 +1,5 @@
-import { dt, eye } from './arena.js'
+import { eyeHeight } from './stance.js'
+import { dt } from './arena.js'
 import { shotPulse } from './balance.js'
 import { equipped, finishFraction, swingTicks } from './duel.js'
 import { remoteMotion } from './remote-motion.js'
@@ -65,7 +66,13 @@ export function squadView() {
       p.reloadTail = finishFraction(s.config, p.reloadTotal)
       if (entry.death) p.death = { ...entry.death, time: (now - entry.death.at) / 1000 }
       if (seat === observer) {
-        Object.assign(view, { ...p, y: p.y + eye, lower: 1, zoom: 1, pitch: p.pitch + p.recoil })
+        Object.assign(view, {
+          ...p,
+          y: p.y + eyeHeight(p),
+          lower: 1,
+          zoom: 1,
+          pitch: p.pitch + p.recoil,
+        })
       } else bodies.push(p)
     }
     if (cameraFall && observer == null) cameraFall.render(view, null, now, reduced)

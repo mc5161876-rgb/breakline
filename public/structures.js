@@ -1,3 +1,7 @@
+// Tall enough to hide a crouched head, clear of a standing sightline.
+// The armored rails occupy existing fixtures, never the climbable crates.
+export const coverHeight = 1.43
+
 // Geometry in metres. Each added part is both a physical solid and the
 // input to its finish in land-structures. Empty doorways really are empty.
 export function structure(map) {

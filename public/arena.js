@@ -1,10 +1,12 @@
+import { collisionCells, sightTree } from './collision-cells.js'
 import { hitRock, rockSupport } from './outcrop.js'
 import { ridgeHeight, ridgeTrace } from './ridgeline.js'
 import { maps } from './maps.js'
+import { standingEye, eyeHeight, legHeight } from './stance.js'
 import { headCenter } from './pose.js'
 
 // Metres, Y up. All solid geometry lives here, including slope bounds.
-export const eye = 1.62,
+export const eye = standingEye,
   radius = 0.32,
   dt = 1 / 60
 // The player carries a room-owned map ID. Concurrent rooms never mutate a global arena.
@@ -36,6 +38,7 @@ export function spawn(i, map = 'spillway') {
     vz: 0,
     vy: 0,
     on: true,
+    crouch: 0,
     gait: 0,
     air: 0,
     clearance: 0,
@@ -48,25 +51,28 @@ function overlap(x, z, b) {
   return dx * dx + dz * dz < radius * radius
 }
 export const bodyHeight = 1.86
+const grids = new WeakMap()
+function nearby(arena, x, z) {
+  let cells = grids.get(arena)
+  if (!cells) {
+    cells = collisionCells(arena, radius)
+    grids.set(arena, cells)
+  }
+  return cells(x, z)
+}
 function floor(x, z, map, feet, health) {
-  const { boxes, boards, panels } = maps[map ?? 'spillway']
+  const arena = maps[map ?? 'spillway']
+  const obstacles = arena.obstacles ?? arena.boxes
   // Offshore covers the same horizontal coordinates at several heights.
   // Only real plates support a player above the swim level.
   let y = maps[map]?.sea?.bed ?? ground(x, z, radius, map)
-  for (const b of boxes) {
+  for (const i of nearby(arena, x, z)) {
+    if (i >= arena.boxes.length && health?.[i - arena.boxes.length] === 0) continue
+    const b = obstacles[i]
     // Touching a ceiling from underneath can never make it a floor.
     if (b.y >= feet + bodyHeight - 1e-8) continue
     if (overlap(x, z, b))
       y = Math.max(y, b.material === 'rock' ? rockSupport(b, x, z, radius) : b.y + b.h)
-  }
-  // Vault has masonry beneath its shutters. On other maps an intact
-  // plank is a solid even for players, but a broken column is walkable.
-  if (panels) {
-    for (let i = 0; i < boards.length; i++) {
-      const b = boards[i]
-      if (health?.[i] === 0 || b.y >= feet + bodyHeight - 1e-8) continue
-      if (overlap(x, z, b)) y = Math.max(y, b.y + b.h)
-    }
   }
   return y
 }
@@ -90,8 +96,8 @@ function crateJump(p, dx, dz) {
   const rays = Math.min(0.35, 2.4 / Math.hypot(dx, dz))
   const halfStep = gravity * dt * 0.5
   const peak = p.y + (p.vy - halfStep) ** 2 / (2 * gravity)
-  for (const b of maps[p.map ?? 'spillway'].boxes) {
-    if (b.material !== 'pale' || b.y > p.y + 0.06) continue
+  for (const b of maps[p.map ?? 'spillway'].crates) {
+    if (b.y > p.y + 0.06) continue
     const top = b.y + b.h
     if (peak >= top || top - p.y > 1.21) continue
     for (let i = 1; i <= 4; i++) {
@@ -180,6 +186,14 @@ function climb(p, ladder, f, health, speed) {
   return true
 }
 
+function onStep(arena, x, z, y) {
+  for (const i of nearby(arena, x, z)) {
+    const b = arena.boxes[i]
+    if (b?.step && Math.abs(b.y + b.h - y) <= 0.26001 && overlap(x, z, b)) return true
+  }
+  return false
+}
+
 export function move(p, k, speed = 5.6, health) {
   const wasOn = p.on
   const a = +!!(k & 8) - !!(k & 4),
@@ -242,12 +256,7 @@ export function move(p, k, speed = 5.6, health) {
     maxZ = arena.depth / 2 - radius
   const x = Math.max(-maxX, Math.min(maxX, p.x + p.vx * dt)),
     z = Math.max(-maxZ, Math.min(maxZ, p.z + p.vz * dt))
-  const step =
-    p.on &&
-    stairs.length &&
-    stairs.some(
-      (b) => Math.abs(b.y + b.h - p.y) <= 0.26001 && (overlap(x, z, b) || overlap(p.x, p.z, b)),
-    )
+  const step = p.on && stairs.length && (onStep(arena, x, z, p.y) || onStep(arena, p.x, p.z, p.y))
   const limit = step ? p.y + 0.26001 : canStep
   const ledgeX = floor(x, p.z, p.map, p.y, health)
   const limitX =
@@ -269,7 +278,7 @@ export function move(p, k, speed = 5.6, health) {
   // motion. A tall arc near a deck must end below it, even on a corner.
   if (p.vy > 0) {
     const obstacles = arena.obstacles ?? arena.boxes
-    for (let j = 0; j < obstacles.length; j++) {
+    for (const j of nearby(arena, p.x, p.z)) {
       if (j >= arena.boxes.length && health?.[j - arena.boxes.length] === 0) continue
       const b = obstacles[j]
       const limit = b.y - bodyHeight
@@ -308,20 +317,29 @@ export function direction({ yaw, pitch }) {
 function ray(o, d, b) {
   let near = 0,
     far = 100
-  const min = [b.x - b.w / 2, b.y, b.z - b.d / 2],
-    size = [b.w, b.h, b.d]
   for (let j = 0; j < 3; j++) {
+    const min = j === 0 ? b.x - b.w / 2 : j === 1 ? b.y : b.z - b.d / 2
+    const size = j === 0 ? b.w : j === 1 ? b.h : b.d
     if (Math.abs(d[j]) < 1e-8) {
-      if (o[j] < min[j] || o[j] > min[j] + size[j]) return Infinity
+      if (o[j] < min || o[j] > min + size) return Infinity
       continue
     }
-    const a = (min[j] - o[j]) / d[j],
-      c = a + size[j] / d[j]
+    const a = (min - o[j]) / d[j],
+      c = a + size / d[j]
     near = Math.max(near, Math.min(a, c))
     far = Math.min(far, Math.max(a, c))
+    if (near > far) return Infinity
   }
-  if (near > far) return Infinity
   return b.material === 'rock' ? hitRock(b, o, d) : near
+}
+function firstWall(o, d, node) {
+  if (ray(o, d, node) === Infinity) return 100
+  if (node.boxes) {
+    let wall = 100
+    for (const b of node.boxes) wall = Math.min(wall, ray(o, d, b))
+    return wall
+  }
+  return Math.min(firstWall(o, d, node.left), firstWall(o, d, node.right))
 }
 // Scale the ray into a unit sphere for a rounded head, equally sized for both seats.
 function headRay(o, d, center) {
@@ -342,11 +360,16 @@ function headRay(o, d, center) {
   return b >= 0 || discriminant < 0 ? Infinity : (-b - Math.sqrt(discriminant)) / a
 }
 export function trace(p, target, d = direction(p), boards, sniper = false) {
-  const o = [p.x, p.y + eye, p.z]
+  return traceTarget(castWorld(p, d, boards, sniper), target)
+}
+
+// The first obstruction depends only on this ray and this tick's arena.
+// In a team match every candidate shares it, including any sniper entry.
+export function castWorld(p, d, boards, sniper = false) {
+  const o = [p.x, p.y + eyeHeight(p), p.z]
   const { boxes, sightBoxes, deck, terrain, sea, boards: planks } = maps[p.map ?? 'spillway']
   const slope = deck.top / (deck.end - deck.flat)
-  let wall = 100
-  for (const b of sightBoxes ?? boxes) wall = Math.min(wall, ray(o, d, b))
+  let wall = firstWall(o, d, sightTree(sightBoxes ?? boxes))
   let wood = Infinity,
     board,
     through = false
@@ -390,20 +413,31 @@ export function trace(p, target, d = direction(p), boards, sniper = false) {
       if (lo <= hi) wall = Math.min(wall, lo)
     }
   if (d[1] < 0) wall = Math.min(wall, ((sea?.level ?? 0) - o[1]) / d[1])
+  return { o, d, wall, wood, board, through }
+}
+
+export function traceTarget({ o, d, wall, wood, board, through }, target, center) {
   let body = Infinity,
     head = Infinity
   if (target) {
-    const center = headCenter(target)
+    center ??= headCenter(target)
     head = headRay(o, d, center)
     // Stop the old body box at the neck. The small overlap prevents a gap.
-    body = ray(o, d, { ...target, w: 0.72, d: 0.72, h: center.y - target.y - 0.12 })
+    body = ray(o, d, {
+      x: target.x,
+      y: target.y,
+      z: target.z,
+      w: 0.72,
+      d: 0.72,
+      h: center.y - target.y - 0.12,
+    })
   }
   const distance = Math.min(wall, body, head)
   const impact = {
     hit: distance < wall,
     distance,
     headshot: head < wall && head < body,
-    legshot: body < wall && body <= head && o[1] + d[1] * body < target.y + 0.84,
+    legshot: body < wall && body <= head && o[1] + d[1] * body < target.y + legHeight(target),
     point: o.map((v, j) => v + d[j] * distance),
   }
   if (wood <= distance) {

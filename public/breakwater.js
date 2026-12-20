@@ -1,4 +1,4 @@
-import { structure } from './structures.js'
+import { coverHeight, structure } from './structures.js'
 import { facing } from './facing.js'
 
 // The full height of both original cargo cranes is in play. Climbing starts
@@ -71,7 +71,7 @@ function customs({ solid, plate, ladder, stairs, wall, sign }, s) {
     [15.22, 17.68, 0, 2.56],
     [19.82, 21.96, 0.94, 2.4],
   ])
-  solid(-10.33, 14.02, 2.38, 1.13, 0, 1.11, 'steel', 'desk')
+  solid(-10.33, 14.02, 2.38, 1.13, 0, coverHeight, 'steel', 'inspection')
   solid(-11.19, 18.84, 1.17, 1.72, 0, 1.03, 'safety', 'machine')
   solid(-12.58, 19.38, 0.22, 4.83, 0, 4.02, 'iron')
   stairs(-13.75, 21.73, 0, -1, 2.1, 4.76, 0, quay)

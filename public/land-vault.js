@@ -1,3 +1,4 @@
+import { coverRail } from './land-cover.js'
 import * as T from './three.js'
 import { reserve } from './arena-posters.js'
 import { vaultFrame, vaultPanels } from './vault-panels.js'
@@ -301,7 +302,9 @@ export function vaultScenery(k, map) {
   for (const b of map.boxes) {
     if (b.material === 'ceiling') continue
     if (b.material === 'pale') timberCrate(k, b.x, b.y, b.z, b.w, b.h, b.d)
-    else if (['deposit', 'archive', 'desk', 'pillar'].includes(b.material)) furnishing(k, b)
-    else structure(k, b)
+    else if (['deposit', 'archive', 'desk', 'pillar'].includes(b.material)) {
+      furnishing(k, b)
+      if (b.material === 'desk') coverRail(k, b, 'counter')
+    } else structure(k, b)
   }
 }

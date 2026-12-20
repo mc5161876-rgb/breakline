@@ -1,4 +1,4 @@
-import { structure } from './structures.js'
+import { coverHeight, structure } from './structures.js'
 
 // The flag stays on the service deck. Climb again to run through the
 // instrument room or take the long exposed staircase from the west works.
@@ -132,7 +132,7 @@ export function flare(layout) {
     for (const u of [0, 3.55])
       solid(9.61 * s, (0.33 + u) * s, 0.29, 0.31, 0, mid - 0.24, 'oxide', 'post')
     solid(16.78 * s, -4.23 * s, 2.56, 3.17, 0, 2.45, 'iron', 'machine')
-    solid(20.01 * s, 12.13 * s, 3.9, 0.36, 0, 1.12, 'sand', 'screen')
+    solid(20.01 * s, 12.13 * s, 3.9, 0.36, 0, coverHeight, 'sand', 'barrier')
     solid(-17.87 * s, 10.28 * s, 0.35, 4.1, 0, 2.09, 'oxide', 'screen')
   }
   return arena

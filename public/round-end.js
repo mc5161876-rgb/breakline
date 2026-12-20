@@ -1,6 +1,7 @@
 import { advanceStride } from './gait.js'
 import { interpolateBody } from './jump.js'
-import { eye, move, trace } from './arena.js'
+import { eyeHeight, chestHeight } from './stance.js'
+import { move, trace } from './arena.js'
 import { gearName } from './gear-names.js'
 
 const clamp = (x, n = 1) => Math.max(-n, Math.min(n, x))
@@ -14,8 +15,8 @@ const angle = (d) => Math.atan2(Math.sin(d), Math.cos(d))
 // narrow ledge. Use game solids so the view can't go through a wall.
 function clearance(p, dx, dz, floor) {
   let distance = 0.46
-  for (const y of [floor + 0.2, floor + 0.7, p.y + eye]) {
-    const hit = trace({ ...p, y: y - eye }, null, [dx, 0, dz])
+  for (const y of [floor + 0.2, floor + 0.7, p.y + eyeHeight(p)]) {
+    const hit = trace({ ...p, y: y - eyeHeight(p) }, null, [dx, 0, dz])
     distance = Math.min(distance, hit.distance - 0.14)
   }
   return Math.max(0, distance)
@@ -152,7 +153,7 @@ export function roundEnd(state, me, now, yaw, pitch) {
       const focus = smooth(0.14, 1.2, time) * follow
       if (!down) {
         settle(view, time)
-        view.y += eye
+        view.y += eyeHeight(player)
         const dip = Math.atan2(rival.y + 0.36 - view.y, Math.max(1, distance))
         const strength = reduced ? 0 : focus
         view.pitch += clamp(dip - view.pitch, 0.23) * strength * 0.82
@@ -168,9 +169,9 @@ export function roundEnd(state, me, now, yaw, pitch) {
       const slide = smooth(0, 0.79, time)
       const since = Math.max(0, time - 0.68)
       const bounce = Math.sin(since * 26) * Math.exp(-since * 9)
-      const h = player.y + eye
+      const h = player.y + eyeHeight(player)
       const lift = Math.max(0, player.vy || 0) * time * Math.exp(-time * 10)
-      const aim = Math.atan2(rival.y + (theirs ? 0.32 : 1.1) - floor - 0.225, distance)
+      const aim = Math.atan2(rival.y + (theirs ? 0.32 : chestHeight(rival)) - floor - 0.225, distance)
       view.vx = view.vz = 0
       view.lower = smooth(0.018, 0.38, time)
       view.handSide = side

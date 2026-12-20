@@ -1,5 +1,6 @@
 import { applyCosmetics, cosmetics } from './cosmetics.js'
-import { dt, eye } from './arena.js'
+import { eyeHeight } from './stance.js'
+import { dt } from './arena.js'
 import { interpolateBody } from './jump.js'
 import { shotPulse } from './balance.js'
 import { cycleTicks, spasCycleTicks, equipped, finishFraction, swingTicks } from './duel.js'
@@ -337,7 +338,7 @@ export function challengeReplay({ scene, world, close }) {
     const lag = (key) => (previous.players[pov][key] ?? 0) * (1 - t) + (player[key] ?? 0) * t
     const camera = {
       ...player,
-      y: player.y + eye,
+      y: player.y + eyeHeight(player),
       yaw: player.yaw + lag('recoilYaw'),
       pitch: Math.min(1.5, player.pitch + lag('recoil')),
     }

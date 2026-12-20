@@ -1,10 +1,10 @@
-# Breakline · 0.10.1
+# Breakline · 0.11.0
 
 ## [Play in your browser](https://breakline-west.onrender.com/) · [Desktop downloads](https://mc5161876-rgb.github.io/breakline/)
 
-Play from 1v1 to 4v4 with friends, practice solo or take on God Bot. You can start a browser match as a guest. Use a browser with WebGL 2. Desktop Chrome works best with a keyboard and mouse.
+Play 1v1 through 4v4 with friends, team up with bots or challenge God Bot. You can start a browser match as a guest. Use a browser with WebGL 2. Desktop Chrome works best with a keyboard and mouse.
 
-**Try it now** · [Undertow swings](https://breakline-west.onrender.com/?map=solstice&watch&swing=Undertow) · [Undertow inspect](https://breakline-west.onrender.com/?map=solstice&watch&inspect=Undertow) · [Oil Rig tour](https://breakline-west.onrender.com/?map=oilrig&tour) · [Locker](https://breakline-west.onrender.com/?customize)
+**Try it now** · [Team match](https://breakline-west.onrender.com/?map=highline&training=team) · [Undertow swings](https://breakline-west.onrender.com/?map=solstice&watch&swing=Undertow) · [Undertow inspect](https://breakline-west.onrender.com/?map=solstice&watch&inspect=Undertow) · [Oil Rig tour](https://breakline-west.onrender.com/?map=oilrig&tour) · [Locker](https://breakline-west.onrender.com/?customize)
 
 1. Open the game. The shared server can take a minute to wake up.
 2. Choose a team size and arena. Click **Create room**, then **Copy link**. Send that link privately to your friends. If a friend is hosting, open their room link.
@@ -63,6 +63,15 @@ Open **Locker** before you ready up. Both sides can equip their own look.
 - **Guns** lets you choose a different finish for each primary and the Glock. **Kits** stores three complete looks on this device. Choose **Save & equip** to use a look.
 - **Blades** has 11 choices. Try **Sabre** on **3** and **Undertow** on **6**. Choose **Inspect & swing** for an in-hand preview. Press **I** during play to inspect. With Undertow, the flourish belongs to the inspect. Each left click swings one blade and keeps both grips in your hands. The next swing uses the opposite hand. **Shear** is the unchained pair. Pause in first person and open **Camera → Compare blades** to see that same frame with another blade. This preview keeps your saved choices intact.
 - Open **Emotes** with **N** to preview and equip one of 134 moves. Press **G** to perform it. Move, attack or press **G** again to stop. At match end the winner celebrates, then the losing player gets the clown nose and two honks. Press **Enter** or **Esc** to skip.
+
+### Bot teams and cover
+
+- **Training → Bot drills → [Team match](https://breakline-west.onrender.com/?map=oilrig&training=team)** fills every other seat with bots. Choose 1v1 through 4v4, any arena, a difficulty and a best-of-one, three or five series. You have four seconds to choose gear and 75 seconds per round. Your side wins by eliminating the other team or having more total health when time expires.
+- Tap **E** or **Crouch** to lower your stance. Tap again to stand. You can assign **Hold to crouch** under **Keybinds**. Crouching shortens your stride and quiets your steps. You can still fire, reload and swing a blade. Jumping and climbing temporarily raise you.
+- Look for double downward chevrons on the counters in Vault, Blackout, Breakwater, Flare and Oil Rig. Crouch behind one to break a level sightline, then stand to fire. A high angle can still see over it.
+- In elimination matches, hold **Tab** in play or choose **Scores** from the pause or final menu. The board lists kills, assists, deaths, headshot kills and damage. Deal at least 20 health damage to an opponent a teammate finishes that round for an assist. Damage totals update between rounds and exclude armor, overkill and self-damage.
+- From 2v2 to 4v4, a short feed shows who went down and how. Use seat labels to tell apart players with matching names, such as A2 for Alpha 2. Your own trades stay at the top.
+- If a teammate survives you, the camera and audio follow them. Opening the menu keeps the clock running. Choose **Watch team** to return, or **Change drill** to leave a bot match.
 
 ### Close combat
 
@@ -142,6 +151,8 @@ A capture wins the round. Eliminations drop the flag, and players respawn after 
 
 | Keys | Action |
 | --- | --- |
+| E | Toggle crouch. Assign a hold key in Keybinds. |
+| Tab | Hold to see scores during elimination matches. |
 | WASD · Shift · Space | Move, walk and jump. Hold a direction through takeoff to land on low crates. |
 | Mouse · Left click · R | Look, use the equipped item and reload. |
 | 1 · 2 · 3 · 6 | Primary, sidearm, knife and karambit during a round. |
@@ -171,6 +182,6 @@ The desktop launcher’s first online session fetches the platform-specific [clo
 
 ## Run from source
 
-With Node.js 26 and npm installed, run `npm ci`, then `npm start`. Open [the local game](http://127.0.0.1:4193/). Use `node online.js --open --host-room` to host a room, `npm run online` for a temporary internet lobby, `npm run stop:online` to stop it, or `npm run lan` for a trusted local network.
+With Node.js 26 and npm installed, run `npm ci`, then `npm start`. Open [the local game](http://127.0.0.1:4194/). Use `node online.js --open --host-room` to host a room, `npm run online` for a temporary internet lobby, `npm run stop:online` to stop it, or `npm run lan` for a trusted local network.
 
-Run `npm test` for the simulation and server tests. Install the browser for local integration tests with `npx playwright install chromium`. Then use `npm run playtest` for a match or `npm run review:online` to test two isolated rooms on loopback. Use `npm run review:host` for the automatic room and invitation flow. Run `node test/tour-practice-ui.js` to check entering practice and returning to match play. Use `node test/snapshot-ui.js` to check a mixed-browser room and recovery on a connection without WebSocket compression. The browser tests mute audio. See the [build instructions](packaging/README.md) for desktop ZIPs.
+Run `npm test` for the simulation and server tests. Install the browser for local integration tests with `npx playwright install chromium`. Then use `npm run playtest` for a match or `npm run review:online` to test two isolated rooms on loopback. Use `npm run review:host` for the automatic room and invitation flow. Run `node test/tour-practice-ui.js` to check entering practice and returning to match play. Use `node test/snapshot-ui.js` to check a mixed-browser room and recovery on a connection without WebSocket compression. Check bot matches with `node test/team-drill-ui.js`, ducking with `node test/stance-controls-ui.js` and live scoring with `node test/scoreboard-ui.js`. The browser tests mute audio. See the [build instructions](packaging/README.md) for desktop ZIPs.

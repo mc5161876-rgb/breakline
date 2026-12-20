@@ -1,6 +1,6 @@
 import * as T from './three.js'
 import { maps } from './maps.js'
-import { eye } from './arena.js'
+import { eyeHeight } from './stance.js'
 import { footing } from './footing.js'
 import { canvas, seeded } from './land-surface.js'
 
@@ -146,7 +146,7 @@ function terrain(scene, mapId) {
     contact = new T.Vector3()
   return (player, point, normal) => {
     p.fromArray(player.impact.point)
-    ray.origin.set(player.x, player.y + eye, player.z)
+    ray.origin.set(player.x, player.y + eyeHeight(player), player.z)
     ray.direction.subVectors(p, ray.origin).normalize()
     // At grazing angles a fixed 24 cm probe can start below a raised rail.
     // Allow up to 4 cm of relief (the highest clips are 34.5 mm), only on
@@ -483,7 +483,7 @@ export function impactFX(scene, onImpact) {
     // No GPU upload on frames with neither new events nor visible remnants.
     if (!layer.active && state.players.every((p, i) => p.shot === last[i])) return
     const cam = state.players[seat]
-    viewer.set(cam.x, cam.y + eye, cam.z)
+    viewer.set(cam.x, cam.y + eyeHeight(cam), cam.z)
     for (const e of decals) if (e.life) e.age += deltaSeconds
     for (const e of particles) if (e.life) e.age += deltaSeconds
     for (let i = 0; i < state.players.length; i++) {

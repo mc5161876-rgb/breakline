@@ -504,7 +504,10 @@ export function navigator(id) {
       }
       if (from.lift?.to === n && p.y < n.y - 0.01) return climb(p, from.lift.ladder)
       if (!p.on || p.y > n.y + 0.71) {
-        if (delta < 0.12) return { k: 0, yaw: p.yaw, pitch: p.pitch * 0.7, fire: false }
+        // Clear the last tread with both feet before braking. In the air
+        // the wider margin avoids steering past the landing.
+        if (delta < (p.on ? 0.035 : 0.12))
+          return { k: 0, yaw: p.yaw, pitch: p.pitch * 0.7, fire: false }
         return steer(p, n, true)
       }
       // Look ahead only on a continuous straight run. A search glance

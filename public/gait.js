@@ -1,3 +1,4 @@
+import { crouchAmount } from './low-pose.js'
 import { maps } from './maps.js'
 // The simulation, rig and sound all measure the same unwrapped step phase.
 // One foot lands per half-turn. Distance comes from the resolved movement,
@@ -11,6 +12,8 @@ export function ease(low, high, x) {
 }
 export const stepLength = (speed, walk = false) =>
   walk ? Math.min(0.814, 0.462 + 0.124 * speed) : Math.min(1.72, 0.476 + 0.167 * speed)
+// Measure the shorter stride identically in the phase clock and the boot path.
+const strideScale = (low) => 1 - 0.32 * low
 export const strideDelta = (distance, speed, walk) => (Math.PI * distance) / stepLength(speed, walk)
 
 export function advanceStride(p, x, z) {
@@ -28,7 +31,7 @@ export function advanceStride(p, x, z) {
       const rightLeads = 0.18 * (c * dx - s * dz) + 0.106 * (dx * s + dz * c) > 0
       p.gait = Math.PI * ((rightLeads ? 0 : 1) + (p.walk ? 0.27 : 0.12))
     }
-    p.gait += strideDelta(distance, speed, p.walk)
+    p.gait += strideDelta(distance, speed, p.walk) / strideScale(crouchAmount(p))
   }
   const follow = (old, v) => {
     const next = (old ?? 0) * 0.77 + v * 0.23
@@ -71,6 +74,10 @@ export function stridePose(player, phase, flight) {
   const { flowX: vx = player.vx ?? 0, flowZ: vz = player.vz ?? 0, yaw = 0 } = player
   const speed = player.pace ?? Math.hypot(vx, vz)
   const gait = tempo(speed, player.walk)
+  const low = crouchAmount(player)
+  gait.length *= strideScale(low)
+  gait.stride *= strideScale(low)
+  gait.weight += low * (ease(0.03, 1.24, speed) - gait.weight)
   const amount = gait.weight * (1 - (flight?.blend ?? (player.on ? 0 : 1)))
   const across = (Math.cos(yaw) * vx - Math.sin(yaw) * vz) / Math.max(0.001, speed)
   const forward = -(Math.sin(yaw) * vx + Math.cos(yaw) * vz) / Math.max(0.001, speed)

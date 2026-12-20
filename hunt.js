@@ -1,13 +1,14 @@
 import { Game } from './game.js'
 import { graph, clear, heading, angle, stepTowards, clamp } from './god-bot.js'
 import { maps } from './public/maps.js'
-import { eye, spawn } from './public/arena.js'
+import { chestHeight, eyeHeight } from './public/stance.js'
+import { spawn } from './public/arena.js'
 import { walkBit } from './public/gait.js'
 import { headCenter } from './public/pose.js'
 
 const seats = [1, 3, 5, 7]
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
-const torso = ({ x, y, z }) => ({ x, y: y + 1.18, z })
+const torso = (p) => ({ x: p.x, y: p.y + chestHeight(p) + 0.08, z: p.z })
 const settings = {
   easy: { reaction: 65, interval: 33, spread: 0.55 },
   normal: { reaction: 40, interval: 23, spread: 0.34 },
@@ -87,7 +88,7 @@ function sentry(p, origin, options, random) {
         high = (random() * 2 - 1) * spread * 0.52
       }
       const yaw = angle(bearing - p.yaw - p.recoilYaw + Math.atan2(error, range))
-      const pitch = Math.atan2(aim.y + high - p.y - eye, range) - p.recoil
+      const pitch = Math.atan2(aim.y + high - p.y - eyeHeight(p), range) - p.recoil
       return {
         yaw: p.yaw + clamp(yaw, 0.13),
         pitch: p.pitch + clamp(pitch - p.pitch, 0.1),
@@ -145,6 +146,7 @@ export class Hunt extends Game {
   constructor(map, mode, difficulty, series = 1) {
     const length = validSeries(series) ? series : 1
     super(map, 4, 'elimination', (length + 1) / 2)
+    this.stats = null
     this.series = length
     this.drill = mode === 'sweep' ? 'sweep' : 'hunt'
     this.difficulty =

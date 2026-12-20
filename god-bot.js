@@ -4,7 +4,8 @@ import { maps } from './public/maps.js'
 import { siding, yard } from './public/highline.js'
 import { rig } from './public/oilrig.js'
 import { skyLevel } from './public/solstice.js'
-import { dt, eye, ground, spawn, trace } from './public/arena.js'
+import { chestHeight, eyeHeight } from './public/stance.js'
+import { dt, ground, spawn, trace } from './public/arena.js'
 import { headCenter } from './public/pose.js'
 import { graph, navigator, clamp, angle, heading, stepTowards } from './bot-navigation.js'
 
@@ -15,7 +16,7 @@ const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z, (a.y - b.y) * 1.6)
 function clear(p, q, boards) {
   const dx = q.x - p.x,
     dz = q.z - p.z,
-    dy = q.y - p.y - eye
+    dy = q.y - p.y - eyeHeight(p)
   const d = Math.hypot(dx, dy, dz)
   return d < 0.001 || trace(p, null, [dx / d, dy / d, dz / d], boards).distance >= d - 0.001
 }
@@ -25,7 +26,7 @@ export { graph, clear, heading, angle, stepTowards, clamp }
 // With no current visual or audible contact, search the other start, the
 // command decks and the outside lanes. The search depends on static map
 // geometry and the bot's route choice, never a hidden opponent's position.
-function patrol(id, seat, grid, random) {
+export function patrol(id, seat, grid, random) {
   const { width, spawnZ, deck, sea } = maps[id]
   const side = seat === 1 ? 1 : -1
   const flank = random() < 0.5 ? -1 : 1
@@ -240,7 +241,7 @@ export function challenger(id, random = Math.random, seat = 1) {
     priorShot = q.shot
     const inView = away < 2.2 || Math.abs(angle(heading(p, q) - p.yaw)) < 1.32
     const head = headCenter(q),
-      center = { x: q.x, y: q.y + 1.25, z: q.z }
+      center = { x: q.x, y: q.y + chestHeight(q) + 0.15, z: q.z }
     const high = inView && clear(p, head, boards)
     const middle = inView && clear(p, center, boards)
     if (p.climbing || (!high && !middle)) {
@@ -278,7 +279,7 @@ export function challenger(id, random = Math.random, seat = 1) {
       heading(p, { x: target.x + bias * spread, z: target.z + offset * spread }) - p.recoilYaw
     const pitch =
       Math.atan2(
-        target.y - p.y - eye + offset * spread,
+        target.y - p.y - eyeHeight(p) + offset * spread,
         Math.max(0.05, Math.hypot(p.x - target.x, p.z - target.z)),
       ) - p.recoil
     const turn = angle(yaw - p.yaw)
@@ -297,6 +298,7 @@ export function challenger(id, random = Math.random, seat = 1) {
 export class GodDuel extends Game {
   constructor(map) {
     super(map)
+    this.stats = null
     Object.assign(this.next, { goal: 1, seconds: 45, pickSeconds: 4, grenades: false })
     this.appearance[1] = { style: 'Tempest', suppressed: false }
     this.online[1] = true

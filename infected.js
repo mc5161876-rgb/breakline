@@ -1,3 +1,4 @@
+import { eyeHeight } from './public/stance.js'
 import { direction, dt, eye, trace } from './public/arena.js'
 import { roomDefaults, swingTicks } from './public/duel.js'
 import { primaryChoices } from './public/gear-names.js'
@@ -88,7 +89,7 @@ function safeSpawn(game, start) {
     for (const p of alive) {
       if (p.infected) continue
       nearest = Math.min(nearest, distance(spot, p))
-      if (visibleFrom(spot, eye, p.x, p.y + eye, p.z, game.boards)) exposed = true
+      if (visibleFrom(spot, eye, p.x, p.y + eyeHeight(p), p.z, game.boards)) exposed = true
     }
     choices.push({ spot, score: Math.min(nearest, 18) + (!exposed && nearest > 6 ? 18 : 0) })
   }
@@ -166,7 +167,7 @@ export function infectedActions(game, commands, previousHP) {
         state.knives.push({
           owner: p.seat,
           x: p.x,
-          y: p.y + eye - 0.1,
+          y: p.y + eyeHeight(p) - 0.1,
           z: p.z,
           age: 0,
           velocity: direction(p).map((v) => v * 32),
@@ -184,7 +185,7 @@ export function infectedActions(game, commands, previousHP) {
           q.hp &&
           Math.abs(mark.y - q.y) < 0.9 &&
           distance(mark, q) < 1.25 &&
-          visibleFrom(q, eye, mark.x, mark.y + 0.1, mark.z, game.boards),
+          visibleFrom(q, eyeHeight(q), mark.x, mark.y + 0.1, mark.z, game.boards),
       )
     )
       p.insert = null

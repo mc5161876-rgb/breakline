@@ -4,6 +4,7 @@ import { graph, navigator } from '../bot-navigation.js'
 import { challenger, clear, GodDuel } from '../god-bot.js'
 import { eye, ground, spawn } from '../public/arena.js'
 import { roomDefaults, stepPlayer } from '../public/duel.js'
+import { crouchBit } from '../public/stance.js'
 import { walkBit } from '../public/gait.js'
 import { maps } from '../public/maps.js'
 
@@ -214,4 +215,19 @@ test('a quiet target behind a stack, library shelf or boxcar door still draws a 
   challengeTarget('vault', { x: 12.5, y: 0, z: -9.5 })
   challengeTarget('flare', { x: -12.5, y: 0, z: -11 })
   challengeTarget('oilrig', { x: 9.5, y: 3.91, z: 15.5 })
+})
+
+test('Highline bots clear the side of the bridge stair before braking over the car roof', () => {
+  const boards = maps.highline.boards.map(() => 3)
+  for (const low of [0, crouchBit]) {
+    const bot = { ...spawn(0, 'highline'), x: -3.5, y: 5.33, z: 1, yaw: Math.PI / 2 }
+    const drive = navigator(bot.map)
+    travel(bot, { x: -1.5, y: 3.72, z: 3.5 }, boards, {
+      follow(...args) {
+        const command = drive.follow(...args)
+        if (command) command.k |= low
+        return command
+      },
+    })
+  }
 })

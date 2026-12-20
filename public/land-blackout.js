@@ -1,3 +1,5 @@
+import { coverRail } from './land-cover.js'
+import { coverHeight } from './structures.js'
 import { observationWindows, operatingTheatre } from './ward-horror.js'
 import { wardSigns } from './blackout-signs.js'
 import * as T from './three.js'
@@ -618,8 +620,10 @@ export function blackoutScenery(k, map, scene) {
     if (m === 'ceiling') continue
     if (m === 'pale') timberCrate(k, x, y, z, w, h, d)
     else if (m === 'locker' || m === 'morgue') storage(k, b)
-    else if (m === 'bed') bed(k, b)
-    else if (m === 'table') {
+    else if (m === 'bed') {
+      bed(k, b)
+      if (b.h === coverHeight) coverRail(k, b, 'gurney')
+    } else if (m === 'table') {
       k.box(x, 0.163, z, w * 0.94, 0.198, d * 0.84, chrome, 'steel')
       k.box(x, 0.436, z, w * 0.69, 0.472, d * 0.756, 0x4b605c, 'steel')
       for (const a of sides) {

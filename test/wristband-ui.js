@@ -12,7 +12,8 @@ try {
     const T = await import('/three.js')
     const kit = await import('/loadout.js')
     const { makeScene, loadCenter } = await import('/scene.js')
-    const { withRole, tones } = await import('/wardrobe.js')
+    const { withRole, tones, characterPoses } = await import('/wardrobe.js')
+    const { sleeveArt } = await import('/sleeve-art.js')
     const { roleModel } = await import('/role-models.js')
     const { complexion } = await import('/role-cloth.js')
     const { blades } = await import('/blade-catalog.js')
@@ -67,7 +68,7 @@ try {
       player.reloadProgress = pistol ? 0.55 : 1
       scene.render(player, null, now, 0, null, false, null, 1 / 60)
       const male = wardrobe.sex === 'Male'
-      const band = roles.indexOf(wardrobe.role)
+      const band = male && wardrobe.role === 'Toymaker' ? 4 : roles.indexOf(wardrobe.role)
       const character = wardrobe.rig
       const label = [
         character,
@@ -103,11 +104,15 @@ try {
       rig.traverseVisible((o) => {
         if (!o.isMesh) return
         if (o.material.name === 'Graphite weave') {
-          verify(o.material.userData.cloth === wardrobe.gloves, 'wrong gloves')
+          verify((o.material.userData.cloth ?? 'Standard') === wardrobe.gloves, 'wrong gloves')
           gloves++
         }
         if (!/Forearm|Sleeve/.test(o.material.name)) return
         const uniform = renderer.properties.get(o.material).uniforms
+        verify(
+          (uniform?.sleeveStyle?.value ?? 0) === (band >= 0 ? 0 : sleeveArt(wardrobe)),
+          'incorrect or stale sleeve detail',
+        )
         if (band >= 0) {
           verify(uniform?.wrapStyle?.value === band, 'wrong band')
           const tone = tones[wardrobe.skin] ?? complexion[roleModel(wardrobe)]
@@ -141,6 +146,20 @@ try {
               n += 2
             }
       }
+      // Reuse the very same arm materials between consecutive previews.
+      // Long-sleeve trim must clear for every exposed arm and default suit.
+      const distinct = new Set()
+      const pair = blades.find((b) => b.id === 'Undertow')
+      for (const { role, sex } of characterPoses) {
+        const wardrobe = withRole({}, role, sex)
+        const detail = sleeveArt(wardrobe)
+        if (detail && !(wardrobe.role === 'Toymaker' && sex === 'Male')) distinct.add(detail)
+        draw(wardrobe, pair)
+        draw({ ...wardrobe, suit: 'Forest', gloves: 'Rally' })
+        draw({ rig: wardrobe.rig, gloves: 'Standard' }, pair, true)
+        n += 3
+      }
+      if (distinct.size < 12) throw Error('missing sleeve design')
       return n
     }
   })
@@ -157,10 +176,10 @@ try {
     )
     count += await page.evaluate((full) => window.checkArms(full), width === 720)
   }
-  assert(count >= 300)
+  assert(count >= 700)
   console.log(
     count,
-    'glove, forearm, tone and wrap checks passed through both rigs, alternate grips and resets.',
+    'glove, sleeve, tone and wrap checks passed through both rigs, alternate grips and resets.',
   )
 } finally {
   await done()

@@ -95,7 +95,7 @@ export function botVision() {
       included.push(o)
     }
   }
-  return (renderer, scene, camera, body) => {
+  return (renderer, scene, camera, body, planes = null) => {
     if (!body?.visible) return
     renderer.getDrawingBufferSize(size)
     const w = size.x, h = size.y
@@ -130,6 +130,8 @@ export function botVision() {
     renderer.getClearColor(clear)
     body.traverseVisible(include)
     try {
+      mask.clipIntersection = true
+      mask.clippingPlanes = planes
       scene.overrideMaterial = mask
       scene.background = null
       renderer.setRenderTarget(target)

@@ -1,3 +1,5 @@
+import { coverRail } from './land-cover.js'
+
 const half = Math.PI / 2
 const dark = 0x273138,
   brass = 0xe8a542,
@@ -254,6 +256,12 @@ export function renderStructures(k, map) {
     if (b.step) steps(k, b, ...colors)
     else if (b.detail === 'skylight') skylight(k, b)
     else if (b.detail === 'plate') deck(k, b, ...colors)
+    else if (b.detail === 'inspection' || b.detail === 'transfer') {
+      // Keep the inspection belt and parcel below the new impact rails.
+      const height = b.detail === 'inspection' ? 1.11 : b.h - 0.032
+      equipment(k, { ...b, h: height, detail: 'desk' }, ...colors)
+      coverRail(k, b, b.detail)
+    } else if (b.detail === 'barrier') coverRail(k, b, b.detail)
     else if (b.detail === 'desk' || b.detail === 'machine') equipment(k, b, ...colors)
     else panel(k, b, ...colors)
   }

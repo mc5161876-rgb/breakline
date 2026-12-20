@@ -28,10 +28,23 @@ const modes = {
     'Hold fire. Land three hits on a moving sphere, then switch.',
     '<circle cx="22" cy="16" r="9"/><circle cx="76" cy="33" r="9"/><path d="M39 21l17 6m-3-8 4 8-8 4" fill="none"/>',
   ],
-  sweep: ['Map sweep', 'Find four stationary bots. They won’t shoot back. Aim for headshots.'],
-  hunt: ['Bot hunt', 'Clear four armed bots in one life. They patrol, spot you and fire back.'],
+  sweep: [
+    'Map sweep',
+    'Find four stationary bots. They won’t shoot back.',
+    '<path d="M9 42V22l8-7 8 7v20zm63 0V22l8-7 8 7v20z" opacity=".45"/><path d="M37 42V17L49 6l12 11v25z"/><circle cx="49" cy="27" r="6" fill="#11252f"/>',
+  ],
+  hunt: [
+    'Bot hunt',
+    'Eliminate four roaming bots in one life.',
+    '<g fill="none" stroke-width="3"><circle cx="49" cy="25" r="18"/><path d="M49 1v13m0 22v13M25 25h13m22 0h13"/></g><circle cx="49" cy="25" r="5"/>',
+  ],
+  team: [
+    'Team match',
+    'Play elimination from 1v1 to 4v4. Bots fill every other seat.',
+    '<path d="M8 8l18 10 18-10v8L26 26 8 16zm0 16 18 10 18-10v8L26 42 8 32z"/><path d="M54 42l18-10 18 10v-8L72 24 54 34zm0-16 18-10 18 10v-8L72 8 54 18z" fill="#a4d7f3" stroke="#d2edff"/>',
+  ],
 }
-const bots = (m) => m === 'hunt' || m === 'sweep'
+const bots = (m) => m === 'hunt' || m === 'sweep' || m === 'team'
 const levels = ['easy', 'normal', 'hard']
 const title = (s) => s[0].toUpperCase() + s.slice(1)
 const clamp = (v, low, high) => Math.min(high, Math.max(low, v))
@@ -74,9 +87,11 @@ export function training({
   if (!levels.includes(level)) level = 'normal'
   for (const [id, map] of Object.entries(maps)) arena.add(new Option(map.name, id))
   const recordKey = () => mode + '.' + level
-  const seriesKey = () => (bots(mode) ? 'botSeries' : 'aimSeries')
+  let teamSize = Number(read('teamSize'))
+  if (![1, 2, 3, 4].includes(teamSize)) teamSize = 2
+  const seriesKey = () => (mode === 'team' ? 'teamSeries' : bots(mode) ? 'botSeries' : 'aimSeries')
   const lengths = {}
-  for (const key of ['aimSeries', 'botSeries']) {
+  for (const key of ['aimSeries', 'botSeries', 'teamSeries']) {
     const n = Number(read(key))
     lengths[key] = [3, 5].includes(n) ? n : 1
   }
@@ -91,6 +106,10 @@ export function training({
       btn.hidden = bots(id) !== bot
       btn.setAttribute('aria-pressed', id === mode)
     }
+    panel.toggleAttribute('data-team', mode === 'team')
+    el('train-size').hidden = mode !== 'team'
+    for (const btn of el('train-size').querySelectorAll('button'))
+      btn.setAttribute('aria-pressed', Number(btn.dataset.team) === teamSize)
     el('train-location').hidden = !bot
     el('train-level').hidden = mode === 'sweep'
     for (const btn of el('train-level').querySelectorAll('button'))
@@ -100,14 +119,24 @@ export function training({
     for (const btn of el('train-series').querySelectorAll('button'))
       btn.setAttribute('aria-pressed', Number(btn.dataset.series) === series)
     const best = Number(read(recordKey()))
-    el('train-meta').textContent = bot
-      ? series === 1
-        ? '2 min  /  4 bots'
-        : 'First to ' + Math.ceil(series / 2) + ' wins  /  2 min per round'
-      : (series > 1 ? series + ' × ' : '') +
-        '30 sec  /  ' +
-        (best > 0 ? 'Best round ' + best : 'Unlimited ammo')
-    el('train-go').textContent = 'Start ' + modes[mode][0].toLowerCase() + '   →'
+    el('train-meta').textContent =
+      mode === 'team'
+        ? (teamSize === 1
+            ? 'Solo'
+            : 'You + ' + (teamSize - 1) + (teamSize === 2 ? ' ally' : ' allies')) +
+          ' vs ' +
+          teamSize +
+          (teamSize === 1 ? ' bot' : ' bots') +
+          '  /  75s'
+        : bot
+          ? series === 1
+            ? '2 min  /  4 bots'
+            : 'First to ' + Math.ceil(series / 2) + ' wins  /  2 min per round'
+          : (series > 1 ? series + ' × ' : '') +
+            '30 sec  /  ' +
+            (best > 0 ? 'Best round ' + best : 'Unlimited ammo')
+    el('train-go').textContent =
+      mode === 'team' ? 'Start match   →' : 'Start ' + modes[mode][0].toLowerCase() + '   →'
   }
   for (const [id, [name, tip, icon]] of Object.entries(modes)) {
     const button = document.createElement('button')
@@ -132,6 +161,11 @@ export function training({
       lengths[seriesKey()] = Number(btn.dataset.series)
       choose(mode)
     }
+  for (const btn of el('train-size').querySelectorAll('button'))
+    btn.onclick = () => {
+      teamSize = Number(btn.dataset.team)
+      choose('team')
+    }
   el('train-aim').onclick = () => choose('flick')
   el('train-bots').onclick = () => choose('hunt')
   el('train-close').onclick = () => panel.close()
@@ -146,7 +180,8 @@ export function training({
     save('mode', mode)
     save('level', level)
     save(seriesKey(), lengths[seriesKey()])
-    if (bots(mode)) launchBots(arena.value, mode, level, lengths.botSeries)
+    if (mode === 'team') save('teamSize', teamSize)
+    if (bots(mode)) launchBots(arena.value, mode, level, lengths[seriesKey()], teamSize)
     else begin()
   }
 
@@ -316,8 +351,7 @@ export function training({
     lastShot = now
     const hit = run.fire(direction(pose))
     sound.play('shot', { style, suppressed: pose.appearance?.suppressed, local: true })
-    if (style === 'Spas' && mode !== 'switch')
-      sound.play('cycle', { style }, sound.now() + 0.15)
+    if (style === 'Spas' && mode !== 'switch') sound.play('cycle', { style }, sound.now() + 0.15)
     if (hit) {
       sound.play('hit')
       hitAt = now

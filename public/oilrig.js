@@ -1,4 +1,4 @@
-import { structure } from './structures.js'
+import { coverHeight, structure } from './structures.js'
 
 // Datum is the enclosed lower process floor. The boat landing, suspended
 // tank gallery and the sea beneath it are all live routes.
@@ -210,7 +210,7 @@ export function oilrig() {
           ]
     wall('z', s * 5.6, -4.54, 4.54, middle, top - 0.28, 'safety', openings)
     sign('02  TRANSFER', 0, middle + 3.05, 4.803 * s, s > 0 ? 0 : Math.PI, 3.1, 0.49)
-    solid(-2.96 * s, -7.42 * s, 2.89, 1.45, middle, middle + 1.08, 'iron', 'desk')
+    solid(-2.96 * s, -7.42 * s, 2.89, 1.45, middle, middle + coverHeight, 'iron', 'transfer')
     tankUnit(1.11 * s, middle, 11.78 * s, 4.56, 1.83, 1.91)
     part('freight', -9.41 * s, 10.12 * s, 2.87, 4.71, middle, middle + 2.75, mat)
     crate(-8.11 * s, middle, 2.76 * s)

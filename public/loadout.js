@@ -1,3 +1,4 @@
+import { lowArms } from './low-pose.js'
 import { griddyArms } from './griddy.js'
 import { dress, dressHands } from './outfit.js'
 import { rolledHands, shortSleeves } from './wristband.js'
@@ -264,6 +265,11 @@ function rigArms(body, seat) {
     const ring = player.karambit
     const name = ring ? player.appearance?.ring : player.appearance?.blade
     wield(name, ring, player.toss ? 1 : swingProgress, reverse, swing)
+    // The unarmed hand normally drops to the thigh during a cut.
+    if (player.crouch && !pairedBlade(name)) {
+      left.rotation.x += 0.56 * player.crouch
+      leftLower.rotation.z += 0.12 * player.crouch
+    }
   }
 }
 
@@ -297,7 +303,8 @@ export function actor(scene, assets, teamSeat) {
   })
   const shadowKey = new T.Vector4()
   const jump = jumpMotion()
-  let prevLook,
+  let prevCrouch,
+    prevLook,
     prevEnd,
     prevPaint,
     prevInfected,
@@ -342,6 +349,7 @@ export function actor(scene, assets, teamSeat) {
       arms = rigArms(body, rig)
       if (!rigs.has(body))
         rigs.set(body, {
+          lowArms: lowArms(T, body),
           legs: [-1, 1].map((side) => rigLeg(T, body, side)),
           fall: fallRig(T, body, equipment, contacts, rig),
         })
@@ -365,7 +373,8 @@ export function actor(scene, assets, teamSeat) {
     prevInfected = infected
     if (down && fallTime >= 1.2 && down.time >= 1.2) return false
     const phase = p.gait ?? now * strideRate
-    const { speed: v, dip, lean, twist, roll, dance } = torsoPose(p, phase)
+    const posture = torsoPose(p, phase)
+    const { speed: v, dip, lean, twist, roll, dance } = posture
     if (p.throwRecovery !== lastRecovery || now < recoveryAt) {
       lastRecovery = p.throwRecovery
       recoveryAt = now
@@ -397,6 +406,7 @@ export function actor(scene, assets, teamSeat) {
       cycle = tempestAction(active, now, p.kick, p.reloadProgress, p.ammo, p.shot)
     }
     const changed =
+      prevCrouch !== p.crouch ||
       down ||
       !body.visible ||
       moving ||
@@ -419,6 +429,7 @@ export function actor(scene, assets, teamSeat) {
     if (!changed) return false
     shadowKey.set(p.x, p.y, p.z, p.yaw)
     wasMoving = moving
+    prevCrouch = p.crouch
     prevKick = p.kick
     prevLook = look
     prevPaint = paint
@@ -480,6 +491,11 @@ export function actor(scene, assets, teamSeat) {
     body.position.set(p.x, p.y, p.z)
     body.rotation.y = p.yaw + (dance?.spin ?? 0)
     const gait = stridePose(p, phase, flight)
+    if (posture.crouch) {
+      gait.crouch = posture.crouch
+      gait.push = posture.back
+      gait.dip = dip
+    }
     if (dance) {
       Object.assign(gait, { dance, hip: dance.hip, dip, amount: 0, pivot: 0, tuck: 0 })
     }
@@ -488,14 +504,18 @@ export function actor(scene, assets, teamSeat) {
     // off the shared torso pose evaluated in the simulation.
     pelvis.position.x = gait.hip
     torso.position.x = dance ? 0 : -gait.hip
+    const localRig = rigs.get(body)
+    const seated = localRig.lowArms
+    seated.reset()
     arms(p, phase, v, cycle, recovery, reverse)
+    seated.pose(posture, p)
     torso.rotation.set(lean, twist, roll, 'YXZ')
     const pitch = dance?.rootPitch ?? 0
     pelvis.rotation.x = pitch
     pelvis.position.y = -dip + torso.position.y * (1 - Math.cos(pitch))
-    pelvis.position.z = -(dance?.forward ?? 0) - torso.position.y * Math.sin(pitch)
+    pelvis.position.z =
+      -(dance?.forward ?? 0) - torso.position.y * Math.sin(pitch) + (gait.push || 0)
     if (pitch) torso.quaternion.premultiply(balanceRotation.setFromAxisAngle(balanceAxis, -pitch))
-    const localRig = rigs.get(body)
     equipment.visible = !dance
     if (dance) localRig.emote ??= griddyArms(body)
     localRig.emote?.(dance, wardrobe?.gloves)

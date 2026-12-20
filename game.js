@@ -1,3 +1,4 @@
+import { MatchStats } from './match-stats.js'
 import { practiceLanes } from './practice-lanes.js'
 import { canSetName, cleanPlayerName } from './public/player-names.js'
 import { cosmetics } from './public/cosmetics.js'
@@ -12,6 +13,7 @@ import {
 } from './infected.js'
 import { protocol } from './public/build.js'
 import { isEmote, stopEmote } from './public/emotes.js'
+import { crouchBit, eyeHeight, chestHeight } from './public/stance.js'
 import { advanceStride, walkBit } from './public/gait.js'
 import { primaryChoices } from './public/gear-names.js'
 import {
@@ -26,7 +28,18 @@ import { flagHome } from './public/flag-home.js'
 import { maps, armorSpots } from './public/maps.js'
 import { viewsFor } from './public/views.js'
 import { applyKick, recoverKick, damageFor, shotBloom } from './public/balance.js'
-import { direction, dt, eye, ground, radius, spawn, trace, validMap } from './public/arena.js'
+import { headCenter } from './public/pose.js'
+import {
+  direction,
+  dt,
+  eye,
+  ground,
+  radius,
+  spawn,
+  castWorld,
+  traceTarget,
+  validMap,
+} from './public/arena.js'
 import {
   burstRecoveryTicks,
   burstSize,
@@ -206,6 +219,7 @@ export class Game {
     this.names = this.online.map(() => null)
     this.appearance = this.online.map(() => null)
     this.picks = this.online.map(defaultUtilities)
+    this.stats = new MatchStats(this.online.length)
     this.resetPlayers()
   }
   effects = []
@@ -259,6 +273,7 @@ export class Game {
   clearScoreboard() {
     this.history = ''
     this.scores = [0, 0]
+    if (this.stats) this.stats = new MatchStats(this.online.length)
     this.round = 1
   }
   // A rule edit can arrive before a point is awarded. Recheck at the
@@ -278,6 +293,7 @@ export class Game {
     this.ticks = phase === 'countdown' ? this.config.pickSeconds * 60 : 0
   }
   resetPlayers(phase = 'warmup') {
+    this.stats?.begin()
     this.infection = this.mode === 'infected' ? prepareInfection(this, phase) : null
     this.boards = maps[this.map].boards?.map(() => boardHP)
     this.sweepTicks = 0
@@ -396,7 +412,7 @@ export class Game {
       practice.respawn = 60
     }
   }
-  damage(i, amount, protectedHit = false) {
+  damage(i, amount, protectedHit = false, attacker, head = false) {
     const p = this.players[i]
     if (this.phase !== 'live' || !p?.hp || !Number.isFinite(amount)) return 0
     if (amount <= 0) return 0
@@ -405,6 +421,7 @@ export class Game {
     p.armor -= absorbed
     const lost = Math.min(p.hp, Math.round(amount) - absorbed)
     p.hp -= lost
+    if (lost && this.mode === 'elimination') this.stats?.hit(i, attacker, lost, !p.hp, head)
     if (!p.hp) {
       this.queuedCut[i] = false
       stopEmote(p)
@@ -733,7 +750,7 @@ export class Game {
     if (m.seq <= (q.at(-1)?.seq ?? this.players[i].seq)) return
     const command = {
       seq: m.seq,
-      k: m.k & (31 | walkBit),
+      k: m.k & (31 | walkBit | crouchBit),
       yaw: m.yaw,
       pitch: Math.max(-1.5, Math.min(1.5, m.pitch)),
       knife: m.knife === true,
@@ -763,6 +780,7 @@ export class Game {
     enqueue(q, command)
   }
   finish(i) {
+    if (this.mode === 'elimination') this.stats?.commit()
     this.queuedCut.fill(false)
     this.effects = []
     if (this.infection) {
@@ -787,8 +805,11 @@ export class Game {
   // each pellet. Use the closest enemy contact for the primary hit marker.
   resolveShot(i, direction, previousHP) {
     if (this.players[i].lastStyle !== 'Spas') return this.resolveRay(i, direction, previousHP)
+    // A volley sees one pose per living opponent. Its nine pellets
+    // still take independent paths through cover.
+    const heads = []
     const contacts = spasDirections(direction, this.random).map((ray) =>
-      this.resolveRay(i, ray, previousHP),
+      this.resolveRay(i, ray, previousHP, false, heads),
     )
     let primary = contacts[0]
     for (const c of contacts)
@@ -808,27 +829,26 @@ export class Game {
   allies(i, j) {
     return this.infection ? this.players[i].infected === this.players[j].infected : i % 2 === j % 2
   }
-  resolveRay(i, direction, previousHP, sniper = isSniper(this.players[i].lastStyle)) {
-    const p = this.players[i]
+  resolveRay(i, direction, previousHP, sniper = isSniper(this.players[i].lastStyle), heads) {
+    const ray = castWorld(this.players[i], direction, this.boards, sniper)
     if (this.phase !== 'live') {
       const dummy = this.practice?.target
-      return { impact: trace(p, dummy?.hp ? dummy : null, direction, this.boards, sniper) }
+      return { impact: traceTarget(ray, dummy?.hp ? dummy : null) }
     }
     let impact, victim
     for (const [seat, other] of this.players.entries()) {
       if (seat === i || !previousHP[seat]) continue
-      const target = equipped(other)
-      const hit = trace(
-        p,
-        {
+      let center = heads?.[seat]
+      if (!center) {
+        const target = equipped(other)
+        center = headCenter({
           ...target,
           reloadProgress: target.reload ? 1 - target.reload / target.reloadTotal : 1,
           reloadTail: finishFraction(this.config, target.reloadTotal),
-        },
-        direction,
-        this.boards,
-        sniper,
-      )
+        })
+        if (heads) heads[seat] = center
+      }
+      const hit = traceTarget(ray, other, center)
       if (
         !impact ||
         hit.distance < impact.distance ||
@@ -838,7 +858,7 @@ export class Game {
         victim = seat
       }
     }
-    if (!impact) impact = trace(p, null, direction, this.boards, sniper)
+    if (!impact) impact = traceTarget(ray, null)
     if (impact.hit && (this.infection || this.teamSize > 1)) {
       if (this.allies(victim, i)) {
         impact.blockedBy = victim
@@ -854,7 +874,8 @@ export class Game {
     const p = this.players[i]
     const aim = direction(p)
     const reach = p.infected ? 1.9 : bladeReach
-    const { impact } = this.resolveRay(i, aim, previousHP, false)
+    const { impact, victim } = this.resolveRay(i, aim, previousHP, false)
+    const cone = p.infected ? 0.62 : 0.77
     if (impact.board != null && impact.distance <= bladeReach) {
       p.breaches = (p.breaches ?? 0) + 1
       p.lastBreach = impact.board
@@ -871,14 +892,22 @@ export class Game {
         y = q.y - p.y,
         z = q.z - p.z
       const d = Math.hypot(x, y, z)
+      if (d > nearest) continue
+      const forward = x * aim[0] + z * aim[2]
+      if (d > 0.4 && forward + y * aim[1] < d * cone) {
+        // A close croucher can put the crosshair steeply above or below
+        // the feet-to-feet cone. Only a direct hit may relax its pitch.
+        if (
+          !impact.hit ||
+          impact.distance > reach ||
+          (live && victim !== q.seat) ||
+          forward < Math.hypot(x, z) * Math.cos(p.pitch) * cone
+        )
+          continue
+      }
       if (
-        d > nearest ||
-        (d > 0.4 && x * aim[0] + y * aim[1] + z * aim[2] < d * (p.infected ? 0.62 : 0.77))
-      )
-        continue
-      if (
-        !visibleFrom(p, eye, q.x, q.y + 1.1, q.z, this.boards) &&
-        !visibleFrom(p, eye, q.x, q.y + eye, q.z, this.boards)
+        !visibleFrom(p, eyeHeight(p), q.x, q.y + chestHeight(q), q.z, this.boards) &&
+        !visibleFrom(p, eyeHeight(p), q.x, q.y + eyeHeight(q), q.z, this.boards)
       )
         continue
       nearest = d
@@ -887,7 +916,7 @@ export class Game {
     if (!target || (live && this.allies(i, target.seat))) return
     p.bladeHits = (p.bladeHits ?? 0) + 1
     if (!live) this.hitDummy(60, { distance: nearest, blade: true })
-    else if (this.damage(target.seat, p.infected ? 100 : 60, !p.infected) && !target.hp) {
+    else if (this.damage(target.seat, p.infected ? 100 : 60, !p.infected, i) && !target.hp) {
       const kit = this.appearance[i]
       target.fatal = {
         owner: i,
@@ -1006,7 +1035,10 @@ export class Game {
       }
       this.stepCut(i, p, m)
       if (this.online[i]) {
-        stepPlayer(p, m?.k ?? 0, this.config, m?.knife, this.boards, m)
+        // A skipped command stops movement, but mustn't pop a stationary
+        // player out of cover when packets arrive in a burst.
+        const keys = m?.k ?? (p.crouchHeld ? crouchBit : 0)
+        stepPlayer(p, keys, this.config, m?.knife, this.boards, m)
         const stowed = p.sidearm || p.knife || p.utility || p.throwRecovery || m?.throwSlot != null
         if (shotgun && stowed) this.stopShells(p)
         if (m?.reload || (shotgun && !stowed && !p.cycle && (p.queueShell || !p.ammo)))
@@ -1103,7 +1135,7 @@ export class Game {
         if (practice) dummyDamage += amount
         else {
           const torso = !impact.headshot && !impact.legshot
-          const lost = this.damage(victim, amount, torso)
+          const lost = this.damage(victim, amount, torso, i, impact.headshot)
           if (lost && !this.players[victim].hp)
             this.players[victim].fatal = {
               owner: i,
@@ -1136,7 +1168,7 @@ export class Game {
     if (this.effects.length)
       advanceUtility(this, (victim, amount, owner) => {
         if (victim === 'dummy') this.hitDummy(amount)
-        else if (this.damage(victim, amount) && !this.players[victim].hp)
+        else if (this.damage(victim, amount, false, owner) && !this.players[victim].hp)
           this.players[victim].fatal = { owner, zone: 'fire' }
       })
     if (this.phase === 'live') {
@@ -1185,6 +1217,9 @@ export class Game {
       players,
       ready,
       scores,
+      ...(this.stats && this.mode === 'elimination' && phase !== 'warmup'
+        ? { scoreboard: this.stats.rows }
+        : {}),
       history: this.history,
       config,
       next: this.infection ? config : next,

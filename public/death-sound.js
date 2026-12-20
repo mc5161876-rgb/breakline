@@ -3,7 +3,7 @@ import { footSurface } from './footing.js'
 
 // Use the match mixer's clock throughout. Even if rendering stalls, the gear,
 // body and surface meet at the same instant, with no pending browser timers.
-export function roundEndSound(sound, m, old, me, space) {
+export function roundEndSound(sound, m, old, me, space, listener = m.players[me]) {
   if (
     old?.phase !== 'live' ||
     m.epoch !== old.epoch ||
@@ -30,7 +30,6 @@ export function roundEndSound(sound, m, old, me, space) {
   const surface = footSurface(m.map, body)
   const location = { space, gain: 0.91, cutoff: 6900 }
   if (!local) {
-    const listener = m.players[me]
     const source = spatial(listener, body)
     const path = contactPath(m.map, listener, body, 'land', surface.material, source.distance)
     location.distance = source.distance
@@ -50,5 +49,6 @@ export function roundEndSound(sound, m, old, me, space) {
     )
   }
   // Let the last shot and the floor contact breathe before the score cue.
-  if (m.phase !== 'live' && m.winner !== -1) sound.play(m.winner === team ? 'win' : 'loss', { gain: 0.52 }, now + 1.04)
+  if (m.phase !== 'live' && m.winner !== -1)
+    sound.play(m.winner === team ? 'win' : 'loss', { gain: 0.52 }, now + 1.04)
 }

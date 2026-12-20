@@ -1,5 +1,5 @@
 import * as T from './three.js'
-import { eye } from './arena.js'
+import { eyeHeight } from './stance.js'
 import { visibleFrom } from './utility.js'
 
 // The point of the badge anchors just above the helmet. In addition to the
@@ -46,7 +46,7 @@ function mark(sprite, target, camera, pov, effects, boards) {
   sprite.visible = false
   if (!target?.hp) return
   const x = target.x - pov.x,
-    y = target.y + eye - pov.y,
+    y = target.y + eyeHeight(target) - pov.y,
     z = target.z - pov.z
   const depth = -(
     x * camera.matrix.elements[8] +
@@ -55,7 +55,7 @@ function mark(sprite, target, camera, pov, effects, boards) {
   )
   // A high marker can peek over a low roof even with depth testing. Require
   // a clear path to the head itself, and suppress tags across active smoke.
-  if (depth < 0.15 || !visibleFrom(target, eye, pov.x, pov.y, pov.z, boards)) return
+  if (depth < 0.15 || !visibleFrom(target, eyeHeight(target), pov.x, pov.y, pov.z, boards)) return
   for (const e of effects) {
     if (!e.active || e.kind !== 'smoke') continue
     const dx = e.x - pov.x,
@@ -66,7 +66,7 @@ function mark(sprite, target, camera, pov, effects, boards) {
   }
   const height = T.MathUtils.clamp(innerHeight * 0.042, 24, 42)
   sprite.scale.setScalar((2 * depth * height) / (innerHeight * camera.projectionMatrix.elements[5]))
-  sprite.position.set(target.x, target.y + 1.93, target.z)
+  sprite.position.set(target.x, target.y + eyeHeight(target) + 0.31, target.z)
   sprite.visible = true
 }
 
@@ -97,7 +97,7 @@ export function squad(scene, makeActor) {
       // Detach inactive roots so they incur no matrix updates in a duel.
       if (target && !member.root.parent) scene.add(member.root)
       if (!target) scene.remove(member.root)
-      if (member.draw(target, now)) changed = true
+      if (member.draw(target, now, boards)) changed = true
       // Infection changes allegiance within a life, independently of seat
       // parity. Keep player numbers stable through the outbreak and respawns.
       if (member.badge) member.badge.visible = false

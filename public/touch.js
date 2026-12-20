@@ -177,12 +177,25 @@ export function touchControls({ world, input, look, exit, change }) {
     }
   }
 
-  function gear(name, knife, zoom, next, grenade, infected = false, emote) {
+  function gear(name, knife, zoom, next, grenade, infected = false, emote, { crouch, low } = {}) {
+    const stance = find('crouch')
+    stance.setAttribute('aria-pressed', String(!!crouch))
+    stance.lastElementChild.textContent = crouch ? 'Stand' : 'Crouch'
+    // The button reflects the requested stance. Only mark the player
+    // crouched on the stick while low, never in midair or on a ladder.
+    stick.toggleAttribute('data-low', !!low)
     const dance = find('emote')
     dance.hidden = !name || !!grenade || !emote
     if (!dance.hidden) {
-      dance.textContent = emote.active ? 'Stop' : emote.name.length > 8 ? 'Dance' : emote.name
-      dance.setAttribute('aria-label', emote.name + ' emote')
+      dance.disabled = crouch && !emote.active
+      dance.textContent = dance.disabled
+        ? 'Stand to dance'
+        : emote.active
+          ? 'Stop'
+          : emote.name.length > 8
+            ? 'Dance'
+            : emote.name
+      dance.setAttribute('aria-label', dance.disabled ? 'Stand to dance' : emote.name + ' emote')
       dance.setAttribute('aria-pressed', String(emote.active))
     }
     const swap = find('swap')
