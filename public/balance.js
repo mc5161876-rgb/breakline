@@ -2,7 +2,7 @@
 // resolved separately by the match, before body damage is applied.
 const singleHit = (style) => style === 'Ridge' || style === 'Quarry'
 // Distances are in arena units. The chooser and the match use the same curve.
-export const spasRange = { near: 3.5, far: 10 }
+export const spasRange = { near: 3.3, far: 10 }
 export const spasSpread = 3.85
 export const smgRange = { near: 8, far: 28 }
 export const quietRange = { near: 16, far: 30 }
@@ -53,9 +53,9 @@ export function shotBloom(style, scoped = false, movementBloom = 0) {
   return Math.hypot(hipFireDegrees, movementBloom)
 }
 
-// Original camera impulses, in thousandths of a radian. Ease the climb
+// Recoil impulses, in thousandths of a radian. Ease the climb
 // above each knee and let successive accents pull it both up and down.
-// The opening plays once. The longer phrases keep their own lateral rhythm.
+// After four opening shots, repeat the same left/right sweep until recovery.
 const automatic = {
   Tempest: {
     knee: 55,
@@ -64,48 +64,32 @@ const automatic = {
     side: [-4, 5, -5, 4, -7, 2, -6, 4, -3, 8, -2, 6],
   },
   Delta: {
-    knee: 65,
+    knee: 66,
     damping: 0.24,
-    rise: [
-      19, 16, 18, 15, 16, 17, 14, 17, 11, 14, 18, 10, 9, 15, 17, 12, 8, 13, 17, 16, 10, 8, 13, 17,
-      12,
-    ],
-    side: [
-      0, 0, -4, -6, -8, -11, -10, -5, 4, 11, 15, 15, 12, 7, 1, -7, -13, -16, -13, -10, -3, 7, 12,
-      15, 11,
-    ],
+    rise: [15, 15, 15, 15, 17, 18, 17, 15, 13, 12, 13, 15, 17, 18, 17, 15],
+    side: [0, 0, -2, -6, -19, -14, -6, 8, 16, 17, 19, 14, 6, -8, -16, -17],
   },
   Ember: {
-    knee: 73,
+    knee: 76,
     damping: 0.22,
-    rise: [
-      17, 13, 16, 12, 23, 19, 25, 17, 20, 24, 13, 22, 14, 10, 21, 24, 16, 20, 11, 15, 22, 25, 17,
-      12, 20,
-    ],
-    side: [
-      0, 0, 4, 6, 12, 15, 14, 10, -4, -15, -21, -23, -17, -9, -3, 12, 22, 21, 16, 11, -5, -14, -20,
-      -23, -12,
-    ],
+    rise: [17, 17, 17, 18, 21, 25, 24, 20, 17, 15, 17, 21, 25, 24, 20, 17],
+    side: [0, 0, 5, 11, 28, 21, 8, -11, -24, -24, -28, -21, -8, 11, 24, 24],
   },
   Swift: {
-    knee: 40,
+    knee: 42,
     damping: 0.27,
-    rise: [
-      10, 11, 13, 10, 13, 11, 12, 9, 13, 10, 7, 8, 13, 11, 7, 9, 12, 14, 9, 6, 11, 12, 8, 7, 12,
-    ],
-    side: [
-      0, 0, 3, 4, 7, 8, 6, -2, -7, -11, -11, -8, -5, 1, 8, 12, 10, 6, -3, -9, -12, -9, -4, 4, 10,
-    ],
+    rise: [10, 11, 12, 12, 13, 14, 12, 10, 9, 10, 12, 14, 13, 11],
+    side: [0, 0, 2, 6, 16, 8, -7, -15, -15, -16, -8, 7, 15, 15],
   },
 }
 // A fresh three-beat arc on each accepted Surge tap.
 const surge = [
-  [16, -3],
-  [20, 9],
-  [23, 5],
+  [16, 0],
+  [22, 9],
+  [24, 7],
 ]
-const coveRise = [0.017, 0.013, 0.016, 0.012]
-const coveSide = [0.004, 0.006, 0.004, -0.003, -0.006, -0.006, -0.004, 0.003]
+const coveRise = [0.016, 0.016, 0.018, 0.018]
+const coveSide = [0.005, 0.009, 0.005, -0.004, -0.005, -0.009, -0.005, 0.004]
 const returnTicks = 22
 // Faster visual recovery keeps adjacent pulses separate at the new cadence.
 const pulseMs = {

@@ -343,7 +343,7 @@ test('both snipers need a new press after cycling, after reload and across missi
   }
 })
 
-test('Delta opens higher and cycles faster, Ember climbs further and both recover fully', () => {
+test('Delta opens lower and cycles faster, Ember climbs further and both recover fully', () => {
   const results = ['Ember', 'Delta'].map((style) => {
     const g = match({}, style)
     const p = g.players[0]
@@ -365,7 +365,7 @@ test('Delta opens higher and cycles faster, Ember climbs further and both recove
   const [ember, delta] = results
   assert.equal(ember.interval, 6)
   assert.equal(delta.interval, 5)
-  assert.ok(delta.rise > ember.rise && ember.peak > delta.peak && delta.shot > ember.shot)
+  assert.ok(delta.rise < ember.rise && ember.peak > delta.peak && delta.shot > ember.shot)
 })
 
 test('practice stays in warmup, respawns, moves and yields the empty seat to a friend', () => {

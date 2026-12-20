@@ -324,12 +324,16 @@ test('the SPAS holds doorways, loses its one-shot in the room and cannot two-sho
   assert.equal(shotgunSpread(4, 200).one, 1)
   assert.equal(shotgunSpread(5, 200).one, 1)
   assert.equal(shotgunSpread(7, 200).one, 0)
-  assert.equal(shotgunSpread(8, 200).two, 1)
+  const edge = shotgunSpread(6, 1000)
+  assert.ok(edge.one > 0.2 && edge.one < 0.4)
+  assert.equal(shotgunSpread(7, 200).two, 1)
+  const room = shotgunSpread(8, 500)
+  assert.ok(room.two > 0.6 && room.two < 0.8)
   for (const h of [0.85, 1.1, 1.4, 1.65]) {
     assert.equal(shotgunSpread(10, 200, h).two, 0)
     assert(shotgunSpread(14, 100, h).peak < 30)
   }
-  assert.equal(damageFor('Spas', 100, 3.5), 15)
+  assert.equal(damageFor('Spas', 100, 3.3), 15)
   assert.equal(damageFor('Spas', 100, 10), 5)
   assert.equal(damageFor('Spas', 100, 16), 2)
 })

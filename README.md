@@ -1,4 +1,6 @@
-# Breakline · 0.19.0
+# Breakline · 0.19.1
+
+**Weapon balance in 0.19.1.** SPAS-12 damage starts falling at 3.3 m, down from 3.5 m. Try three-shot bursts with the M4 or learn the AK’s stronger climb. Both rifles repeat a 12-shot sweep after their first four shots. The MPX changes direction faster. The FAMAS starts straight up and pulls sideways on the second kick. The Glock rewards spacing your taps.
 
 **Play with friends.** Pick Elimination, Gun Game, Capture the Flag or Infected. Choose **Arena** to preview all 15 maps, then select the match size and **Create lobby**. Use **Invite friends → Copy link**. Only share this private link with the people you want to join. Players can join without an account.
 
@@ -67,7 +69,7 @@ Use the browser lobby or open **Game → Extras → Play Solo** in a desktop dow
 
 ### SPAS-12
 
-Open **Loadout** with **B**, press **7**, then **Enter**. In play, **1** returns to your primary. The SPAS-12 holds eight shells and fires nine pellets per shot. Tap once per shot and allow 0.8 seconds for the pump. With a 3.85° spread at rest, each pellet deals 15 body damage through 3.5 m, falling to 5 at 10 m and 2 from 16 m onward.
+Open **Loadout** with **B**, press **7**, then **Enter**. In play, **1** returns to your primary. The SPAS-12 holds eight shells and fires nine pellets per shot. Tap once per shot and allow 0.8 seconds for the pump. With a 3.85° spread at rest, each pellet deals 15 body damage through 3.3 m, falling to 5 at 10 m and 2 from 16 m onward.
 
 Press **R** to load one shell every 0.63 seconds. Fire to interrupt once a shell is loaded. A refill from empty ends with a pump that locks the final stroke. The shotgun has no silencer.
 

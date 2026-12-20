@@ -73,34 +73,67 @@ test('hip-fire adds to movement spread without changing scoped movement or rifle
   }
 })
 
-test('Ember accents alternate, Delta opens higher, both sweep predictably after two lifts', () => {
-  const ember = burst('Ember')
-  const delta = burst('Delta')
-  assert.ok(ember[0][0] >= 0.016)
-  assert.ok(ember.slice(0, 4).every(([rise], i) => delta[i][0] > rise))
-  assert.ok(ember[2][1] * delta[2][1] < 0)
+test('M4 opens lower than AK and the first three rifle shots stay on the vertical axis', () => {
+  const ember = burst('Ember', duelDefaults.delay)
+  const delta = burst('Delta', duelDefaults.delay)
+  assert.ok(ember.slice(0, 4).every(([rise], i) => delta[i][0] < rise))
+  assert.ok(ember[2][1] > 0 && delta[2][1] < 0)
   for (const path of [ember, delta]) {
     assert.equal(path[0][1], 0)
     assert.equal(path[1][1], 0)
     assert.ok(path[0][0] < path[1][0] && path[1][0] < path[2][0])
-    assert.ok(path.some(([, yaw]) => yaw > 0.008))
-    assert.ok(path.some(([, yaw]) => yaw < -0.008))
   }
-  const player = {}
-  const beats = ember.slice(0, 4).map(() => {
-    advance(player, 9)
-    const before = player.recoil
-    applyKick(player, 'Ember')
-    return player.recoil - before
-  })
-  assert.ok(beats[0] > beats[1] && beats[1] < beats[2] && beats[2] > beats[3])
+})
+
+test('automatic sweeps repeat and the previous cycle’s corrections reduce shot drift', () => {
+  for (const [style, period] of [
+    ['Ember', 12],
+    ['Delta', 12],
+    ['Swift', 10],
+  ]) {
+    const player = { pitch: 0, yaw: 0, bloom: 0 }
+    const path = []
+    for (let i = 0; i < 30; i++) {
+      const ray = shotDirection(player)
+      if (i === 0) assert.deepEqual(ray, shotDirection({ pitch: 0, yaw: 0 }))
+      if (i >= 4 + period) {
+        const [pitch, yaw] = path[i - period]
+        const corrected = shotDirection({ ...player, pitch: -pitch, yaw: -yaw })
+        assert.ok(Math.abs(corrected[0]) < 0.003, style + ' lateral drift')
+        assert.ok(Math.abs(corrected[1]) < Math.abs(ray[1]), style + ' climb')
+      }
+      path.push([player.recoil, player.recoilYaw])
+      applyKick(player, style)
+      advance(player, shotTicks(duelDefaults, style))
+    }
+  }
+})
+
+test('recoil persists until the last recovery tick resets the pattern', () => {
+  for (const [style, ticks] of [
+    ['Ember', 25],
+    ['Delta', 25],
+    ['Swift', 18],
+    ['Cove', 25],
+    ['Surge', 16],
+  ]) {
+    const player = {}
+    for (let i = 0; i < (style === 'Surge' ? 3 : 6); i++) {
+      advance(player, shotTicks(duelDefaults, style))
+      applyKick(player, style)
+    }
+    advance(player, ticks - 1)
+    assert.ok(player.recoil > 0 && player._kickBeat > 0)
+    recoverKick(player)
+    assert.deepEqual([player.recoil, player.recoilYaw, player._kickBeat], [0, 0, 0])
+  }
 })
 
 test('sustained camera paths never freeze, revisit both sides and are repeatable', () => {
   const windows = {
-    Delta: [0.1, 0.128, 0.028, 0.045],
-    Ember: [0.12, 0.155, 0.038, 0.06],
-    Swift: [0.068, 0.09, 0.018, 0.035],
+    Delta: [0.12, 0.128, 0.037, 0.045],
+    Ember: [0.145, 0.155, 0.05, 0.06],
+    Swift: [0.08, 0.09, 0.027, 0.035],
   }
   for (const [style, [min, max, turn, limit]] of Object.entries(windows)) {
     const path = burst(style, duelDefaults.delay, 30)
@@ -183,7 +216,15 @@ test('default cadence separates sustained MPX, three-beat FAMAS and the two rifl
 })
 
 test('each visible name and original ID launches the same primary', () => {
-  assert.deepEqual(primaryChoices.map(gearName), ['AK', 'M4', 'Ballista', 'DSR', 'FAMAS', 'MPX', 'SPAS-12'])
+  assert.deepEqual(primaryChoices.map(gearName), [
+    'AK',
+    'M4',
+    'Ballista',
+    'DSR',
+    'FAMAS',
+    'MPX',
+    'SPAS-12',
+  ])
   for (const id of primaryChoices) {
     assert.equal(primaryId(gearName(id)), id)
     assert.equal(primaryId(id), id)
