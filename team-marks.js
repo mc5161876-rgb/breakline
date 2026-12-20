@@ -4,10 +4,10 @@ const gap = Math.round(1.4 / dt)
 
 // A callout fixes a point in the arena. The server traces from the last
 // accepted pose. No position, player or lifetime supplied by a client is used.
-export function teamMark(game, seat, epoch) {
+export function teamMark(game, seat, epoch, life) {
   if (
     game.phase !== 'live' ||
-    game.mode !== 'elimination' ||
+    (game.mode !== 'elimination' && (game.mode !== 'flag' || !game.flag)) ||
     game.teamSize < 2 ||
     epoch !== game.epoch ||
     !game.online[seat] ||
@@ -18,7 +18,7 @@ export function teamMark(game, seat, epoch) {
   )
     return
   const p = game.players[seat]
-  if (p.emote) return
+  if (p.emote || (game.flag && p.life !== life)) return
   const tick = game.roundTick
   const last = lastMark.get(p)
   if (last?.epoch === epoch && tick - last.tick < gap) return
@@ -38,8 +38,8 @@ export function teamMark(game, seat, epoch) {
   return point
 }
 
-export function shareMark(room, i, epoch, send) {
-  const point = teamMark(room.game, i, epoch)
+export function shareMark(room, i, epoch, send, life) {
+  const point = teamMark(room.game, i, epoch, life)
   if (!point) return
   if (point.miss) return send(room.seats[i].ws, point)
   // Shared snapshots are sent to both teams. Keep this message separate,

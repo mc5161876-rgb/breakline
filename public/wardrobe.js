@@ -27,8 +27,24 @@ export const wardrobeOptions = {
     'Graphite',
     'Rally',
     'Abyss',
+    'Relay',
+    'Breaker',
+    'Apex',
   ],
-  paint: ['Standard', 'Regatta', 'Strata', 'Koi', 'Disco', 'Gilded', 'Polar', 'Circuit', 'Eclipse'],
+  paint: [
+    'Standard',
+    'Regatta',
+    'Strata',
+    'Koi',
+    'Disco',
+    'Gilded',
+    'Polar',
+    'Circuit',
+    'Eclipse',
+    'Pitlane',
+    'Orchid',
+    'Viper',
+  ],
 }
 
 export const paintable = [...primaryChoices, 'Cove']

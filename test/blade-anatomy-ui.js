@@ -104,6 +104,15 @@ try {
           appearance: { ring: id, blade: id },
         }
         now += 5000
+        const rifle = { ...player, knife: false, appearance: { style: 'Delta' } }
+        draw(rifle, now - 200)
+        const skin = world.getObjectByName(seat ? 'Flint' : 'Harbor').skeleton.bones
+        const sleeves = ['RightForeArm', 'LeftForeArm'].map((name) => {
+          const bone = world.getObjectByName(name)
+          const slot = skin.indexOf(bone)
+          if (slot < 0) throw Error('Lost original sleeve after switching to the rifle')
+          return { bone, slot }
+        })
         view.setBlades(id, id, now - 1600)
         view.setKnife(true, now - 1500, curved)
         view.draw(now - 500, 0, 0, 1, 0)
@@ -121,7 +130,8 @@ try {
           const left = reverse && pairedBlade(id)
           const torso = world.getObjectByName('Torso')
           const elbow = world.getObjectByName(left ? 'LeftForeArm' : 'RightForeArm')
-          const tip = outerPoint(world.getObjectByName(left ? id + ' left' : id), curved)
+          const held = world.getObjectByName(left ? id + ' left' : id)
+          const tip = outerPoint(held, curved)
           const rotation = new T.Quaternion(),
             previous = new T.Quaternion()
           if (!view.swing(now)) throw Error('Ready strike was rejected')
@@ -140,7 +150,19 @@ try {
             const arm = torso.worldToLocal(elbow.getWorldPosition(projection))
             if (Math.hypot(arm.x, arm.z) < 0.216)
               throw Error(id + ' elbow entered the vest at ' + j)
+            // At an evenly weighted elbow, |w| of the relative rotation
+            // bounds how much radius survives linear blend skinning. The
+            // old half-turn collapsed the sleeve even with a stable grip.
+            for (const { slot } of sleeves) {
+              if (!(Math.abs(skin[slot].quaternion.w) > 0.4))
+                throw Error(id + ' pinched a sleeve ' + JSON.stringify({ seat, reverse, j }))
+            }
             const blade = torso.worldToLocal(tip(projection))
+            // At 120 Hz this frame is halfway to the 60 Hz contact tick.
+            if (pairedBlade(id) && j === strikeTick) {
+              const palm = torso.worldToLocal(held.localToWorld(v(0, 0, 0.77)))
+              if (blade.y - palm.y < 0.065) throw Error(id + ' wound up point-down')
+            }
             const clearance = Math.hypot(blade.x, blade.z)
             if (blade.y > -0.26 && blade.y < 0.77) {
               if (!(clearance > 0.204))
@@ -338,6 +360,9 @@ try {
             }
           }
         }
+        draw(rifle, (now += period))
+        for (const { bone, slot } of sleeves)
+          if (skin[slot] !== bone) throw Error('Sleeve override leaked after ' + id)
       }
     }
     return { count, nearest, worst: Math.round((worst * 180) / Math.PI) }

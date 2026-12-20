@@ -1,5 +1,6 @@
 import * as T from './three.js'
 import { refinish } from './outfit.js'
+import { lacquer } from './lacquer.js'
 
 // Original wrap illustrations. The receiver and visible top rail share the
 // central strip, so the composition reads both at rest and during inspection.
@@ -61,6 +62,8 @@ function print(c, paint) {
   }
   c.lineJoin = 'round'
   c.lineCap = 'round'
+  const draw = lacquer.get(paint)
+  if (draw) return draw(c, { path, dot, rect, gradient, rand })
   if (paint === 'Regatta') {
     const sky = '#61bac2',
       navy = '#142e46',
@@ -301,7 +304,7 @@ function print(c, paint) {
 }
 
 // Render the center of the design at button scale. Opening the swatch tray
-// shouldn't allocate eight full-resolution textures on a phone.
+// shouldn't allocate the full-resolution textures on a phone.
 export function finishSample(canvas, paint) {
   const c = canvas.getContext('2d')
   const scale = canvas.height / height
@@ -312,12 +315,14 @@ export function finishSample(canvas, paint) {
 function finishTexture(paint) {
   if (!textures.has(paint)) {
     const canvas = document.createElement('canvas')
-    canvas.width = width
-    canvas.height = height
-    print(canvas.getContext('2d'), paint)
+    const scale = lacquer.has(paint) ? 0.75 : 1
+    canvas.width = width * scale
+    canvas.height = height * scale
+    finishSample(canvas, paint)
     const map = new T.CanvasTexture(canvas)
     map.colorSpace = T.SRGBColorSpace
-    map.wrapS = map.wrapT = T.RepeatWrapping
+    // Long barrels, magazines and pistol grips extend past the bounds of the illustration.
+    map.wrapS = map.wrapT = T.MirroredRepeatWrapping
     map.anisotropy = 4
     textures.set(paint, map)
   }
@@ -337,7 +342,8 @@ const film = `
     float luma=dot(diffuseColor.rgb,vec3(.25,.60,.15));
     float chip=clamp(scrape*1.7+smoothstep(.17,.33,luma)+
       step(1.,vMapUv.x)*.42,0.,1.);
-    float spray=(1.-chip)*printCoat;
+    // Keep iron sights and optics matte at the top of the silhouette.
+    float spray=(1.-chip)*printCoat*clamp((.53-pos.y)*12.5,0.,1.);
     float semitone=clamp(.63+4.*luma+fleck*.19+patina*.33,.35,1.18);
     diffuseColor.rgb=mix(diffuseColor.rgb,enamel*semitone*wearAmount,spray);
     roughnessFactor=mix(roughnessFactor,.37+brush*.12+patina*.17,spray);
@@ -355,6 +361,10 @@ export function paintGun(root, paint = 'Standard') {
     const key = paint === 'Standard' ? null : paint + (handgun ? '-short' : '-long')
     o.material = refinish(o.material, key, (original) => {
       const m = original.clone()
+      // The pistol's pale polymer would otherwise read as a heavily chipped
+      // edge under every finish. Give only this painted grip a neutral primer.
+      const polymer = /polymer/.test(m.name)
+      if (handgun && polymer) m.color.multiplyScalar(0.56)
       m.onBeforeRender = original.onBeforeRender
       m.userData.paint = paint
       m.customProgramCacheKey = () => original.customProgramCacheKey() + '-print'
@@ -363,7 +373,7 @@ export function paintGun(root, paint = 'Standard') {
         Object.assign(shader.uniforms, {
           printMap: { value: finishTexture(paint) },
           printScale: { value: handgun ? 2.05 : 1 },
-          printCoat: { value: /polymer/.test(m.name) ? 0.56 : 0.94 },
+          printCoat: { value: polymer ? (handgun ? 0.8 : 0.56) : 0.94 },
           printMetal: { value: paint === 'Gilded' ? 0.63 : 0.27 },
         })
         shader.fragmentShader =

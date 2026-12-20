@@ -56,6 +56,9 @@ export const practiceLanes = {
     [-4.4, 5.94, 5, 0, 1.45], // Skywalk
     [-13.6, 2.65, 1.3, 0, 1.45], // Lookout
     [0.7, 0, -1.1, 0.578, 0.578], // Garden court
+    [12.54, 6.48, 10.471, 0.88, 0], // Lotus house
+    [4.91, 5.94, -5.19, 0, 0.672], // Pitcher bridge
+    [-11.06, 6.48, -8.42, 0, 0.603], // Pitcher house
   ],
   vault: [
     [1.2, 0, 11.9, 1.45, 0], // South vestibule

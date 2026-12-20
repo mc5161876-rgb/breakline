@@ -1,7 +1,7 @@
+import { orchidLevel, propagationHouse, ringLevel as crown } from './canopy-houses.js'
 import { facing } from './facing.js'
 
 const nursery = 3.24
-const crown = 5.94
 const half = Math.PI / 2
 
 // The two nurseries form a diagonal chicane under a continuous treetop
@@ -27,7 +27,7 @@ function gardens(map, s) {
 
   // A covered shortcut off the outer aisle. The intact shutter forces
   // entry from an end, but a cut through the slats opens a third approach.
-  plate(9.17, 11.67, 2.32, 5.38, 3.05, 'pine', 0.2)
+  plate(9.17, 11.67, 2.32, 5.38, orchidLevel, 'pine', 0.2)
   wall('z', 8.12, 8.98, 14.36, 0, 2.85, 'spruce', [[10.49, 12.86, 0, 2.51, true]])
   wall('z', 10.22, 8.98, 14.36, 0, 2.85, wood, [
     [9.61, 11.03, 1.34, 2.46],
@@ -67,7 +67,15 @@ function gardens(map, s) {
   sign('CROWN', -4.03, 8.79, 5.82, Math.PI, 2.25, 0.42)
 
   // Vine-covered pergolas shade each start from the full loop overhead.
-  plate(-1.69, 17.32, 9.32, 9.16, 3.13, 'spruce', 0.22)
+  plate(-2.67, 17.32, 11.28, 9.16, 3.13, 'spruce', 0.22)
+  solid(-2.67, 12.85, 11.28, 0.22, 2.28, 2.91, 'timber', 'edge')
+  // The wing is set back from the crate. Both the jump and the
+  // practice sightline stay open beneath the rain collector.
+  plate(5.325, 18.02, 4.71, 7.76, 3.13, 'spruce', 0.22)
+  solid(5.325, 14.25, 4.71, 0.22, 2.03, 2.91, 'timber', 'edge')
+  solid(2.86, 13.55, 0.22, 1.18, 2.01, 2.91, 'timber', 'edge')
+  plate(-6.465, 11.86, 3.69, 1.76, 3.13, 'spruce', 0.22)
+  solid(-6.465, 11.09, 3.69, 0.22, 2.08, 2.91, 'timber', 'edge')
   for (const x of [-6.12, 2.72])
     for (const z of [13.12, 21.66]) solid(x, z, 0.26, 0.26, 0, 2.91, 'timber', 'post')
 }
@@ -91,5 +99,6 @@ export function canopy(layout) {
     },
   )
   for (const s of [-1, 1]) gardens(map, s)
+  for (const s of [-1, 1]) propagationHouse(map, s)
   return map
 }

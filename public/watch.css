@@ -1232,6 +1232,17 @@
 #locker-Guns {
   scroll-padding-top: 85px;
 }
+/* Crop only the preview art. Keep every label and check mark legible as
+   the four rows share space with the sticky weapon selector. */
+#locker-Guns :is(.locker-stock, canvas) {
+  max-height: clamp(26px, 17vh - 78px, 94px);
+  object-fit: cover;
+}
+@media (min-width: 701px), (min-width: 460px) and (max-height: 480px) {
+  #locker:has(#locker-Guns:not([hidden])) .locker-stage {
+    padding-top: min(13vh, 100px);
+  }
+}
 .locker-weapon {
   position: sticky;
   top: 0;
@@ -1301,14 +1312,22 @@
   #locker-Guns .locker-cards span {
     padding-block: 4px;
   }
+  #locker-Guns .locker-group .locker-label {
+    margin-block: 1px 3px;
+  }
 }
 @media (max-width: 700px) and (min-height: 481px) {
   #locker-Guns :is(.locker-stock, canvas) {
-    aspect-ratio: 2.2;
-    object-fit: cover;
+    max-height: clamp(28px, 13vh - 79px, 68px);
+  }
+  #locker-Guns .locker-cards span {
+    padding-block: 2px;
   }
   #locker-Guns #locker-copy {
-    margin-top: 10px;
+    margin-top: 7px;
+  }
+  #locker-Guns p {
+    margin-block: 4px 0;
   }
 }
 #locker-copy {
@@ -1379,6 +1398,36 @@
 }
 .locker-cloth [data-option='Standard'] i {
   background: repeating-linear-gradient(45deg, #b2b6af 0 4px, #344648 4px 8px);
+}
+.locker-cloth svg {
+  display: block;
+}
+#locker-stitch {
+  vertical-align: middle;
+  margin-right: 9px;
+}
+#locker-try {
+  display: inline-flex;
+  vertical-align: middle;
+  min-height: 30px;
+  padding: 4px 14px;
+  border: 1px solid #a0b8c477;
+  color: var(--paper);
+  background: #19343f;
+  font-size: 13px;
+}
+#locker-try:hover:not(:disabled) {
+  background: #304c57;
+}
+[data-touch] #locker-try {
+  min-height: 36px;
+}
+@media (max-width: 459px) and (max-height: 630px) {
+  #locker-Gear [data-field='gloves'] {
+    min-height: 39px;
+    padding-block: 3px;
+    gap: 3px;
+  }
 }
 .locker-cards button {
   display: grid;

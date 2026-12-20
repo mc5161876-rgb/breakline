@@ -13,6 +13,8 @@ const knit = [596, 490, 136, 288],
   tip = [800, 484, 216, 300],
   cap = [552, 792, 464, 224]
 
+export const glovePanels = { palm, cuff, band, finger, guard, pad, tip, cap }
+
 function makeMask() {
   const c = document.createElement('canvas')
   c.width = c.height = size
@@ -194,13 +196,10 @@ function makeMask() {
   return tex
 }
 
-// The loft UVs store distances along and around the hand. Normalize
-// each closed shell and each ring separately, so a taper or a changing
-// finger pose never skews the stitching. The original UVs remain intact.
-function panelUV(g, name) {
-  const uv = g.attributes.uv
+function gloveShells(g) {
+  const count = g.attributes.position.count
   const ids = g.index.array
-  const roots = Int32Array.from({ length: uv.count }, (_, i) => i)
+  const roots = Int32Array.from({ length: count }, (_, i) => i)
   const find = (i) => (roots[i] === i ? i : (roots[i] = find(roots[i])))
   for (let i = 0; i < ids.length; i += 3) {
     const a = find(ids[i])
@@ -208,13 +207,21 @@ function panelUV(g, name) {
     roots[find(ids[i + 2])] = a
   }
   const shells = new Map()
-  for (let i = 0; i < uv.count; i++) {
+  for (let i = 0; i < count; i++) {
     const key = find(i)
     if (!shells.has(key)) shells.set(key, [])
     shells.get(key).push(i)
   }
+  return shells.values()
+}
+
+// The loft UVs store distances along and around the hand. Normalize
+// each closed shell and each ring separately, so a taper or a changing
+// finger pose never skews the stitching. The original UVs remain intact.
+function panelUV(g, name) {
+  const uv = g.attributes.uv
   const packed = new Uint16Array(uv.count * 2)
-  for (const shell of shells.values()) {
+  for (const shell of gloveShells(g)) {
     let length = 0
     const rings = new Map()
     for (const i of shell) {
@@ -243,6 +250,37 @@ function panelUV(g, name) {
     }
   }
   g.setAttribute('gloveUv', new T.BufferAttribute(packed, 2, true))
+}
+
+// Third-person hands keep the loft rings but omit UVs. Each shell is
+// rings with a duplicated seam, followed by two cap centers. Assign the
+// same panels in bind space once per geometry, leaving skinning intact.
+export function playerPanels(g) {
+  if (g.hasAttribute('gloveUv')) return
+  const { position, color } = g.attributes
+  const packed = new T.BufferAttribute(new Uint16Array(position.count * 2), 2, true)
+  for (const shell of gloveShells(g)) {
+    // The narrow cuff, tape and trim share a profile. The seam's
+    // baked albedo separates the cloth grades from rubber on both rigs.
+    const red = color.getX(shell[0])
+    const count = shell.length - 2
+    let panel, stride
+    if (count === 16 * 17) [panel, stride] = [palm, 17]
+    else if (count === 17 * 11) [panel, stride] = [finger, 11]
+    else if (count === 4 * 21 && red > 0.01)
+      [panel, stride] = [red > 0.034 ? band : red > 0.021 ? cuff : knit, 21]
+    else if (count === 7 * 13 && red > 0.044) [panel, stride] = [pad, 13]
+    else if (count === 7 * 9 && red > 0.02) [panel, stride] = [tip, 9]
+    else continue
+    const [x, y, w, h] = panel
+    const last = count / stride - 1
+    for (let i = 0; i < shell.length; i++) {
+      const u = i < count ? Math.floor(i / stride) / last : i - count
+      const v = i < count ? (i % stride) / (stride - 1) : 0.5
+      packed.setXY(shell[i], (x + w * u) / size, (y + h * v) / size)
+    }
+  }
+  g.setAttribute('gloveUv', packed)
 }
 const detail = `
   vec3 sewn = texture2D(gloveMask, vGlove).rgb;

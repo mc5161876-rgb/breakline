@@ -41,3 +41,35 @@ export class MatchStats {
     this.banked = this.rows
   }
 }
+
+// Capture scores have different columns and no contribution history
+// across lives. Count only events both teams can already observe.
+export class FlagStats {
+  constructor(count) {
+    this.banked = Array.from({ length: count }, () => ({
+      captures: 0,
+      grabs: 0,
+      stops: 0,
+      kills: 0,
+      deaths: 0,
+    }))
+    this.begin()
+  }
+  begin() {
+    this.rows = this.banked
+  }
+  award(i, key) {
+    const row = this.rows[i]
+    this.rows = this.rows.slice()
+    this.rows[i] = { ...row, [key]: row[key] + 1 }
+  }
+  down(victim, attacker, carrier) {
+    this.award(victim, 'deaths')
+    if (!Number.isInteger(attacker) || !this.rows[attacker] || attacker % 2 === victim % 2) return
+    this.award(attacker, 'kills')
+    if (victim === carrier) this.award(attacker, 'stops')
+  }
+  commit() {
+    this.banked = this.rows
+  }
+}

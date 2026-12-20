@@ -7,6 +7,8 @@ import { roleBody, prepareRole, wearRole } from './role-models.js'
 import { cloth, rolePalette } from './role-cloth.js'
 import { roleGear } from './role-gear.js'
 import { forearm, wristband } from './wristband.js'
+import { playerPanels } from './glove-finish.js'
+import { embroider, gloveStyles } from './glove-embroidery.js'
 
 const originals = new WeakMap(),
   treatments = new WeakMap()
@@ -159,6 +161,17 @@ function dye(source, color, region, cover = false, custom = null, band = null, d
   })
 }
 
+function glove(mesh, style) {
+  if (!Object.hasOwn(gloveStyles, style)) {
+    mesh.material = dye(mesh.material, style, 'glove')
+    return
+  }
+  if (mesh.isSkinnedMesh) playerPanels(mesh.geometry)
+  mesh.material = refinish(mesh.material, 'stitched-' + style, (original) =>
+    embroider(original, style),
+  )
+}
+
 const sleeves = {
   Infantry: [0x2c3626, 0x635e42, 0x968e65],
   Executive: [0x131923, 0x202c38, 0xf3e6ce],
@@ -192,8 +205,7 @@ export function dressHands(rig, kit) {
         /Forearm/.test(name) ? band : null,
         detail,
       )
-    else if (['Graphite weave', 'Leather', 'Rubber trim'].includes(name))
-      o.material = dye(o.material, kit.gloves, 'glove')
+    else if (['Graphite weave', 'Leather', 'Rubber trim'].includes(name)) glove(o, kit.gloves)
   })
 }
 
@@ -277,7 +289,7 @@ export function dress(body, raw, infected = false) {
       })
     }
   }
-  state.hands.material = dye(state.hands.material, gloves, 'glove')
+  glove(state.hands, gloves)
   for (const part of ['head', 'vest']) {
     if (state[part]) state.torso.remove(state[part])
     const item = attachment(part, state.kit[part], suit, state.flint)

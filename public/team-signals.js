@@ -5,7 +5,7 @@ import { playerName } from './player-names.js'
 const duration = Math.round(4.5 / dt)
 const clamp = (n, a, b) => Math.max(a, Math.min(n, b))
 export const canMark = (s, me) =>
-  s?.mode === 'elimination' &&
+  (s?.mode === 'elimination' || (s?.mode === 'flag' && !!s.flag)) &&
   s.teamSize > 1 &&
   !s.hunt &&
   !s.practice &&

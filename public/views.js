@@ -17,10 +17,13 @@ export function viewsFor(id) {
   if (id === 'canopy')
     return [
       { name: 'Nursery', x: -3.68, y: 1.62, z: 13.2, yaw: -0.29, pitch: 0.16 },
-      { name: 'Orchids', x: 8.78, y: 1.62, z: 16.66, yaw: 0.015, pitch: 0.12 },
+      { name: 'Orchids', x: 8.99, y: 1.62, z: 16.66, yaw: 0.015, pitch: 0.12 },
       { name: 'Skywalk', x: -11.79, y: 4.27, z: 4.47, yaw: -1.64, pitch: 0.39 },
-      { name: 'Lookout', x: -3.53, y: 7.56, z: 7.14, yaw: 1.24, pitch: -0.14 },
+      { name: 'Lookout', x: -3.53, y: 7.56, z: 6.98, yaw: 1.24, pitch: -0.14 },
       { name: 'Garden court', x: -1.56, y: 1.62, z: 0.84, yaw: -0.86, pitch: -0.11 },
+      { name: 'Lotus house', x: 11.165, y: 8.1, z: 5.111, yaw: -2.8905, pitch: -0.112 },
+      { name: 'Pitcher bridge', x: -11.447, y: 8.1, z: -5.04, yaw: -1.5616, pitch: -0.078 },
+      { name: 'Pitcher house', x: -13.98, y: 8.1, z: -10.21, yaw: -2.1207, pitch: -0.116 },
     ]
   if (id === 'summit')
     return [

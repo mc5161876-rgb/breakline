@@ -330,6 +330,26 @@ function render(context, name, style, suppressed, variation) {
     click(0.483, 1410, 0.15)
     click(0.576, 685, 0.12)
     noise(0.612, 0.37, 0.09, 370, 2240, 0.044)
+  } else if (name === 'flagTaken' || name === 'flagEscort') {
+    // Carry and escort share a rising interval, with a close buckle
+    // and a longer upper note for the player who caught the flag.
+    if (name === 'flagTaken') {
+      click(0, 995, 0.24)
+      noise(0.01, 0.18, 0.19, 220, 1620, 0.035)
+      tone(0.127, 0.32, 0.06, 880)
+    }
+    tone(0, 0.16, 0.081, 440)
+    tone(0.063, 0.24, 0.078, 659)
+  } else if (name === 'flagIntercept') {
+    tone(0, 0.21, 0.085, 523)
+    tone(0.115, 0.27, 0.086, 349)
+    tone(0.115, 0.18, 0.035, 175)
+  } else if (name === 'flagDrop') {
+    click(0, 700, 0.14)
+    tone(0.015, 0.178, 0.094, 319, 215)
+  } else if (name === 'flagReset') {
+    tone(0, 0.18, 0.066, 588)
+    tone(0.12, 0.205, 0.06, 588)
   } else if (name === 'teamMark') {
     tone(0, 0.09, 0.054, 784, 810)
     tone(0.055, 0.16, 0.056, 1047, 1041)

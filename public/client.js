@@ -15,7 +15,7 @@ import { teamCamera } from './team-camera.js'
 import { squadView, occupied, alive, side, tag } from './team-view.js'
 import { remoteMotion } from './remote-motion.js'
 import { gearHints, vitals } from './vitals.js'
-import { training, huntReport, huntHint } from './training.js'
+import { training, huntReport, huntHint, teamDrill } from './training.js'
 import { challengeSummary, saveResult } from './challenge.js'
 import { gearName, primaryId } from './gear-names.js'
 import { bindings, keyboardCode, mouseCode, wheelCode, label } from './bindings.js'
@@ -326,7 +326,7 @@ const signals = teamSignals((...args) => sound.play(...args))
 const playerNames = installPlayerNames(send)
 const scores = matchScores(world)
 const eliminations = eliminationFeed($('eliminations'))
-const flags = flagUI(send, display)
+const flags = flagUI(send, display, sound)
 const outbreak = infectionLobby(query, send, display)
 const infection = infectionHUD()
 const canMove = (s) =>
@@ -351,7 +351,7 @@ const trainer = training({
   launchBots(map, hunt, difficulty, series, size) {
     if (room || state || socket || picking) return
     setMap(map)
-    huntRequested = { hunt, difficulty, series, ...(hunt === 'team' && { teamSize: size }) }
+    huntRequested = { hunt, difficulty, series, ...(teamDrill(hunt) && { teamSize: size }) }
     connect(true)
   },
 })
@@ -1162,6 +1162,7 @@ function display() {
   }
   if (s?.botMatch && connected) {
     const { difficulty } = s.botMatch
+    const matchTitle = s.flag ? 'Capture the flag' : 'Team match'
     type = maps[mapId].name + '  /  ' + sizeName + '  /  ' + difficulty
     $('extras').hidden = $('invite').hidden = $('arena-heading').hidden = true
     $('leave').textContent = 'Change drill'
@@ -1169,16 +1170,18 @@ function display() {
     localText = ''
     if (inLobby) {
       const final = phase === 'match'
-      title = final ? (s.winner === team ? 'Victory' : 'Defeat') : 'Team match'
+      title = final ? (s.winner === team ? 'Victory' : 'Defeat') : matchTitle
       sub = final
         ? 'Final score  ' + s.scores[team] + ' – ' + s.scores[1 - team]
         : 'First to ' + s.config.goal + '  ·  ' + s.config.seconds + ' seconds per round'
       button = voted ? 'Starting…' : final ? 'Rematch' : 'Start match'
-      localText = teams
-        ? 'You’re Alpha 1. Numbered markers show your teammates.'
-        : 'One life each. Eliminate the bot to win the round.'
+      localText = s.flag
+        ? 'Take the tower flag to pad A. Respawn in 3 seconds.'
+        : teams
+          ? 'You’re Alpha 1. Numbered markers show your teammates.'
+          : 'One life each. Eliminate the bot to win the round.'
     } else if (!spectating) {
-      title = phase === 'countdown' ? 'Get ready' : 'Team match'
+      title = phase === 'countdown' ? 'Get ready' : matchTitle
       sub = 'First to ' + s.config.goal + '. The clock keeps running in the menu.'
       button = 'Resume'
     }
@@ -1402,7 +1405,7 @@ function home() {
         '?map=' +
         mapId +
         '&training=' +
-        (state.hunt?.mode ?? 'team') +
+        (state.hunt?.mode ?? (state.mode === 'flag' ? 'flag' : 'team')) +
         (freeCursor.checked ? '&free' : ''),
     )
   if (state?.challenge || state?.practice)
@@ -1525,7 +1528,10 @@ function update(m, firstSnapshot) {
     (firstSnapshot && m.protocol !== protocol) ||
     !validMap(m.map) ||
     (challengeRequested && !m.challenge) ||
-    (huntRequested && (huntRequested.hunt === 'team' ? !m.botMatch : !m.hunt))
+    (huntRequested &&
+      (teamDrill(huntRequested.hunt)
+        ? !m.botMatch || (m.mode === 'flag') !== (huntRequested.hunt === 'flag')
+        : !m.hunt))
   ) {
     dead = true
     warning = 'Older server'
@@ -1546,9 +1552,10 @@ function update(m, firstSnapshot) {
     return
   }
   const watching = squad.watching
-  if (firstSnapshot || m.epoch !== old?.epoch || !canMark(m, me)) signals.clear()
+  if (active && !firstSnapshot && !document.hidden) flags.observe(old, m, me)
   follow.observe(m, me, firstSnapshot)
   const newLife = respawns(m) && old?.epoch === m.epoch && old.players[me].life !== p.life
+  if (firstSnapshot || m.epoch !== old?.epoch || newLife || !canMark(m, me)) signals.clear()
   if (m.epoch !== old?.epoch || newLife || (!p.hp && old?.players[me].hp)) {
     // Never carry cover into a new spawn. A reconnected seat can still be
     // crouched, but only latch it if the player has a way to stand.
@@ -2356,7 +2363,7 @@ function press(code, id = controls.action(code)) {
   if (!active && !camera) return
   if (id === 'mark') {
     if (active && !camera && canMark(state, me) && !state.players[me].emote)
-      send({ type: 'mark', epoch: state.epoch })
+      send({ type: 'mark', epoch: state.epoch, life: state.players[me].life })
     return
   }
   if (eliminated(state)) {

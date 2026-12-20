@@ -61,6 +61,9 @@ export const arenaNotes = {
     'Take the timber steps from the side lane up into the canopy.',
     'Climb the second ladder. Break the glass to check the side lane.',
     'The armor lies in the open beneath the elevated route.',
+    'Duck behind the potting bench or break the glass to cover the ring.',
+    'Check the far lookout from the doorway before crossing the bridge.',
+    'Break the glass for an angle across the ring. The shutter guards the ladder.',
   ],
   vault: [
     'Short corners, a service passage and several ways into the teller hall.',

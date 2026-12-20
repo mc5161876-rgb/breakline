@@ -1,5 +1,7 @@
 import * as T from './three.js'
 import { dyes } from './outfit-gear.js'
+import { embroider, gloveStyles } from './glove-embroidery.js'
+import { glovePanels } from './glove-finish.js'
 
 // The third-person hands in the GLBs are permanently wrapped around a
 // rifle. These articulated gloves share one geometry per fabric across
@@ -7,7 +9,10 @@ import { dyes } from './outfit-gear.js'
 const cache = new Map()
 const rubber = 0x131a21
 function build(fabric) {
-  const [dark, cloth, accent] = dyes[fabric] ?? dyes.Standard
+  const print = Object.hasOwn(gloveStyles, fabric) && gloveStyles[fabric]
+  const [dark, cloth, accent] =
+    print?.colors ?? (Object.hasOwn(dyes, fabric) ? dyes[fabric] : dyes.Standard)
+  const panels = []
   const pos = [],
     normal = [],
     colors = [],
@@ -16,10 +21,33 @@ function build(fabric) {
     bent = [],
     spread = [],
     spreadNormal = []
-  function add(tone, shape, sign = shape, flat = sign) {
+  function add(tone, shape, sign = shape, flat = sign, palm = false) {
     const offset = pos.length / 3
     const color = new T.Color(tone)
-    for (let i = 0; i < shape.attributes.position.count; i++) colors.push(color.r, color.g, color.b)
+    const { position, uv } = shape.attributes
+    const finger = tone === cloth && shape instanceof T.TubeGeometry
+    const cuff = tone === dark && shape instanceof T.CylinderGeometry
+    for (let i = 0; i < position.count; i++) {
+      colors.push(color.r, color.g, color.b)
+      if (!print) continue
+      // Keep the panels in the rest pose as fingers open and close.
+      let panel, u, v
+      if (finger) {
+        panel = glovePanels.finger
+        u = uv.getX(i)
+        v = uv.getY(i)
+      } else if (palm) {
+        panel = glovePanels.palm
+        u = T.MathUtils.clamp((position.getY(i) - 19) / 91, 0, 1)
+        v = 0.25 + position.getX(i) * 0.004
+      } else if (cuff) {
+        panel = glovePanels.cuff
+        u = uv.getY(i)
+        v = uv.getX(i)
+      }
+      if (panel) panels.push((panel[0] + panel[2] * u) / 1024, (panel[1] + panel[3] * v) / 1024)
+      else panels.push(0, 0)
+    }
     for (const n of shape.index.array) index.push(n + offset)
     pos.push(...shape.attributes.position.array)
     normal.push(...shape.attributes.normal.array)
@@ -28,8 +56,10 @@ function build(fabric) {
     spread.push(...flat.attributes.position.array)
     spreadNormal.push(...flat.attributes.normal.array)
   }
-  const oval = (c, x, y, z, w, h, d) =>
-    add(c, new T.SphereGeometry(1, 14, 9).scale(w, h, d).translate(x, y, z))
+  const oval = (c, x, y, z, w, h, d) => {
+    const mesh = new T.SphereGeometry(1, 14, 9).scale(w, h, d).translate(x, y, z)
+    add(c, mesh, mesh, mesh, c !== rubber)
+  }
   const band = (c, y, rx, rz, h) =>
     add(c, new T.CylinderGeometry(rx, rx, h, 16).scale(1, 1, rz / rx).translate(0, y, 0))
   // Cuff, webbing, recessed wrist stripe and reinforced palm.
@@ -128,15 +158,17 @@ function build(fabric) {
   geometry.setAttribute('position', attr(pos))
   geometry.setAttribute('normal', attr(normal))
   geometry.setAttribute('color', attr(colors))
+  if (print) geometry.setAttribute('gloveUv', new T.Float32BufferAttribute(panels, 2))
   geometry.setIndex(index)
   geometry.morphAttributes.position = [attr(open), attr(spread)]
   geometry.morphAttributes.normal = [attr(bent), attr(spreadNormal)]
-  return geometry
+  return { geometry, surface: print ? embroider(material, fabric) : material }
 }
 const material = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.68 })
 export function emoteGlove(side, fabric) {
   if (!cache.has(fabric)) cache.set(fabric, build(fabric))
-  const mesh = new T.Mesh(cache.get(fabric), material)
+  const { geometry, surface } = cache.get(fabric)
+  const mesh = new T.Mesh(geometry, surface)
   mesh.name = (side < 0 ? 'Left' : 'Right') + ' emote glove'
   mesh.castShadow = mesh.receiveShadow = true
   mesh.scale.set(0.001 * side, 0.001, 0.001)

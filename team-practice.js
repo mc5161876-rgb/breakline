@@ -1,4 +1,5 @@
 import { Game } from './game.js'
+import { flagOrders } from './flag-orders.js'
 import { sideRoute } from './team-routes.js'
 import { walkBit } from './public/gait.js'
 import { patrol, clear } from './god-bot.js'
@@ -120,8 +121,9 @@ function teammate(game, p, flank) {
   const level = levels[game.difficulty]
   const slot = Math.floor(p.seat / 2)
   const role = (slot + game.round - 1) % game.teamSize
-  const { goals, vantage } = routes(game, p, role, flank)
+  const { goals, vantage } = game.flag ? {} : routes(game, p, role, flank)
   const drive = navigator(game.map)
+  const runFlag = game.flag && flagOrders(game, p, role, drive)
   const prior = [],
     shots = []
   let tick = 0,
@@ -153,7 +155,7 @@ function teammate(game, p, flank) {
   const trail = Math.round((shortRoute ? 112 : 52) * pace)
   const shortBursts = formation && game.difficulty !== 'hard'
   let settingUp = !!vantage,
-    opening = formation,
+    opening = formation && !runFlag,
     scanning = false
   let watchTicks = Math.round((pair ? 18 : [12, 41, 84, 54][role]) * pace)
   function checkAngle() {
@@ -189,7 +191,9 @@ function teammate(game, p, flank) {
   }
   function followMark() {
     const call = game.backup
-    if (call?.seat !== p.seat || game.roundTick >= call.until || memory || p.climbing) return
+    if (call?.seat !== p.seat || game.roundTick >= call.until || memory || p.climbing || p.ride)
+      return
+    if (runFlag && game.flag.carrier === null && distance(p, game.flag) < 3) return
     if (distance(p, call.goal) > 1.3) {
       const move = drive.follow(p, call.goal, game.boards)
       if (move) return move
@@ -214,6 +218,7 @@ function teammate(game, p, flank) {
     if (memory && (!game.players[memory.enemy].hp || tick - memory.at > 330)) memory = null
     const support = followMark()
     if (support) return support
+    if (runFlag) return runFlag(tick)
     const watch = checkAngle()
     if (watch) return watch
     const beat = tick % 92
@@ -297,7 +302,7 @@ function teammate(game, p, flank) {
       if (i !== lock && d > 2.2 && (tick + slot + Math.floor(i / 2)) % 4) continue
       const turn = Math.abs(angle(heading(p, q) - p.yaw))
       if (d > 2.2 && turn > 1.32) continue
-      const score = turn * 3 + d - (i === lock ? 40 : 0)
+      const score = turn * 3 + d - (i === lock ? 40 : 0) - (game.flag?.carrier === i ? 45 : 0)
       if (score >= best) continue
       const head = headCenter(q)
       const torso = { x: q.x, y: q.y + chestHeight(q) + 0.15, z: q.z }
@@ -327,21 +332,40 @@ function teammate(game, p, flank) {
 
   function think() {
     tick++
+    if (runFlag) {
+      // Respawns replace one seat without interrupting anyone else's
+      // reaction time, path progress or view of the rest of the fight.
+      for (let i = 0; i < allies.length; i++) allies[i] = game.players[allies[i].seat]
+      for (let i = 0; i < rivals.length; i++) {
+        const q = rivals[i]
+        if (q === game.players[q.seat]) continue
+        rivals[i] = game.players[q.seat]
+        shots[q.seat] = 0
+        prior[q.seat] = null
+      }
+    }
+    // A carrier keeps their waypoints even in a fight. They can shoot
+    // down the return lane but won't pivot away or sidestep off a ramp.
+    const stride = runFlag && game.flag.carrier === p.seat ? runFlag(tick) : null
+    if (stride && (!p.on || p.climbing || stride.pitch > 0.13 || stride.k & 16)) {
+      lock = -1
+      return stride
+    }
     const hurt = p.hp < health
     if (hurt && settingUp) settingUp = opening = false
     health = p.hp
     const waiting = tick <= role * 4 || (hideUntil && tick < hideUntil + crouchTicks)
     const target = contacts(waiting || tick < pushUntil)
-    if (waiting) return hold(tick < hideUntil ? crouchBit : 0)
+    if (waiting) return stride ?? hold(tick < hideUntil ? crouchBit : 0)
     if (!target) {
       lock = -1
-      return search()
+      return stride ?? search()
     }
     settingUp = opening = false
     const { enemy, aim, range } = target
     if (lock !== enemy.seat) {
       lock = enemy.seat
-      drive.reset()
+      if (!stride) drive.reset()
       seen = 0
       react = level.delay + Math.floor(game.random() * 6)
       sidestep = game.random() < 0.5 ? 4 : 8
@@ -353,14 +377,19 @@ function teammate(game, p, flank) {
       protection = cover(p, aim, game.boards)
     }
     seen++
-    if (protection === 'high' && (hurt || p.reload) && (!hideUntil || tick - hideUntil > 90)) {
+    if (
+      !stride &&
+      protection === 'high' &&
+      (hurt || p.reload) &&
+      (!hideUntil || tick - hideUntil > 90)
+    ) {
       lock = -1
       hideUntil = tick + Math.max(24, p.reload - crouchTicks)
       return hold(crouchBit)
     }
     // Break a stationary long-range exchange. Move toward the last
     // visible angle during a reload, then scan again from a different line.
-    if (seen > 135 && (p.reload || range > 17)) {
+    if (!stride && seen > 135 && (p.reload || range > 17)) {
       lock = -1
       pushUntil = tick + 42
       return search()
@@ -370,6 +399,7 @@ function teammate(game, p, flank) {
     const flat = Math.max(0.05, Math.hypot(p.x - aim.x, p.z - aim.z))
     const yaw = heading(p, aim) + Math.atan2(bias * spread, flat) - p.recoilYaw
     const pitch = Math.atan2(aim.y - p.y - eyeHeight(p) + offset * spread, flat) - p.recoil
+    if (stride && Math.abs(angle(yaw - stride.yaw)) > 0.25) return stride
     const turn = angle(yaw - p.yaw)
     const burst = shortBursts ? 9 : 13
     const recovery = shortBursts ? 15 : 10
@@ -379,7 +409,7 @@ function teammate(game, p, flank) {
     if (!k && protection === 'low') k = crouchBit
     else if (!k && dodge) k = Math.floor(seen / 32) % 2 ? sidestep : 12 - sidestep
     return {
-      k,
+      k: stride?.k ?? k,
       yaw: p.yaw + clamp(turn, level.turn),
       pitch: p.pitch + clamp(pitch - p.pitch, level.turn * 0.75),
       fire:
@@ -388,7 +418,9 @@ function teammate(game, p, flank) {
         seen >= react &&
         Math.abs(turn) < 0.09 &&
         Math.abs(pitch - p.pitch) < 0.09 &&
-        p.bloom < 0.5,
+        // At close range a runner can risk ordinary movement spread.
+        // Waiting for stationary accuracy would silence them to the pad.
+        (p.bloom < 0.5 || (!!stride && range < 9)),
     }
   }
   // Preserve fights, recent sound cues and climbs when choosing a responder.
@@ -398,11 +430,11 @@ function teammate(game, p, flank) {
 }
 
 // A private training session has one socket. Bots are actual living seats
-// so team HUD, armor, trades, spectating and scoring use normal elimination.
+// so the team HUD, armor, scoring and flag returns use normal match rules.
 export class TeamPractice extends Game {
-  constructor(map, teamSize, difficulty, series = 1) {
+  constructor(map, teamSize, difficulty, series = 1, mode = 'elimination') {
     const length = [1, 3, 5].includes(series) ? series : 1
-    super(map, teamSize, 'elimination', (length + 1) / 2)
+    super(map, teamSize, mode === 'flag' ? mode : 'elimination', (length + 1) / 2)
     this.difficulty =
       typeof difficulty === 'string' && Object.hasOwn(levels, difficulty) ? difficulty : 'normal'
     this.series = length
@@ -422,6 +454,7 @@ export class TeamPractice extends Game {
     this.backup = null
     if (phase !== 'countdown') return
     const flank = this.random() < 0.5 ? -1 : 1
+    this.flank = flank
     this.agents = this.players.slice(1).map((p) => ({ p, think: teammate(this, p, flank) }))
   }
   rally(point) {
@@ -433,7 +466,14 @@ export class TeamPractice extends Game {
     const helper = this.agents
       .filter(
         ({ p, think }) =>
-          p.hp && p.seat !== point.seat && this.allies(p.seat, point.seat) && think.available(),
+          p.hp &&
+          !p.ride &&
+          (!this.flag ||
+            (this.flag.carrier !== p.seat &&
+              (this.flag.carrier !== null || distance(p, this.flag) >= 3))) &&
+          p.seat !== point.seat &&
+          this.allies(p.seat, point.seat) &&
+          think.available(),
       )
       .map((a) => a.p)
       .sort((a, b) => distance(a, goal) - distance(b, goal))[0]
@@ -451,9 +491,23 @@ export class TeamPractice extends Game {
   }
   tick() {
     if (this.phase === 'live') {
-      for (const { p, think } of this.agents)
+      for (const a of this.agents) {
+        const p = this.players[a.p.seat]
+        if (this.backup?.seat === p.seat && (!p.hp || this.flag?.carrier === p.seat))
+          this.backup = null
+        if (p !== a.p) {
+          a.p = p
+          a.think = teammate(this, p, this.flank)
+        }
         if (p.hp)
-          super.input(p.seat, { type: 'move', epoch: this.epoch, seq: p.seq + 1, ...think() })
+          super.input(p.seat, {
+            type: 'move',
+            epoch: this.epoch,
+            life: p.life,
+            seq: p.seq + 1,
+            ...a.think(),
+          })
+      }
     }
     super.tick()
   }

@@ -43,8 +43,14 @@ const modes = {
     'Play elimination from 1v1 to 4v4. Bots fill every other seat.',
     '<path d="M8 8l18 10 18-10v8L26 26 8 16zm0 16 18 10 18-10v8L26 42 8 32z"/><path d="M54 42l18-10 18 10v-8L72 24 54 34zm0-16 18-10 18 10v-8L72 8 54 18z" fill="#a4d7f3" stroke="#d2edff"/>',
   ],
+  flag: [
+    'Capture the flag',
+    'Take Flare’s tower flag back to pad A. Respawn in 3s.',
+    '<path d="M29 46V4" fill="none" stroke-width="4"/><path d="M31 7c17-12 23 12 46 0l-8 11 8 9c-21 12-30-12-46 0Z"/><path d="M14 44h31" stroke-width="4"/>',
+  ],
 }
-const bots = (m) => m === 'hunt' || m === 'sweep' || m === 'team'
+export const teamDrill = (m) => m === 'team' || m === 'flag'
+const bots = (m) => m === 'hunt' || m === 'sweep' || teamDrill(m)
 const levels = ['easy', 'normal', 'hard']
 const title = (s) => s[0].toUpperCase() + s.slice(1)
 const clamp = (v, low, high) => Math.min(high, Math.max(low, v))
@@ -100,13 +106,30 @@ export function training({
   const recordKey = () => mode + '.' + level
   let teamSize = Number(read('teamSize'))
   if (![1, 2, 3, 4].includes(teamSize)) teamSize = 2
-  const seriesKey = () => (mode === 'team' ? 'teamSeries' : bots(mode) ? 'botSeries' : 'aimSeries')
+  const seriesKey = () =>
+    mode === 'flag'
+      ? 'flagSeries'
+      : mode === 'team'
+        ? 'teamSeries'
+        : bots(mode)
+          ? 'botSeries'
+          : 'aimSeries'
   const lengths = {}
-  for (const key of ['aimSeries', 'botSeries', 'teamSeries']) {
+  for (const key of ['aimSeries', 'botSeries', 'teamSeries', 'flagSeries']) {
     const n = Number(read(key))
     lengths[key] = [3, 5].includes(n) ? n : 1
   }
+  // Capture runs on Flare. Keep the selected arena for all other drills.
+  let freeArena
   function choose(next) {
+    if (next === 'flag' && !arena.disabled) {
+      freeArena = arena.value
+      arena.value = 'flare'
+      arena.disabled = true
+    } else if (next !== 'flag' && arena.disabled) {
+      arena.disabled = false
+      arena.value = freeArena
+    }
     mode = next
     recent[tabFor(next)] = next
     const bot = bots(mode)
@@ -118,8 +141,8 @@ export function training({
       btn.hidden = bots(id) !== bot
       btn.setAttribute('aria-pressed', id === mode)
     }
-    panel.toggleAttribute('data-team', mode === 'team')
-    el('train-size').hidden = mode !== 'team'
+    panel.toggleAttribute('data-team', teamDrill(mode))
+    el('train-size').hidden = !teamDrill(mode)
     for (const btn of el('train-size').querySelectorAll('button'))
       btn.setAttribute('aria-pressed', Number(btn.dataset.team) === teamSize)
     el('train-location').hidden = !bot
@@ -131,24 +154,24 @@ export function training({
     for (const btn of el('train-series').querySelectorAll('button'))
       btn.setAttribute('aria-pressed', Number(btn.dataset.series) === series)
     const best = Number(read(recordKey()))
-    el('train-meta').textContent =
-      mode === 'team'
-        ? (teamSize === 1
-            ? 'Solo'
-            : 'You + ' + (teamSize - 1) + (teamSize === 2 ? ' ally' : ' allies')) +
-          ' vs ' +
-          teamSize +
-          (teamSize === 1 ? ' bot' : ' bots') +
-          '  /  75s'
-        : bot
-          ? series === 1
-            ? '2 min  /  4 bots'
-            : 'First to ' + Math.ceil(series / 2) + ' wins  /  2 min per round'
-          : (series > 1 ? series + ' × ' : '') +
-            '30 sec  /  ' +
-            (best > 0 ? 'Best round ' + best : 'Unlimited ammo')
-    el('train-go').textContent =
-      mode === 'team' ? 'Start match   →' : 'Start ' + modes[mode][0].toLowerCase() + '   →'
+    el('train-meta').textContent = teamDrill(mode)
+      ? (teamSize === 1
+          ? 'Solo'
+          : 'You + ' + (teamSize - 1) + (teamSize === 2 ? ' ally' : ' allies')) +
+        ' vs ' +
+        teamSize +
+        (teamSize === 1 ? ' bot' : ' bots') +
+        '  /  75s'
+      : bot
+        ? series === 1
+          ? '2 min  /  4 bots'
+          : 'First to ' + Math.ceil(series / 2) + ' wins  /  2 min per round'
+        : (series > 1 ? series + ' × ' : '') +
+          '30 sec  /  ' +
+          (best > 0 ? 'Best round ' + best : 'Unlimited ammo')
+    el('train-go').textContent = teamDrill(mode)
+      ? 'Start match   →'
+      : 'Start ' + modes[mode][0].toLowerCase() + '   →'
   }
   for (const [id, [name, tip, icon]] of Object.entries(modes)) {
     const button = document.createElement('button')
@@ -176,13 +199,15 @@ export function training({
   for (const btn of el('train-size').querySelectorAll('button'))
     btn.onclick = () => {
       teamSize = Number(btn.dataset.team)
-      choose('team')
+      choose(mode)
     }
   el('train-aim').onclick = () => choose(recent.aimDrill)
   el('train-bots').onclick = () => choose(recent.botDrill)
   el('train-close').onclick = () => panel.close()
   function open(map, preset) {
-    const location = map ?? read('arena')
+    const requestedFlag = preset === 'flag' || (!preset && mode === 'flag')
+    const location = (requestedFlag && map === 'flare' ? read('arena') : map) ?? read('arena')
+    arena.disabled = false
     arena.value = Object.hasOwn(maps, location) ? location : 'spillway'
     choose(Object.hasOwn(modes, preset) ? preset : mode)
     panel.showModal()
@@ -193,10 +218,10 @@ export function training({
     save('mode', mode)
     save('lastTab', tabFor(mode))
     save(tabFor(mode), mode)
-    if (bots(mode)) save('arena', arena.value)
+    if (bots(mode) && mode !== 'flag') save('arena', arena.value)
     save('level', level)
     save(seriesKey(), lengths[seriesKey()])
-    if (mode === 'team') save('teamSize', teamSize)
+    if (teamDrill(mode)) save('teamSize', teamSize)
     if (bots(mode)) launchBots(arena.value, mode, level, lengths[seriesKey()], teamSize)
     else begin()
   }

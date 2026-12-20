@@ -22,7 +22,7 @@ import {
 } from './duel.js'
 import { blades, bladeId, pairedBlade } from './blade-catalog.js'
 import { addBlades } from './blade-models.js'
-import { bladeArms } from './blade-avatar.js'
+import { bladeArms, bladeSleeves } from './blade-avatar.js'
 import { worldPair } from './blade-chain.js'
 import { deploy, fold, resetMechanism } from './blade-collection.js'
 import { gestures, handPose } from './gestures.js'
@@ -559,6 +559,9 @@ export function actor(scene, assets, teamSeat) {
     // The fall moves the main equipment out of its socket. Both chain
     // endpoints must follow those final transforms, also after a seek.
     if (activePair) activePair.pose(t, reverse, down)
+    const blade = p.knife && !dance && !down && !p.utility && !recovery && !p.toss
+    if (blade) localRig.sleeves ??= bladeSleeves(body)
+    localRig.sleeves?.(blade ? look : null)
     return true
   }
 }

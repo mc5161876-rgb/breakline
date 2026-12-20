@@ -1,10 +1,10 @@
-# Breakline · 0.14.0
+# Breakline · 0.15.0
 
 ## [Play in your browser](https://breakline-west.onrender.com/) · [Desktop downloads](https://mc5161876-rgb.github.io/breakline/)
 
 Play 1v1 through 4v4 with friends, team up with bots or challenge God Bot. You can start a browser match as a guest. Use a browser with WebGL 2. Desktop Chrome works best with a keyboard and mouse.
 
-**Try it now** · [Ride the Generator line](https://breakline-west.onrender.com/?map=flare&tour=8) · [Engine room](https://breakline-west.onrender.com/?map=solstice&tour=6) · [Team match](https://breakline-west.onrender.com/?map=highline&training=team) · [Undertow swings](https://breakline-west.onrender.com/?map=solstice&watch&swing=Undertow) · [Undertow inspect](https://breakline-west.onrender.com/?map=solstice&watch&inspect=Undertow) · [Oil Rig tour](https://breakline-west.onrender.com/?map=oilrig&tour) · [Locker](https://breakline-west.onrender.com/?customize)
+**Try it now** · [Capture the flag](https://breakline-west.onrender.com/?map=flare&training=flag) · [Lotus house](https://breakline-west.onrender.com/?map=canopy&tour=6) · [Ride the Generator line](https://breakline-west.onrender.com/?map=flare&tour=8) · [Engine room](https://breakline-west.onrender.com/?map=solstice&tour=6) · [Team match](https://breakline-west.onrender.com/?map=highline&training=team) · [Undertow swings](https://breakline-west.onrender.com/?map=solstice&watch&swing=Undertow) · [Undertow inspect](https://breakline-west.onrender.com/?map=solstice&watch&inspect=Undertow) · [Oil Rig tour](https://breakline-west.onrender.com/?map=oilrig&tour) · [Locker](https://breakline-west.onrender.com/?customize)
 
 1. Open the game. The shared server can take a minute to wake up.
 2. Choose a team size and arena. Click **Create room**, then **Copy link**. Send that link privately to your friends. If a friend is hosting, open their room link.
@@ -23,7 +23,7 @@ Filter the arena cards by **Best for 1v1** through **Best for 4v4**. A filter le
 
 Choose a map and open **Tour** to explore before starting a room. Use the arrows to visit each stop, or choose **Aerial** on outdoor maps to orbit, zoom and jump to a numbered viewpoint. In play, look up and move forward at a ladder. Back up at the landing to descend. **Space** lets go.
 
-**Practice from any of 87 stops.** Pick a number in **Tour**, then **Practice here**. Start with [the close target in the spa](https://breakline-west.onrender.com/?map=solstice&tour=2), [glass at the tide gauge](https://breakline-west.onrender.com/?map=spillway&tour=6) or [the view from the crane arm](https://breakline-west.onrender.com/?map=oilrig&tour=6&look=Ridge). Bring your equipped blades. Each stop has a different target path. **T** or the dummy button starts and stops it. To change stops, press **Esc** or **Menu**, open **Tour** and choose **Restart here**. This resets your hits, ammo and breakable cover. Joining a match returns both players to their regular starts.
+**Practice from any of 90 stops.** Pick a number in **Tour**, then **Practice here**. Start with [the close target in the spa](https://breakline-west.onrender.com/?map=solstice&tour=2), [glass at the tide gauge](https://breakline-west.onrender.com/?map=spillway&tour=6) or [the view from the crane arm](https://breakline-west.onrender.com/?map=oilrig&tour=6&look=Ridge). Bring your equipped blades. Each stop has a different target path. **T** or the dummy button starts and stops it. To change stops, press **Esc** or **Menu**, open **Tour** and choose **Restart here**. This resets your hits, ammo and breakable cover. Joining a match returns both players to their regular starts.
 
 The center display shows distance to the target. Each hit briefly shows damage before the dummy’s remaining health caps it. The SPAS-12 reports how many pellets connected. Open the menu for the last hit and the distance to its first contact point.
 
@@ -68,6 +68,12 @@ Open **Locker** before you ready up. Both sides can equip their own look.
 
 - On [Freighter](https://breakline-west.onrender.com/?map=freighter&tour=6), take a ladder into **Load Control**. One window looks over armor. Open the second pane for a shot down the deck, then leave over the [transfer bridge](https://breakline-west.onrender.com/?map=freighter&tour=7). Choose **Practice here** at either stop to try the angle.
 - On [Mercato](https://breakline-west.onrender.com/?map=mercato&tour=1), strike a shutter beside a stall’s scale to open a narrow sightline into the arcade. Shoot or toss utility through the opening. Crouch below the counter to reload.
+
+### Above the garden
+
+In [Canopy](https://breakline-west.onrender.com/?map=canopy&tour=6), climb the old Orchids route, then take the stairs to **Lotus house**. Cover the window from the potting bench or open the shutter to reach the ladder. Check the [high crossing](https://breakline-west.onrender.com/?map=canopy&tour=7) before stepping out. Across the garden, try the [Pitcher house](https://breakline-west.onrender.com/?map=canopy&tour=8) close-range drill. Choose **Practice here** at any stop, then press **T** for a moving target.
+
+Open **Locker → Gear** to try on Relay, Breaker and Apex gloves. Match the checkerboard cuff to a Pitlane finish, put Orchid on one gun or use Viper on the whole kit. **Inspect in hand** shows the finish from your own view. The patterns are cosmetic.
 
 ### Ride down from the Crown
 
@@ -150,7 +156,7 @@ Choose **Training** from the main menu. In an empty room, the host can open **Tr
 | Flare | Canopy | Vault |
 | --- | --- | --- |
 | ![Flare refinery](public/arena-flare.png) | ![Canopy glasshouse](public/arena-canopy.png) | ![Vault bank](public/arena-vault.png) |
-| Climb to the Crown for a zipline to either roof. | Break a pane at Orchids or follow the tree walk. | Open the archive shutters from the service passage. |
+| Climb to the Crown for a zipline to either roof. | Break a window in Lotus house or cross to the Pitcher bridge. | Open the archive shutters from the service passage. |
 
 | Ridgeline | Blackout | Hollow |
 | --- | --- | --- |
@@ -166,7 +172,11 @@ Hollow and Blackout feature animated horror scenes and unsettling sounds. Enable
 
 ### Capture the flag
 
-Select **Flare**, then turn on **Capture the flag** before inviting players. The standard elimination rules stay available when the switch is off. The flag replaces armor on the service deck. The control room and the 14 m Crown are two levels above the objective. Take a ramp or face the ladder, look up and hold W. Touch the flag and return to your own pad, **A** for Alpha or **B** for Bravo.
+For a solo game, open [Training → Bot drills → Capture the flag](https://breakline-west.onrender.com/?map=flare&training=flag). Play 1v1 through 4v4 on Flare. Choose a difficulty and best of one, three or five. Bots fill the other seats. A runner can use the ramp or the short ladder under the tower. If the other team takes the flag, the arrow points to their scoring pad. Spot the actual carrier by the pennant on their shoulder.
+
+Hold **Tab** in play or open **Scores** from the menu. Each row shows captures, pickups, carrier stops, kills and deaths. A stop goes to the opponent who takes down a carrier. On teams of two or more, **H**, middle-click or **Mark** calls out a position. A bot can cover the mark while its teammate runs for home.
+
+To play with friends, select **Flare**, then turn on **Capture the flag** before inviting players. The standard elimination rules stay available when the switch is off. The flag replaces armor on the service deck. The control room and the 14 m Crown are two levels above the objective. Take a ramp or face the ladder, look up and hold W. Touch the flag and return to your own pad, **A** for Alpha or **B** for Bravo.
 
 A capture wins the round. Eliminations drop the flag, and players respawn after three seconds. A dropped flag returns to the tower after ten seconds. If time runs out without a capture, neither team scores.
 
@@ -212,6 +222,6 @@ The desktop launcher’s first online session fetches the platform-specific [clo
 
 ## Run from source
 
-With Node.js 26 and npm installed, run `npm ci`, then `npm start`. Open [the local game](http://127.0.0.1:4197/). Use `node online.js --open --host-room` to host a room, `npm run online` for a temporary internet lobby, `npm run stop:online` to stop it, or `npm run lan` for a trusted local network.
+With Node.js 26 and npm installed, run `npm ci`, then `npm start`. Open [the local game](http://127.0.0.1:4198/). Use `node online.js --open --host-room` to host a room, `npm run online` for a temporary internet lobby, `npm run stop:online` to stop it, or `npm run lan` for a trusted local network.
 
 Run `npm test` for the simulation and server tests. Install the browser for local integration tests with `npx playwright install chromium`. Then use `npm run playtest` for a match or `npm run review:online` to test two isolated rooms on loopback. Use `npm run review:host` for the automatic room and invitation flow. Run `node test/tour-practice-ui.js` to check entering practice and returning to match play. Use `node test/snapshot-ui.js` to check a mixed-browser room and recovery on a connection without WebSocket compression. Check bot matches with `node test/team-drill-ui.js`, ducking with `node test/stance-controls-ui.js` and live scoring with `node test/scoreboard-ui.js`. The browser tests mute audio. See the [build instructions](packaging/README.md) for desktop ZIPs.

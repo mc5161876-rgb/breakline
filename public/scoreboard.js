@@ -1,17 +1,25 @@
 import { playerName } from './player-names.js'
 
-const fields = [
+const eliminationFields = [
   ['kills', 'K', 'Kills'],
   ['assists', 'A', 'Assists'],
   ['deaths', 'D', 'Deaths'],
   ['headshots', 'HS', 'Headshot kills'],
   ['damage', 'DMG', 'Damage'],
 ]
+const captureFields = [
+  ['captures', 'CAP', 'Flags brought home'],
+  ['grabs', 'GET', 'Flag pickups'],
+  ['stops', 'STP', 'Enemy carriers stopped'],
+  ['kills', 'K', 'Kills'],
+  ['deaths', 'D', 'Deaths'],
+]
 const teams = ['Alpha', 'Bravo']
+const totals = (s) => (s?.mode === 'flag' ? s.flagBoard : s?.scoreboard)
 const supported = (s) =>
-  Array.isArray(s?.scoreboard) &&
-  s.scoreboard.length === s.players.length &&
-  s.mode === 'elimination' &&
+  Array.isArray(totals(s)) &&
+  totals(s).length === s.players.length &&
+  (s.mode === 'elimination' || s.mode === 'flag') &&
   ['live', 'paused', 'match'].includes(s.phase)
 
 function table(team) {
@@ -24,7 +32,7 @@ function table(team) {
     </header>
     <table aria-label="${teams[team]} player scores">
       <thead><tr><th scope="col">Player</th>
-        ${fields.map(([, short, label]) => `<th scope="col" title="${label}" aria-label="${label}">${short}</th>`).join('')}
+        ${eliminationFields.map(([, short, label]) => `<th scope="col" title="${label}" aria-label="${label}">${short}</th>`).join('')}
       </tr></thead>
       <tbody>${Array.from(
         { length: 4 },
@@ -34,7 +42,7 @@ function table(team) {
             <span class="score-name"></span>
             <span class="score-tags"><b>${seat}${i + 1}</b><b hidden>You</b><b hidden>Out</b></span>
           </div></th>
-          ${fields.map(() => '<td></td>').join('')}
+          ${eliminationFields.map(() => '<td></td>').join('')}
         </tr>`,
       ).join('')}</tbody>
     </table>
@@ -62,9 +70,13 @@ export function matchScores(world) {
       <button type="button" aria-label="Back to menu">← Back</button>
     </header>
     <div class="score-cards">${table(0)}${table(1)}</div>
-    <footer>
+    <footer class=elimination>
       <div><b>K</b> Kills <b>A</b> <span title="Deal at least 20 damage before a teammate finishes the elimination">Assists</span> <b>D</b> Deaths <b>HS</b> Headshot kills</div>
       <div><b>DMG</b> Damage<span> updates after each round</span></div>
+    </footer>
+    <footer class=capture hidden>
+      <div><b>CAP</b> Captures <b>GET</b> Pickups <b>STP</b> Carriers stopped</div>
+      <div><b>K</b> Kills <b>D</b> Deaths</div>
     </footer>`
   document.body.append(dialog, peek)
   const find = (selector) => panel.querySelector(selector)
@@ -75,6 +87,23 @@ export function matchScores(world) {
   measure.font = '700 100px Barlow, sans-serif'
   const write = (el, value) => {
     if (el.textContent !== String(value)) el.textContent = value
+  }
+  let fields = eliminationFields
+  function columns(flag) {
+    const next = flag ? captureFields : eliminationFields
+    if (fields === next) return
+    fields = next
+    find('footer.elimination').hidden = flag
+    find('footer.capture').hidden = !flag
+    for (const card of cards) {
+      const headers = card.querySelectorAll('thead th')
+      for (const [i, [, short, label]] of fields.entries()) {
+        const cell = headers[i + 1]
+        write(cell, short)
+        cell.title = label
+        cell.setAttribute('aria-label', label)
+      }
+    }
   }
   let state,
     me,
@@ -93,7 +122,9 @@ export function matchScores(world) {
   function render() {
     const s = state
     const final = s.phase === 'match'
-    const mode = s.botMatch ? 'Bot match' : 'Elimination'
+    const flag = s.mode === 'flag'
+    columns(flag)
+    const mode = flag ? 'Capture the flag' : s.botMatch ? 'Bot match' : 'Elimination'
     write(find('.scores-head small'), s.teamSize + 'v' + s.teamSize + '  /  ' + mode)
     write(find('h2'), final ? 'Final scores' : 'Scoreboard')
     write(find('.score-round strong'), 'Round ' + s.round)
@@ -112,7 +143,7 @@ export function matchScores(world) {
     }
     for (const row of rows) {
       const i = Number(row.dataset.seat)
-      const stats = s.scoreboard[i]
+      const stats = totals(s)[i]
       row.hidden = !stats
       if (!stats) {
         write(row.querySelector('.score-name'), '')
@@ -131,8 +162,10 @@ export function matchScores(world) {
       }
       const [, self, status] = row.querySelectorAll('b')
       self.hidden = i !== me
-      status.hidden = !out && s.online[i]
-      write(status, s.online[i] ? 'Out' : 'Offline')
+      const carrying = flag && s.flag?.carrier === i
+      status.hidden = !out && !carrying && s.online[i]
+      status.toggleAttribute('data-carrier', carrying && s.online[i])
+      write(status, !s.online[i] ? 'Offline' : carrying ? 'Flag' : 'Out')
       for (const [j, [key]] of fields.entries()) write(row.cells[j + 1], stats[key])
     }
   }
@@ -186,12 +219,13 @@ export function matchScores(world) {
       if (peek.hidden && !dialog.open) return
       if (previous.left !== s.left) time(s)
       if (
-        s.scoreboard.some(
+        s.flag?.carrier !== previous.flag?.carrier ||
+        totals(s).some(
           (stats, i) =>
             s.names?.[i] !== previous.names?.[i] ||
             s.online[i] !== previous.online[i] ||
             !!s.players[i].hp !== !!previous.players[i].hp ||
-            fields.some(([key]) => stats[key] !== previous.scoreboard[i][key]),
+            fields.some(([key]) => stats[key] !== totals(previous)[i][key]),
         )
       )
         render()

@@ -419,3 +419,44 @@ test('only the caller and friendly sockets receive live team marks', network, as
   }
   await Promise.all(players.map((p) => p.leave()))
 })
+
+test('Flare flag training has private seats and an explicit drill type', network, async (t) => {
+  const open = await lobby(t)
+  const message = {
+    type: 'create',
+    map: 'flare',
+    hunt: 'flag',
+    series: 3,
+    teamSize: 2,
+    difficulty: 'hard',
+  }
+  for (const [bad, reason] of [
+    [{ map: 'vault' }, 'Invalid drill'],
+    [{ map: null }, 'Invalid drill'],
+    [{ mode: 'elimination' }, 'Invalid drill'],
+    [{ mode: 'infected' }, 'Invalid drill'],
+    [{ challenge: true }, 'Invalid drill'],
+    [{ series: 2 }, 'Invalid series'],
+    [{ teamSize: 1.5 }, 'Invalid team size'],
+    [{ difficulty: 'high' }, 'Invalid difficulty'],
+  ])
+    assert.equal((await open({ ...message, ...bad })).reason, reason)
+  for (const size of [1, 2, 3, 4]) {
+    const host = await open({ ...message, teamSize: size })
+    const s = await host.state()
+    assert.equal(s.mode, 'flag')
+    assert.equal(s.teamSize, size)
+    assert.equal(s.flagBoard.length, 2 * size)
+    assert.equal(s.flag.carrier, null)
+    assert.equal(s.config.goal, 2)
+    assert.deepEqual(s.botMatch, { difficulty: 'hard', series: 3 })
+    assert.equal((await open(host.join)).reason, 'Room full')
+    host.send({ type: 'mode', epoch: s.epoch, mode: 'elimination' })
+    host.send({ type: 'map', epoch: s.epoch, map: 'canopy' })
+    host.send({ type: 'ready', epoch: s.epoch })
+    const next = await host.state((f) => f.phase === 'countdown')
+    assert.equal(next.mode, 'flag')
+    assert.equal(next.map, 'flare')
+    await host.leave()
+  }
+})

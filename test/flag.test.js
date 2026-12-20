@@ -25,7 +25,7 @@ function live(teamSize = 1, goal = 2) {
   return g
 }
 
-test('flag is optional, host-only and restricted to Flare without practice or bot play', () => {
+test('flag is optional, host-only and restricted to Flare without free practice or God Bot', () => {
   const g = new Game('flare', 2)
   g.connect(0)
   assert.equal(g.state().mode, 'elimination')

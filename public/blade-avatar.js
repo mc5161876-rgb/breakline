@@ -100,23 +100,26 @@ const track = new T.CubicInterpolant(
 )
 // The chained pair has opposite grips. The left edge carries through
 // from above the thumb, while the right cuts below the little finger.
-// Angles guide the forearms, so the handles never slide through the gloves.
+// First two columns give the chained grips. The third mirrors across
+// Shear's matched pair. Trace the arc over the shoulder, then descend
+// through the shared contact frame, without reversing the grip.
+const guard = Math.atan2(-0.41, 0.83)
 // prettier-ignore
 const rolls = [
-  [0, 0.024, -2.41],
-  [0.132, -0.845, -2.13],
-  [0.249, -1.41, -1.74],
-  [0.332, -2.04, -2.06],
-  [strikeTick / swingTicks, -2.73, -2.96],
-  [0.592, -1.89, -3.18],
-  [0.73, -0.73, -2.75],
-  [0.852, -0.12, -2.51],
-  [1, 0.024, -2.41],
+  [0, 0.024, -2.41, guard],
+  [0.132, 0.74, -2.13, 0.787],
+  [0.249, 2.17, -1.74, 2.10],
+  [0.332, 2.79, -2.06, 2.83],
+  [strikeTick / swingTicks, 3.553, -2.96, 3.818],
+  [0.592, 3.38, -3.18, 3.71],
+  [0.73, 2.84, -2.75, 2.89],
+  [0.852, 1.85, -2.51, 1.514],
+  [1, 0.024, -2.41, guard],
 ]
 const tide = new T.CubicInterpolant(
   rolls.map((k) => k[0]),
   rolls.flatMap((k) => k.slice(1)),
-  2,
+  3,
 )
 
 // Offset the hilt at contact by the reach of each straight edge.
@@ -128,6 +131,51 @@ const reach = {
   Crescent: [0.104, 0.121],
   Sabre: [0.248, 0.094],
   Machete: [0.164, 0.087],
+}
+
+// The glove and jacket use separate skin palettes over the same arm.
+// Twisting one blended elbow a half-turn can flatten it to a crease.
+// Let the glove and its attachments take the roll. Bend the sleeve
+// about the elbow along the original wrist axis.
+export function bladeSleeves(body) {
+  const mesh = body.getObjectByName('Harbor') ?? body.getObjectByName('Flint')
+  const { bones } = mesh.skeleton
+  const harbor = mesh.name === 'Harbor'
+  function bind(side, cuff) {
+    const wrist = body.getObjectByName(side + 'ForeArm')
+    const index = bones.indexOf(wrist)
+    const sleeve = new T.Bone()
+    sleeve.name = side + ' sleeve'
+    sleeve.position.copy(wrist.position)
+    // Flint's left cuff ends flush at the skin seam. Let it overlap
+    // the glove rim by a centimetre through a full reverse-grip roll.
+    if (!harbor && side === 'Left') sleeve.scale.setScalar(1.045)
+    wrist.parent.add(sleeve)
+    const direction = vector()
+    cuff.normalize()
+    return (active) => {
+      if (active)
+        sleeve.quaternion.setFromUnitVectors(
+          cuff,
+          direction.copy(cuff).applyQuaternion(wrist.quaternion),
+        )
+      bones[index] = active ? sleeve : wrist
+    }
+  }
+  // Centers of the first glove seam, in each rig's forearm bind space.
+  const right = bind(
+    'Right',
+    harbor ? vector().set(-0.102, 0.12, -0.177) : vector().set(-0.099, 0.101, -0.21),
+  )
+  const left = bind(
+    'Left',
+    harbor ? vector().set(0.118, 0.083, -0.194) : vector().set(0.114, 0.036, -0.223),
+  )
+  return (name) => {
+    const pair = pairedBlade(name)
+    right(pair || !!reach[name] || name === 'Orbit')
+    left(pair)
+  }
 }
 
 export function bladeArms(left, leftLower, right, rightLower, sockets) {
@@ -142,11 +190,14 @@ export function bladeArms(left, leftLower, right, rightLower, sockets) {
     const weight = smooth(t, 0, 0.219) - smooth(t, 0.753, 1)
     const power = smooth(t, 0.148, 0.341) - smooth(t, 0.694, 0.95)
     const lift = high ? 0.064 : long ? 0.023 : 0
-    // Roll the long reverse-grip tips outboard as the elbow closes.
-    // Orbit needs the opposite roll to clear its spinning return.
-    const guide = dual ? -1.22 : name === 'Orbit' ? (reverse ? 0.54 : 1.78) : 0
+    // Give Orbit's spinning return clearance around the elbow.
+    const guide = name === 'Orbit' ? (reverse ? 0.54 : 1.78) : 0
     const roll = guide * (smooth(t, 0.414, 0.651) - smooth(t, 0.832, 0.99))
     const cross = smooth(t, 0.243, 0.45) - smooth(t, 0.467, 0.633)
+    // Move a raised point out past the cheek and bring it back outside
+    // the knee. Both offsets are zero at rest and at contact.
+    const wind = dual ? smooth(t, 0.092, 0.257) - smooth(t, 0.287, 0.468) : 0
+    const tail = dual ? smooth(t, 0.481, 0.593) - smooth(t, 0.81, 0.975) : 0
     function arm(solve, side, moving) {
       const swing = 0.051 * side * walk
       if (chain) {
@@ -168,13 +219,26 @@ export function bladeArms(left, leftLower, right, rightLower, sockets) {
         const angle = tide.evaluate(t)[hand]
         const clear = smooth(t, 0.53, 0.77) - smooth(t, 0.832, 1)
         solve(
-          side * (0.237 + (px - 0.237) * 0.95 + (side < 0 ? 0.059 * cross : 0)),
+          side * (0.237 + (px - 0.237) * 0.95 + (side > 0 ? wind * 0.04 : 0.059 * cross)),
           0.233 + (py - 0.233) * 0.94 + swing * (1 - weight) + 0.1 * clear,
-          pz - 0.16 * clear,
+          pz - 0.16 * clear - (side > 0 ? wind * 0.121 + tail * 0.068 : 0),
           Math.cos(angle),
           Math.sin(angle),
           0,
-          side > 0 ? cross : 0,
+          side > 0 ? cross + tail * 0.12 : 0,
+        )
+        return
+      }
+      if (dual && moving) {
+        const angle = tide.evaluate(t)[2]
+        solve(
+          side * (px + 0.063 * wind + 0.084 * tail),
+          py + 0.009 * wind + 0.082 * tail + swing * (1 - weight),
+          pz - 0.231 * wind - 0.245 * tail,
+          side * Math.cos(angle),
+          Math.sin(angle),
+          0,
+          cross + 0.15 * wind + 0.45 * tail,
         )
         return
       }
@@ -199,8 +263,9 @@ export function bladeArms(left, leftLower, right, rightLower, sockets) {
       const low = py + swing * (1 - weight)
       // Arc out above the forward knee and boot after contact. Long
       // blades need more lift through the bottom of the return.
-      const clearance =
-        !dual && !reverse ? (long ? 0.17 : 0.067) * (smooth(t, 0.56, 0.79) - smooth(t, 0.81, 1)) : 0
+      const clearance = !reverse
+        ? (long ? 0.17 : 0.067) * (smooth(t, 0.56, 0.79) - smooth(t, 0.81, 1))
+        : 0
       solve(
         seat,
         low + lift * weight + clearance,
@@ -208,7 +273,7 @@ export function bladeArms(left, leftLower, right, rightLower, sockets) {
         (ring ? 1 : -1) * side * dx,
         dy * (ring ? 1 : -1),
         roll + tilt,
-        ring && (dual || !reverse) ? cross : 0,
+        ring && !reverse ? cross : 0,
       )
     }
     arm(first, 1, !dual || !reverse)

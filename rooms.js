@@ -165,7 +165,8 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
         }
         if ((m.type === 'mode' || m.type === 'map') && hasGuests(room)) return
         if (m.type === 'mark') {
-          if (!room.solo || room.game instanceof TeamPractice) shareMark(room, i, m.epoch, send)
+          if (!room.solo || room.game instanceof TeamPractice)
+            shareMark(room, i, m.epoch, send, m.life)
           return
         }
         room.game.input(i, m)
@@ -193,9 +194,12 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
       if (!resumeHost && m.type === 'create') {
         const id = key()
         const challenge = m.challenge === true
-        const team = m.hunt === 'team'
+        const flag = m.hunt === 'flag'
+        const team = flag || m.hunt === 'team'
         const training = team || m.hunt === 'hunt' || m.hunt === 'sweep'
-        if (team && m.mode != null && m.mode !== 'elimination') return reject('Invalid drill')
+        if (flag && m.map !== 'flare') return reject('Invalid drill')
+        if (team && m.mode != null && m.mode !== (flag ? 'flag' : 'elimination'))
+          return reject('Invalid drill')
         if (team && m.difficulty != null && !['easy', 'normal', 'hard'].includes(m.difficulty))
           return reject('Invalid difficulty')
         if (m.hunt != null && (!training || challenge)) return reject('Invalid drill')
@@ -216,7 +220,7 @@ export function rooms(server, Game, grace = 60000, path = '/play') {
           solo: challenge || training,
           seats: Array(2 * size).fill(null),
           game: team
-            ? new TeamPractice(m.map, size, m.difficulty, m.series)
+            ? new TeamPractice(m.map, size, m.difficulty, m.series, flag ? 'flag' : 'elimination')
             : training
               ? new Hunt(m.map, m.hunt, m.difficulty, m.series)
               : challenge

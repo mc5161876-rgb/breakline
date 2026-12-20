@@ -1,4 +1,4 @@
-import { MatchStats } from './match-stats.js'
+import { MatchStats, FlagStats } from './match-stats.js'
 import { practiceLanes } from './practice-lanes.js'
 import { canSetName, cleanPlayerName } from './public/player-names.js'
 import { cosmetics } from './public/cosmetics.js'
@@ -313,6 +313,7 @@ export class Game {
     this.history = ''
     this.scores = [0, 0]
     if (this.stats) this.stats = new MatchStats(this.online.length)
+    this.flagStats = null
     this.round = 1
   }
   // A rule edit can arrive before a point is awarded. Recheck at the
@@ -339,6 +340,10 @@ export class Game {
     this.boards = maps[this.map].boards?.map(() => boardHP)
     this.sweepTicks = 0
     this.flag = this.mode === 'flag' ? neutralFlag() : null
+    if (this.flag) {
+      this.flagStats ??= new FlagStats(this.online.length)
+      this.flagStats.begin()
+    } else this.flagStats = null
     this.armorSpot = this.flag || this.infection ? null : armorSpots[this.map]
     this.players = this.appearance.map((gear, i) => player(i, this.config, gear?.style, this.map))
     if (this.infection) for (const p of this.players) Object.assign(p, survivor())
@@ -385,14 +390,17 @@ export class Game {
         } else if (Math.abs(d - best) < 1e-6) f.carrier = null
       }
       if (f.carrier === null) return
+      this.flagStats.award(f.carrier, 'grabs')
       f.returnTicks = 0
     }
     const { x, y, z } = this.players[f.carrier]
     Object.assign(f, { x, y, z })
     const team = f.carrier % 2
     const home = flagHome(team)
-    if (Math.abs(y - home.y) < 1 && Math.hypot(x - home.x, z - home.z) <= home.radius)
+    if (Math.abs(y - home.y) < 1 && Math.hypot(x - home.x, z - home.z) <= home.radius) {
+      this.flagStats.award(f.carrier, 'captures')
       this.finish(team)
+    }
   }
   takeArmor() {
     if (!this.armorSpot) return
@@ -469,6 +477,7 @@ export class Game {
     }
     if (!p.hp && (this.flag || this.infection)) {
       p.respawnTicks = 3 * ticksPerSecond
+      this.flagStats?.down(i, attacker, this.flag?.carrier)
       if (this.flag?.carrier === i) this.flag = droppedFlag(p)
     }
     p.regenWait = p.hp && this.config.regen ? 6 * ticksPerSecond : 0
@@ -822,6 +831,7 @@ export class Game {
   }
   finish(i) {
     if (this.mode === 'elimination') this.stats?.commit()
+    this.flagStats?.commit()
     this.queuedCut.fill(false)
     this.effects = []
     if (this.infection) {
@@ -1300,6 +1310,9 @@ export class Game {
       ...(phase === 'match' && this.finalVictim >= 0 ? { finalVictim: this.finalVictim } : {}),
       ...(this.stats && this.mode === 'elimination' && phase !== 'warmup'
         ? { scoreboard: this.stats.rows, roundTick: this.roundTick }
+        : {}),
+      ...(this.flagStats && phase !== 'warmup'
+        ? { flagBoard: this.flagStats.rows, roundTick: this.roundTick }
         : {}),
       history: this.history,
       config,

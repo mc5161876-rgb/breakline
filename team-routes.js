@@ -1,3 +1,4 @@
+import { houseLevel, orchidLevel, ringLevel } from './public/canopy-houses.js'
 import { machinery } from './public/engine-room.js'
 
 // Carry the flank past the ladder to a usable firing angle.
@@ -48,6 +49,12 @@ export function sideRoutes(id, s) {
         at(-7, 2.53, 4.5 * s),
         at(-10, 0, 3 * s, at(-13, 0, 10 * s)),
         at(s > 0 ? 9.5 : 10, 0, 4 * s, at(13, 0, 10 * s)),
+      ]
+    case 'canopy':
+      return [
+        at(11.5 * s, houseLevel, 5 * s, at(9 * s, orchidLevel, 13 * s)),
+        at(5 * s, ringLevel, 5 * s, at(11.5 * s, houseLevel, 8 * s)),
+        at(-3.5 * s, ringLevel, 6.5 * s),
       ]
     case 'highline':
       return [at(-2 * s, 3.72, 8.5 * s), at(-4 * s, 5.33, 0.5 * s), at(-4 * s, 0.57, 3 * s)]

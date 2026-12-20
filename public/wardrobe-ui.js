@@ -5,6 +5,7 @@ import { finishSample } from './gun-finish.js'
 import { localKits } from './locker-kits.js'
 import { rolePreview } from './role-preview.js'
 import { dyes } from './outfit-gear.js'
+import { gloveStyles } from './glove-embroidery.js'
 import {
   characterPoses,
   markings,
@@ -47,6 +48,9 @@ const paintNames = {
   Polar: 'Northern lights',
   Circuit: 'Circuit board',
   Eclipse: 'Solar corona',
+  Pitlane: 'Racing stripes',
+  Orchid: 'Orchid garden',
+  Viper: 'Diamond scales',
 }
 const titleFor = (look) =>
   outfitName(look) ??
@@ -130,11 +134,30 @@ function group(label, choices, kind = '', hint = '') {
 function option(field, id, icon = '', title = id, caption = id) {
   return `<button data-field="${field}" data-option="${id}" title="${title}">${icon}<span>${caption}</span></button>`
 }
+function gloveSample(id) {
+  const { name, colors } = gloveStyles[id]
+  const [dark, main, trim, accent] = colors.map(swatch)
+  const shapes = {
+    Relay: `<path fill="${dark}" d="M0 0h64v10H0z"/>
+      <path stroke="${accent}" stroke-width="2" d="M0 3h14l4 4h9m37 0H50l-4-4h-9"/>
+      <path stroke="${trim}" stroke-width="2" d="M0 8h12M64 2H52"/>
+      <path fill="${trim}" d="M31 0h7l-5 4h4l-8 6 2-4h-4z"/>`,
+    Breaker: `<circle cx="40" cy="5" r="4" fill="${accent}"/>
+      <path fill="${trim}" d="M0 5Q12 12 22 4Q28 -3 32 4C21 2 40 17 64 3V10H0Z"/>
+      <path stroke="#ffefcf" stroke-width="1.6" d="M0 4Q10 12 22 4Q28 -2 32 4M34 7Q46 13 64 3"/>`,
+    Apex: `<path fill="${dark}" d="M12 0h40v10H12z"/>
+      <path stroke="${accent}" stroke-dasharray="5 5" stroke-width="5" d="M12 2.5h40m-35 5h35"/>
+      <path stroke="${trim}" stroke-width="3" d="M9 0v10M55 0v10"/>`,
+  }
+  const pattern = `<i aria-hidden="true" style="background:${main}"><svg viewBox="0 0 64 10" width="100%" height="100%" preserveAspectRatio="none" fill="none">${shapes[id]}</svg></i>`
+  return option('gloves', id, pattern, id + ' · ' + name)
+}
 function swatches(field) {
   const cloth = field === 'suit' || field === 'gloves'
   return group(
     fields[field],
     wardrobeOptions[field].map((id) => {
+      if (field === 'gloves' && Object.hasOwn(gloveStyles, id)) return gloveSample(id)
       let pattern = ''
       if (cloth) {
         const [dark, main, trim] = dyes[id].map(swatch)
@@ -143,7 +166,11 @@ function swatches(field) {
       return option(field, id, pattern)
     }),
     cloth ? 'locker-cloth' : '',
-    field === 'rig' ? 'Auto follows your seat' : '',
+    field === 'rig'
+      ? 'Auto follows your seat'
+      : field === 'gloves'
+        ? '<span id="locker-stitch"></span><button id="locker-try">Try on</button>'
+        : '',
   )
 }
 function bladesFor(curved) {
@@ -285,6 +312,9 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
   const zoomButton = get('#locker-zoom')
   const stance = get('#locker-stance')
   const previewButton = get('#locker-preview')
+  const tryOn = get('#locker-try')
+  const stitch = get('#locker-stitch')
+  let previewFrom = previewButton
   const reset = get('#locker-revert')
   const confirm = get('#locker-equip')
   const roster = get('#locker-Crew')
@@ -320,7 +350,7 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
     dirty = true
   })
   const request = rolePreview(get('.locker-stage'), (ready) => {
-    confirm.disabled = previewButton.disabled = !ready
+    confirm.disabled = previewButton.disabled = tryOn.disabled = !ready
     dirty = true
   })
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
@@ -366,7 +396,7 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
     dirty = true
   }
   function showSelection() {
-    if (editor.hidden || (tab !== 'Blades' && tab !== 'Crew')) return
+    if (editor.hidden || !['Blades', 'Crew', 'Guns'].includes(tab)) return
     const shelf = get('#locker-' + tab)
     const choice = shelf.querySelector(
       tab === 'Blades'
@@ -376,7 +406,8 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
     if (!choice?.offsetWidth) return
     const box = choice.getBoundingClientRect()
     const viewport = shelf.getBoundingClientRect()
-    const top = tab === 'Crew' ? get('.locker-roster').getBoundingClientRect().bottom : viewport.top
+    const header = shelf.querySelector('.locker-roster, .locker-weapon')
+    const top = header?.getBoundingClientRect().bottom ?? viewport.top
     let start = box.top
     if (tab === 'Blades' || choice.matches(':nth-child(-n+3)')) {
       const label = choice.closest('.locker-group').getBoundingClientRect().top
@@ -447,6 +478,9 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
     const name = titleFor(look)
     const base = wardrobeOptions.rig[1 + rigIndex(look, seat)]
     const blade = blades.find((b) => b.id === draft[slot])
+    stitch.textContent = gloveStyles[look.gloves]?.name ?? ''
+    tryOn.setAttribute('aria-label', 'Try on ' + look.gloves + ' gloves with ' + blade.name)
+    tryOn.title = 'View gloves in hand · ' + blade.name
     let title = name,
       description = [
         look.rig === 'Auto' ? base + ' by seat' : name !== base ? base : 'Original',
@@ -578,7 +612,12 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
     equip(cosmetics(draft), kitsSaved)
     close(primary === originalPrimary ? undefined : primary)
   }
+  tryOn.onclick = () => {
+    previewFrom = tryOn
+    preview(slot === 'blade' ? 'blade' : 'pov', primary)
+  }
   previewButton.onclick = () => {
+    previewFrom = previewButton
     const camera =
       tab === 'Guns'
         ? gun.value === 'Cove'
@@ -635,7 +674,7 @@ export function wardrobeEditor(root, { scene, preview, close, equip, hint }) {
     },
     resume() {
       resume()
-      previewButton.focus({ preventScroll: true })
+      previewFrom.focus({ preventScroll: true })
     },
     render() {
       const now = performance.now()

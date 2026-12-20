@@ -273,6 +273,18 @@
 #match-scores .score-tags b:last-child::before {
   content: '× ';
 }
+#match-scores .score-tags b[data-carrier] {
+  color: var(--team);
+}
+#match-scores .score-tags b[data-carrier]::before {
+  content: '';
+  display: inline-block;
+  height: 0.84em;
+  width: 0.82em;
+  background: currentColor;
+  margin-right: 0.24em;
+  clip-path: polygon(0 0, 100% 0, 76% 28%, 100% 56%, 17% 56%, 17% 100%, 0 100%);
+}
 #match-scores footer {
   margin-top: var(--gap);
   justify-content: space-between;

@@ -1,4 +1,5 @@
 import * as T from './three.js'
+import { livingHouse } from './land-canopy-houses.js'
 import { orchids } from './arena-posters.js'
 import { timberCrate } from './works-detail.js'
 import { seeded } from './land-surface.js'
@@ -22,7 +23,7 @@ const ring = new T.RingGeometry(0.95, 1, 56)
 function blade(palm, skyline = false) {
   const positions = [],
     indices = []
-  const count = palm ? 11 : 4
+  const count = palm ? 11 : skyline ? 3 : 4
   const point = (t, width) => [t, 1.6 * t - 1.5 * t * t - 0.53 * Math.abs(width), width]
   for (const s of sides) {
     for (let i = 0; i < count; i++) {
@@ -157,7 +158,8 @@ function vault({ box, pipe }) {
       const z = 7.3 * i
       box(16.13 * s, 6.66, z, 0.33, 4.36, 0.33, cypress, 'steel')
       box(16.13 * s, 5.06, z, 0.41, 0.26, 0.4, brass, 'steel')
-      pipe([16 * s, 5.52, z], [13 * s, 10.1, z], 0.095, cypress, 'steel')
+      if (i === s) pipe([16 * s, 5.52, z], [14.92 * s, 7.11, z], 0.095, cypress, 'steel')
+      else pipe([16 * s, 5.52, z], [13 * s, 10.1, z], 0.095, cypress, 'steel')
     }
 }
 
@@ -520,11 +522,12 @@ function conservatory(k, g, s) {
       [0.3, 4.17],
       [3.72, 6.05],
       [6.05, 3.81],
-      [5.94, 6.05],
+      [8.32, 5.99],
     ]) {
       const top = 14.9 - 0.024 * x * x
-      pipe([x, 5.57, z], [x, top, z], 0.033, cypress, 'steel')
-      pipe([x, 5.57, z], [x, 6.49, z], 0.067, brass, 'steel')
+      const foot = x > 8 ? 6.132 : 5.57
+      pipe([x, foot, z], [x, top, z], 0.033, cypress, 'steel')
+      pipe([x, foot, z], [x, foot + 0.92, z], 0.067, brass, 'steel')
       pipe([x, 8.96, z], [x, 9.36, z], 0.076, brass, 'steel')
       pipe([x, top - 0.6, z], [x, top, z], 0.078, cypress, 'steel')
     }
@@ -667,7 +670,7 @@ function conservatory(k, g, s) {
       }
     }
     for (const [x, z, a] of [
-      [7.975, 13.62, -half],
+      [7.975, 9.698, -half],
       [8.265, 9.698, half],
       [8.265, 13.62, half],
     ]) {
@@ -687,22 +690,41 @@ function conservatory(k, g, s) {
       lamp(k, 9.17, 2.84, z, 0.15)
     }
     for (let j = 0; j < 9; j++) {
-      const x = 8.47 + 1.41 * (j % 2),
-        z = 9.36 + j * 0.58
-      g.shrub(x, 3.05, z, 0.46, 6)
-      g.orchid(x, 3.05, z, 0.68)
+      const z = 9.439 + j * 0.317
+      g.shrub(8.122, 4.501, z, 0.211, 6)
+      g.orchid(8.122, 4.501, z, 0.387)
     }
     for (let j = 0; j < 7; j++) {
       const z = 13.04 + j * 1.375
-      box(-1.69, 2.83, z, 9.24, 0.16, 0.112, cedar, 'oak')
-      box(-1.69, 2.733, z, 9.24, 0.034, 0.133, brass)
+      box(-2.67, 2.83, z, 11.278, 0.16, 0.112, cedar, 'oak')
+      if (j > 0) {
+        box(5.325, 2.83, z, 4.707, 0.16, 0.112, cedar, 'oak')
+        box(5.325, 2.733, z, 4.707, 0.034, 0.133, brass)
+        if (j % 2) lamp(k, 5.34, 2.72, z, 0.12)
+      }
+      box(-2.67, 2.733, z, 11.278, 0.034, 0.133, brass)
       if (j % 2) for (const x of [-4.42, -1.73, 1.04]) lamp(k, x, 2.72, z, 0.12)
+    }
+    box(7.522, 2.814, 18.018, 0.142, 0.19, 7.761, cedar, 'oak')
+    box(-6.462, 2.83, 11.978, 3.688, 0.16, 0.117, cedar, 'oak')
+    box(-6.462, 2.737, 11.978, 3.688, 0.034, 0.133, brass)
+    lamp(k, -6.426, 2.72, 11.978, 0.123)
+    for (const x of [-8.139, -4.884]) box(x, 2.812, 11.848, 0.148, 0.19, 1.798, cedar, 'oak')
+    for (const [x, z, w, y] of [
+      [-6.465, 11.09, 3.692, 2.144],
+      [-2.67, 12.85, 11.284, 2.349],
+      [5.325, 14.25, 4.713, 2.104],
+    ]) {
+      box(x, y, z, w, 0.044, 0.276, brass)
+      for (const t of sides)
+        box(x + t * (w * 0.5 - 0.148), y + 0.227, z, 0.038, 0.483, 0.289, brass)
     }
     for (const x of [-6.11, 2.72]) box(x, 2.81, 17.32, 0.148, 0.19, 9.15, cedar, 'oak')
     for (let i = 0; i < 17; i++) {
-      const x = -6.07 + i * 0.547
-      g.shrub(x, 3.13, 13.01, 0.435, 5)
-      if (i % 3 === 0) g.orchid(x, 3.13, 12.95, 0.64)
+      const x = -7.986 + i * 0.66
+      const z = x < -4.65 ? 11.224 : 13.011
+      g.shrub(x, 3.13, z, 0.435, 5)
+      if (i % 3 === 0) g.orchid(x, 3.13, z - 0.073, 0.64)
     }
   })
 }
@@ -736,5 +758,6 @@ export function canopyScenery(k, map) {
       -half,
     )
   }
+  for (const s of sides) livingHouse(k, g, s)
   for (const r of [1.12, 1.46]) k.add(ring, 0, 0.007, 0, r, r, 1, jade, 'grain', 0, -half)
 }

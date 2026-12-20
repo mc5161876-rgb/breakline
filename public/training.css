@@ -114,7 +114,13 @@
   gap: 10px;
 }
 #training-options[data-bots='true'] {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+#training-map:disabled {
+  appearance: none;
+  opacity: 1;
+  color: var(--bright);
+  -webkit-text-fill-color: currentColor;
 }
 #training-options button {
   background: #11252f;
@@ -588,17 +594,12 @@
   .train-tabs button {
     padding-block: 7px;
   }
-  #training-options[data-bots='true'] button {
-    padding-block: 7px;
-  }
   .train-panel footer {
     padding-top: 9px;
   }
   .train-panel[data-team] :is(#train-size, #train-level, #train-series) button {
     padding: 7px 4px;
   }
-}
-@media (max-width: 545px) and (max-height: 605px) {
   #training-options[data-bots='true'] button {
     grid-template-columns: 74px 1fr;
     padding: 7px 22px 7px 9px;
@@ -640,6 +641,11 @@
   }
 }
 @media (max-height: 490px) and (min-width: 546px) {
+  /* Leave room for the check beside short headings in landscape. */
+  #training-options[data-bots='true'] b {
+    padding-right: 14px;
+    font-size: clamp(15px, 2.5vw, 19px);
+  }
   .train-panel[data-team] .train-settings {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -767,5 +773,86 @@
   }
   #range-report footer button {
     padding-block: 9px;
+  }
+}
+
+@media (max-width: 545px) and (max-height: 590px) {
+  #training-options[data-bots='true'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  #training-options[data-bots='true'] button {
+    display: flex;
+    padding: 8px 9px;
+    gap: 5px;
+  }
+  #training-options[data-bots='true'] b {
+    padding-right: 13px;
+  }
+  #training-options[data-bots='true'] span {
+    line-height: 1.2;
+  }
+}
+
+@media (max-width: 545px) and (max-height: 550px) {
+  .train-panel {
+    padding: 8px;
+  }
+  .train-panel[data-team] .train-settings {
+    gap: 5px;
+  }
+  #training-options[data-bots='true'] {
+    position: relative;
+    padding-bottom: 36px;
+  }
+  #training-options[data-bots='true'] button {
+    padding: 4px 6px;
+    min-height: 40px;
+    align-items: flex-start;
+    justify-content: center;
+  }
+  #training-options[data-bots='true'] button[aria-pressed='true'] {
+    position: static;
+  }
+  #training-options[data-bots='true'] button[aria-pressed='true']::before {
+    content: none;
+  }
+  #training-options[data-bots='true'] button[aria-pressed='true'] b {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  #training-options[data-bots='true'] b {
+    padding-right: 0;
+    font-size: 15px;
+  }
+  #training-options[data-bots='true'] button span {
+    position: absolute;
+    inset: auto 3px 0;
+    min-height: 29px;
+  }
+  #training-options[data-bots='true'] button:not([aria-pressed='true']) span {
+    display: none;
+  }
+  .train-panel #train-location {
+    min-width: 0;
+  }
+  .train-panel #train-go {
+    flex: none;
+    min-width: 98px;
+    padding: 8px 6px;
+    font-size: 17px;
+  }
+}
+@media (max-width: 336px) {
+  #train-location {
+    min-width: 0;
+  }
+  .train-panel #training-map {
+    min-width: 0;
+    width: 100px;
+  }
+  #train-size span,
+  #series-label {
+    width: auto;
   }
 }

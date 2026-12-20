@@ -5,11 +5,60 @@ const title = (node, value) => {
   if (node.textContent !== value) node.textContent = value
 }
 
-export function flagUI(send, refresh) {
+// Score and defeat already have room cues. Report only public changes of
+// possession within the same live round, never reconnects or clock ticks.
+export function flagEvent(previous, next, me) {
+  if (
+    !next?.flag ||
+    !previous?.flag ||
+    previous.epoch !== next.epoch ||
+    previous.phase !== 'live' ||
+    next.phase !== 'live'
+  )
+    return
+  const a = previous.flag,
+    b = next.flag
+  if (b.carrier !== null) {
+    if (a.carrier === b.carrier) return
+    if (b.carrier === me) return 'flagTaken'
+    return b.carrier % 2 === me % 2 ? 'flagEscort' : 'flagIntercept'
+  }
+  if (a.carrier !== null) return b.returnTicks ? 'flagDrop' : 'flagReset'
+  if (a.returnTicks && !b.returnTicks) return 'flagReset'
+}
+
+const messages = {
+  flagTaken: 'You have the flag. Return to your base.',
+  flagEscort: 'Your team has the flag. Escort your carrier.',
+  flagIntercept: 'The enemy has the flag. Stop their carrier.',
+  flagDrop: 'Flag dropped.',
+  flagReset: 'The flag returned to the tower.',
+}
+
+export function flagUI(send, refresh, sound) {
   const button = el('flag-mode')
   const status = el('flag-status')
   const arrow = status.firstElementChild
   const message = status.lastElementChild
+  // Keep metre-by-metre changes out of the live region.
+  const announce = document.createElement('span')
+  announce.setAttribute('role', 'status')
+  announce.className = 'flag-update'
+  status.after(announce)
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  let pulse
+  function observe(previous, next, me) {
+    const event = flagEvent(previous, next, me)
+    if (!event) return
+    sound.play(event)
+    title(announce, messages[event])
+    pulse?.cancel()
+    if (!reduced.matches)
+      pulse = status.animate(
+        [{ boxShadow: '0 0 0 2px #ffffffea' }, { boxShadow: '0 0 0 6px #ffffff00' }],
+        { duration: 480, easing: 'ease-out' },
+      )
+  }
   let selected = false
   let room = null
   button.onclick = () => {
@@ -40,7 +89,11 @@ export function flagUI(send, refresh) {
         state?.teamSize ?? el('team-size').querySelector('[aria-pressed="true"]')?.dataset.size ?? 1
       title(
         el('match-kind'),
-        'Flare  /  ' + size + 'v' + size + '  /  Capture the flag' +
+        'Flare  /  ' +
+          size +
+          'v' +
+          size +
+          '  /  Capture the flag' +
           (state && el('round-choice').hidden ? '  /  First to ' + state.config.goal : ''),
       )
       if (state?.phase === 'ready') {
@@ -105,5 +158,10 @@ export function flagUI(send, refresh) {
     }
     title(message, label)
   }
-  return { update, frame, mode: (id) => (id === 'flare' && selected ? 'flag' : 'elimination') }
+  return {
+    update,
+    frame,
+    observe,
+    mode: (id) => (id === 'flare' && selected ? 'flag' : 'elimination'),
+  }
 }
