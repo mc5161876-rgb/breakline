@@ -1,4 +1,4 @@
-# Breakline · 0.18.6
+# Breakline · 0.18.7
 
 **Performance update** · Practice prepares the weapon and target as the arena loads. Distant base characters retain their original movement and textures. Aiming through the scope restores the full model. Unchanged art and sound can stay in the browser cache across updates. Mac players can choose a smaller download for their chip or use the universal version.
 
@@ -57,7 +57,7 @@ Use the browser lobby or open **Game → Extras → Play Solo** in a desktop dow
 
 Open **Loadout** with **B**, press **7**, then **Enter**. In play, **1** returns to your primary. The SPAS-12 holds eight shells and fires nine pellets per shot. Tap once per shot and allow 0.8 seconds for the pump. With a 3.85° spread at rest, each pellet deals 15 body damage through 3.5 m, falling to 5 at 10 m and 2 from 16 m onward.
 
-Press **R** to load one shell every half second. If you have a shell loaded, fire to interrupt. The shotgun has no silencer.
+Press **R** to load one shell every 0.63 seconds. Fire to interrupt once a shell is loaded. A refill from empty ends with a pump that locks the final stroke. The shotgun has no silencer.
 
 ### Customize your player
 
@@ -80,7 +80,9 @@ Cross the [fuel bridge](https://breakline-west.onrender.com/?map=oilrig&tour=8) 
 
 ### Study a swing or a reload
 
-[Replay the AK reload](https://breakline-west.onrender.com/?map=mercato&watch&reload=AK) to see the replacement magazine knock the old one free. Press **R** to reload in play. The default reload setting is 1.81 seconds, with another 0.4 seconds for the sniper bolt. Hosts can adjust the base time. Gold Deagle takes 2.1 seconds and Tempest takes 1.85 seconds.
+Compare the AK [with rounds left](https://breakline-west.onrender.com/?map=mercato&watch&reload=AK) and [from empty](https://breakline-west.onrender.com/?map=mercato&watch&reload=AK&empty). Press **R** in play to knock the old magazine out with the new one. Only an empty AK needs the charging handle. Listen for the magazine seating before the handle moves.
+
+The default magazine swap takes 1.95 seconds. Hosts can adjust the base time. Empty rifles and snipers take extra time to chamber a round. The Glock and Gold Deagle release their slides within the swap. Gold Deagle takes 2.15 seconds. Tempest charges its rails after replacing a depleted cell.
 
 Open [Undertow](https://breakline-west.onrender.com/?map=solstice&watch&swing=Undertow) and pause on a cut. Choose **Angle**, then drag across the character or focus the turn control and use **←** or **→**. **Home** restores the angle. **In hand** puts you back behind the same grip at the same instant. Use the camera menu to compare blades on that frame.
 

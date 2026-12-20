@@ -3,7 +3,7 @@ export { spatial, movementSounds } from './contacts.js'
 import { roundEndSound } from './death-sound.js'
 import { swingStyle } from './blade-pass.js'
 import { createSound } from './sound.js'
-import { cycleTicks, equipped, spasCycleTicks, spasShellTicks } from './duel.js'
+import { cycleTicks, equipped, spasCycleTicks, spasShellTicks, spasCapacity } from './duel.js'
 import { maps } from './maps.js'
 import { eyeHeight } from './stance.js'
 import { dt, trace, validMap } from './arena.js'
@@ -119,25 +119,72 @@ export function activations(current, previous) {
 // wraps per shell, so a zero -> positive transition alone misses inserts.
 // Align the clip to elapsed time if the snapshot arrives past the edge.
 export function weaponHandling(play, p, prev, location, at = 0) {
-  if (location.style === 'Spas') {
-    if (p.knife || p.sidearm || p.hp === 0) return
+  const shotgun = location.style === 'Spas'
+  if (p.knife || p.hp === 0 || (shotgun && p.sidearm)) return
+  if (p.reload && (!prev.reload || (shotgun && p.ammo > prev.ammo))) {
+    const total = p.reloadTotal || (shotgun ? spasShellTicks : undefined)
+    const elapsed = total ? Math.max(0, total - p.reload) : 0
+    const empty = shotgun ? p.reloadStartAmmo === 0 && p.ammo === spasCapacity - 1 : p.ammo === 0
+    return play(
+      'reload',
+      {
+        ...location,
+        reloadTotal: total,
+        empty,
+        ...(shotgun ? { shell: p.ammo } : {}),
+        offset: elapsed * dt,
+      },
+      at,
+    )
+  }
+  if (shotgun) {
     const start = Math.round(0.15 / dt)
-    function contact(name, ticks, restarted) {
-      const elapsed = ticks - p[name]
-      if (p[name] > 0 && elapsed >= start && (restarted || ticks - prev[name] < start))
-        play(name, { ...location, offset: (elapsed - start) * dt }, at)
-    }
-    if (p.reload) contact('reload', spasShellTicks, !prev.reload || p.ammo > prev.ammo)
-    else contact('cycle', spasCycleTicks, !prev.cycle || p.shot !== prev.shot)
-    return
-  }
-  if (p.reload && !prev.reload) {
-    const elapsed = p.reloadTotal ? Math.max(0, p.reloadTotal - p.reload) : 0
-    play('reload', { ...location, reloadTotal: p.reloadTotal, offset: elapsed * dt }, at)
-  }
-  if (prev.reload && !p.reload && !p.knife) play('ready', location, at)
-  if (prev.cycle > cycleTicks * 0.66 && p.cycle > 0 && p.cycle <= cycleTicks * 0.66 && !p.knife)
+    const elapsed = spasCycleTicks - p.cycle
+    if (
+      !p.reload &&
+      p.cycle > 0 &&
+      elapsed >= start &&
+      (!prev.cycle || p.shot !== prev.shot || spasCycleTicks - prev.cycle < start)
+    )
+      play('cycle', { ...location, offset: (elapsed - start) * dt }, at)
+  } else if (prev.cycle > cycleTicks * 0.66 && p.cycle > 0 && p.cycle <= cycleTicks * 0.66)
     play('cycle', location, at)
+}
+
+// One independent voice per seat. Resuming a holstered timer seeks to the
+// current playhead. Cancellations use replay time in the offline mixer.
+export function handlingSounds(play) {
+  const active = new Map()
+  function update(seat, p, prev, location, at = 0) {
+    const last = active.get(seat)
+    if (
+      last &&
+      (!p.reload ||
+        p.knife ||
+        p.hp === 0 ||
+        p.life !== last.life ||
+        location.style !== last.style ||
+        (location.style === 'Spas' && p.ammo !== last.ammo))
+    ) {
+      last.stop?.(at)
+      active.delete(seat)
+    }
+    const restart = p.reload && !active.has(seat) && prev.reload
+    const stop = weaponHandling(play, p, restart ? { ...prev, reload: 0 } : prev, location, at)
+    if (p.reload && !p.knife && p.hp !== 0 && !active.has(seat)) {
+      active.set(seat, {
+        style: location.style,
+        ammo: p.ammo,
+        life: p.life,
+        stop: typeof stop === 'function' ? stop : undefined,
+      })
+    }
+  }
+  update.reset = () => {
+    for (const voice of active.values()) voice.stop?.()
+    active.clear()
+  }
+  return update
 }
 
 export function matchSound(sound = createSound()) {
@@ -197,6 +244,7 @@ export function matchSound(sound = createSound()) {
   }
 
   const movement = movementSounds(sound.play)
+  const handling = handlingSounds(sound.play)
   // The renderer knows which visible surface carried the contact. Reuse
   // that exact material and world coordinate instead of repeating its raycast.
   let listener, space, arena
@@ -231,6 +279,7 @@ export function matchSound(sound = createSound()) {
     }
     if (!old || m.epoch !== old.epoch || document.hidden) {
       movement.reset()
+      handling.reset()
       return
     }
     glassSounds(sound.play, m.map, listener, m.boards, old.boards)
@@ -260,7 +309,7 @@ export function matchSound(sound = createSound()) {
       }
       if (timberBreach(m.map, p, prev)) sound.play('breach', location)
       if (local && p.bladeHits > (prev.bladeHits ?? 0)) sound.play('hit')
-      weaponHandling(sound.play, p, prev, location)
+      handling(i, p, prev, location)
       if (local && (p.hp < prev.hp || p.armor < prev.armor)) sound.play('hurt')
       if (local && p.armor > prev.armor) sound.play('armor')
       const thrown = infected && p.toss && !prev.toss

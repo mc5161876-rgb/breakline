@@ -12,7 +12,8 @@ try {
     const T = await import('/three.js')
     const kit = await import('/loadout.js')
     const { tempestAction } = await import('/tempest.js')
-    const { strikeTick, swingTicks } = await import('/duel.js')
+    const { strikeTick, swingTicks, reloadTicks, duelDefaults, finishFraction } =
+      await import('/duel.js')
     const { blades, pairedBlade } = await import('/blade-catalog.js')
     const { makeScene, loadCenter } = await import('/scene.js')
     const [assets, pilot] = await Promise.all([kit.loadKit(), loadCenter()])
@@ -47,6 +48,46 @@ try {
       appearance: { ring: 'Undertow' },
     }
     let at = 700
+    // Remote snapshots and reverse seeks move the same mechanism only on an empty reload.
+    for (const style of [...kit.looks, 'Tempest', 'Deagle', 'Cove']) {
+      const suffix =
+        {
+          Spas: 'Pump',
+          Tempest: 'Port',
+          Ridge: 'Slide',
+          Quarry: 'Slide',
+          Cove: 'Slide',
+          Deagle: 'Slide',
+        }[style] ?? 'Handle'
+      for (const empty of [true, false]) {
+        const total = reloadTicks(duelDefaults, style, empty)
+        const ammo = style === 'Spas' ? 7 : empty ? 0 : 2
+        let peak = 0
+        for (let step = 99; step >= 0; step--) {
+          update(
+            {
+              ...player,
+              seat: 0,
+              knife: false,
+              sidearm: style === 'Cove',
+              appearance: { style },
+              ammo,
+              handgunAmmo: ammo,
+              reloadStartAmmo: empty ? 0 : ammo,
+              reloadTotal: total,
+              reloadProgress: step / 100,
+              reloadTail: finishFraction(duelDefaults, total),
+              cycleProgress: 1,
+            },
+            (at += 16),
+          )
+          const gun = world.getObjectByName(style)
+          const part = gun.getObjectByName(style + '_' + suffix)
+          peak = Math.max(peak, part.position.z)
+        }
+        check(peak > 0.1 === empty, style + ' world action ' + peak)
+      }
+    }
     // A seek can jump straight to a backhand hit without the first swing.
     for (const seat of [0, 1, 0]) {
       player.seat = seat

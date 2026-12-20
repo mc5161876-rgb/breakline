@@ -87,7 +87,23 @@ const paths={
   Tempest:[.31,-.55,.014,-1.1,.68,-.58,.355,.044,-.62],
 }
 const smooth = T.MathUtils.smoothstep
-export function drawGun(model, group, hand, pose, age, offset, repeat, carry) {
+// Sample the same action for the local glove, world model and replay.
+export function actionPose(id, age) {
+  const [meet, seat] = drawTiming[id]
+  const pump = id === 'Spas',
+    bolt = id === 'Ridge' || id === 'Quarry'
+  const spring = seat - (pump ? 113 : bolt ? 107 : 74)
+  const pull =
+    smooth(age, meet + (bolt ? 45 : 0), spring - (id === 'Ember' ? 34 : 16)) -
+    smooth(age, spring, seat)
+  const grasp = smooth(age, meet * 0.15, meet) - smooth(age, bolt ? seat + 48 : spring, seat + 243)
+  const unlock = bolt ? smooth(age, meet, meet + 49) - smooth(age, seat, seat + 72) : 0
+  const angle = (id === 'Quarry' ? -0.47 : -0.27) * unlock
+  const rail = 0.27 * (smooth(age, meet + 52, seat - 26) - smooth(age, seat - 18, seat + 90))
+  return { spring, pull, grasp, angle, rail, travel: paths[id][0] * pull }
+}
+
+export function drawGun(model, group, hand, pose, age, offset, repeat, carry, reload = false) {
   const root = model.root,
     id = root.name
   const [meet, seat] = drawTiming[id]
@@ -98,17 +114,13 @@ export function drawGun(model, group, hand, pose, age, offset, repeat, carry) {
     pump = id === 'Spas',
     bolt = id === 'Ridge' || id === 'Quarry'
   const pistol = id === 'Cove' || id === 'Deagle'
-  const spring = seat - (pump ? 113 : bolt ? 107 : 74)
-  const pull =
-    smooth(age, meet + (bolt ? 45 : 0), spring - (ak ? 34 : 16)) - smooth(age, spring, seat)
+  const { spring, pull, grasp: reach, angle, rail, travel } = actionPose(id, age)
   const lift = smooth(age, 0, meet - 12) - smooth(age, seat + 3, duration)
-  const dip = smooth(age, 0, 105) - smooth(age, 105, meet)
+  const dip = reload ? 0 : smooth(age, 0, 105) - smooth(age, 105, meet)
   const strike = smooth(age, seat - 55, seat + 10) - smooth(age, seat + 10, seat + 136)
-  const reach = smooth(age, meet * 0.15, meet) - smooth(age, bolt ? seat + 48 : spring, seat + 243)
   // Keep the support palm moving through the midpoint of its sweep. A sine
   // arc eases away from each socket without turning sharply at the wrist.
   const arc = reach === 1 ? 0 : Math.sin(Math.PI * reach)
-  const travel = distance * pull
   const part =
     model.handle ??
     root.getObjectByName(id + (pump ? '_Pump' : id === 'Tempest' ? '_Port' : '_Slide'))
@@ -116,8 +128,7 @@ export function drawGun(model, group, hand, pose, age, offset, repeat, carry) {
   // moving part back along its own rail with the hand that was touching it.
   part.position.z = Math.max(part.position.z, travel) * (1 - carry.weight) + carry.z * carry.weight
   if (id === 'Tempest') {
-    root.getObjectByName('Tempest_Starboard').position.z =
-      0.27 * (smooth(age, meet + 52, seat - 26) - smooth(age, seat - 18, seat + 90))
+    root.getObjectByName('Tempest_Starboard').position.z = rail
   }
   group.position.x += offset * (shift * lift + 0.14 * dip - 0.062 * strike)
   group.position.y +=
@@ -150,8 +161,6 @@ export function drawGun(model, group, hand, pose, age, offset, repeat, carry) {
   hand.rotation.z += (roll - hand.rotation.z) * reach - 0.16 * arc
   if (bolt) {
     // Lift the bolt before it travels along the receiver, then lock it down.
-    const unlock = smooth(age, meet, meet + 49) - smooth(age, seat, seat + 72)
-    const angle = (id === 'Quarry' ? -0.47 : -0.27) * unlock
     part.rotation.z = angle * (1 - carry.weight) + carry.angle * carry.weight
     hand.position.y -= 0.64 * angle
     hand.rotation.z += angle * 0.32

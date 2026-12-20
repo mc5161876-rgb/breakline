@@ -14,7 +14,7 @@ try {
     const { makeScene, loadCenter } = await import('/scene.js')
     const { tempestMuzzle } = await import('/tempest.js')
     const { drawTiming, drawSettleMs, lowerMs } = await import('/draw-timing.js')
-    const { duelDefaults, finishFraction, isSniper, reloadTicks } = await import('/duel.js')
+    const { duelDefaults, finishFraction, reloadTicks } = await import('/duel.js')
     const { inspectMs } = await import('/gestures.js')
     const [assets, pilot] = await Promise.all([kit.loadKit(), loadCenter()])
     const scene = makeScene(document.querySelector('#world'), pilot, {
@@ -72,7 +72,7 @@ try {
         for (const p of armEnds.get(mesh)) {
           point.copy(p).applyMatrix4(matrix)
           if (Math.max(Math.abs(point.x), Math.abs(point.y), Math.abs(point.z)) < 1) {
-            throw Error(id + ' detached ' + side + ' sleeve')
+            throw Error(id + ' detached ' + side + ' sleeve ' + [point.x, point.y])
           }
         }
       }
@@ -135,14 +135,6 @@ try {
               throw Error(label + ' shifted muzzle')
           }
           const rest = rig.matrix.clone()
-          const tail = isSniper(name)
-            ? finishFraction(duelDefaults, reloadTicks(duelDefaults, name))
-            : 0
-          for (let step = 1; step < 100; step++) {
-            view.draw(now + step, 0, 0, step / 100, tail, 0, 1, player)
-            rig.updateMatrixWorld(true)
-            checkArms(label + ' reload ' + step)
-          }
           frame(0)
           view.inspect(now)
           for (let t = 0; t < inspectMs; t += 50) {
@@ -165,6 +157,39 @@ try {
           const part = gun.getObjectByName(name + '_' + suffix)
           if (!part) throw Error(label + ' missing ' + suffix)
           const seated = part.matrix.clone()
+          for (const empty of [false, true]) {
+            const total = reloadTicks(duelDefaults, name, empty)
+            const tail = finishFraction(duelDefaults, total)
+            let travel = 0
+            const ammo = name === 'Spas' ? 7 : empty ? 0 : 2
+            const loading = {
+              ...player,
+              ammo,
+              handgunAmmo: ammo,
+              reloadStartAmmo: empty ? 0 : ammo,
+              reloadTotal: total,
+            }
+            for (let step = 1; step < 100; step++) {
+              const t = step / 100
+              view.draw(now + step, 0, 0, t, tail, 0, 1, loading)
+              rig.updateMatrixWorld(true)
+              checkArms(label + (empty ? ' empty ' : ' partial ') + step)
+              const distance = part.position.z - seated.elements[14]
+              travel = Math.max(travel, distance)
+              if (
+                empty &&
+                !['Deagle', 'Cove'].includes(name) &&
+                distance > 0.1 &&
+                t * total < reloadTicks(duelDefaults, name) * 0.72
+              )
+                throw Error(label + ' charged before insertion')
+            }
+            // Tempest latches the cell on both takes, with a longer rail stroke from empty.
+            if (travel > 0.1 !== empty) throw Error(label + ' wrong reload action ' + travel)
+            frame(0)
+            if (!rest.equals(rig.matrix) || !part.matrix.equals(seated))
+              throw Error(label + ' reload did not settle')
+          }
           const [contact, release] = drawTiming[name]
           for (const start of [2500, 4500]) {
             const repeat = start === 2500

@@ -1,5 +1,4 @@
-import { dt } from './arena.js'
-import { duelDefaults, finishMs, reloadTicks } from './duel.js'
+import { reloadClip, reloadReady, hasReloadFoley } from './reload-foley.js'
 import { drawTiming, lowerMs } from './draw-timing.js'
 import {
   footsteps,
@@ -30,10 +29,10 @@ const drawVoices = {
   Tempest: [772, 2500, 7650, 0.61],
 }
 
-const spasHandling = (name, style) => style === 'Spas' && (name === 'cycle' || name === 'reload')
+const spasHandling = (name, style) => style === 'Spas' && name === 'cycle'
 const canSuppress = (style) => style !== 'Spas' && style !== 'Deagle' && style !== 'Tempest'
 
-function render(context, name, style, suppressed, variation, reloadTotal) {
+function render(context, name, style, suppressed, variation) {
   const rate = context.sampleRate
   const finish = finaleSound(rate, name)
   if (finish || name === 'swing' || name === 'knife') {
@@ -51,10 +50,7 @@ function render(context, name, style, suppressed, variation, reloadTotal) {
     return clip
   }
   const blade = blades.find((b) => b.cue === name)
-  const seconds = name === 'reload' ? (reloadTotal || reloadTicks(duelDefaults, style)) * dt : 0
-  const samples = new Float32Array(
-    rate * (blade ? 5 : name.startsWith('inspect') ? 3 : Math.ceil(seconds + 0.2)),
-  )
+  const samples = new Float32Array(rate * (blade ? 5 : name.startsWith('inspect') ? 3 : 1))
   let length = 0
 
   function layer(at, duration, gain, attack, value) {
@@ -227,53 +223,8 @@ function render(context, name, style, suppressed, variation, reloadTotal) {
     click(0.19, 460, 0.88)
     click(0.218, 1260, 0.35)
   } else if (name === 'reload') {
-    // Keep the metal's pitch fixed when the host adjusts reload duration.
-    // The two bolt actions reserve their final 400 ms for the bolt stroke.
-    const [pitch, ring, high, weight] = drawVoices[style]
-    const mag = seconds - finishMs(style) / 1000
-    const ak = style === 'Ember'
-    const out = mag * (ak ? 0.36 : 0.3)
-    const seat = mag * (ak ? 0.71 : 0.68)
-    const settle = mag * (ak ? 0.79 : 0.78)
+    // A quiet cloth movement if the recording hasn't loaded.
     noise(0, 0.32, 0.34, 260, 1500, 0.048)
-    click(out - 0.085, pitch * 1.42, 0.32)
-    if (ak) {
-      // Two steel magazines collide, then the departing one rings freely.
-      click(out, 453, 0.78)
-      tone(out, 0.19, 0.048, 1190, 971)
-      click(out + 0.023, 886, 0.45)
-      noise(out + 0.031, 0.17, 0.21, 570, 4010)
-      click(seat - 0.091, 525, 0.37)
-    } else {
-      click(out, pitch * 1.16, 0.62 * weight)
-      noise(out + 0.012, 0.22, 0.28, 340, high, 0.034)
-    }
-    noise(seat - 0.106, 0.225, 0.26, 280, high, 0.071)
-    click(seat, pitch, 0.71 * weight)
-    tone(seat + 0.005, 0.148, 0.038 * weight, ring)
-    noise(settle, 0.135, 0.39 * weight, 130, 1890)
-    tone(settle, 0.104, 0.079 * weight, pitch * 0.52, 128)
-    if (style === 'Ridge' || style === 'Quarry') {
-      click(mag, pitch * 1.4, 0.35)
-      noise(mag + 0.02, 0.19, 0.29, 490, high, 0.04)
-      click(mag + 0.136, pitch, 0.51)
-      click(mag + 0.26, ring * 0.64, 0.58)
-    } else if (style === 'Cove' || style === 'Deagle') {
-      click(settle, pitch, 0.58)
-      click(settle + 0.032, ring, 0.29)
-    } else if (style === 'Tempest') {
-      tone(out, 0.18, 0.035, 1010, 370)
-      tone(settle, 0.24, 0.033, 340, 1240)
-    } else if (style === 'Swift') {
-      click(seat + 0.023, ring, 0.32)
-    } else if (style === 'Surge') {
-      tone(seat, 0.12, 0.049, 240, 181)
-    } else if (style === 'Delta') {
-      click(settle, 614, 0.48)
-    }
-  } else if (name === 'ready') {
-    click(0, 630, 0.6)
-    click(0.048, 980, 0.78)
   } else if (name.startsWith('inspect')) {
     // A quiet brush of fabric and brief contact accents at the pose changes.
     // Leave the held part of the animation silent.
@@ -565,7 +516,7 @@ export function createSound(offlineContext) {
       }
       if (!offlineContext && context.state !== 'running') await context.resume()
       setAmbience(desiredMap)
-      await Promise.all([footstepsReady, passesReady])
+      await Promise.all([footstepsReady, passesReady, reloadReady])
       return !!offlineContext || context.state === 'running'
     } catch {
       return false
@@ -595,18 +546,17 @@ export function createSound(offlineContext) {
       offset = 0,
       preview = false,
       reloadTotal,
+      empty = false,
+      shell = 0,
       reverse,
     } = {},
     when = 0,
   ) {
     if (!context || (!offlineContext && context.state !== 'running') || !volume || !clamp(gain))
       return
-    const magazine = name === 'reload' && style !== 'Spas'
+    const magazine = name === 'reload'
     if (magazine) style = voiceFor(style)
-    const handling =
-      name === 'draw' ||
-      name.startsWith('inspect') ||
-      (magazine && !offlineContext && !distance && !pan)
+    const handling = name === 'draw' || name.startsWith('inspect')
     if (
       handling ||
       (!pan && !distance && ['knife', 'equip', 'swing', 'shot', 'reload'].includes(name))
@@ -650,13 +600,18 @@ export function createSound(offlineContext) {
       variations.set(name, (take + 1) % 8)
       key += take
     }
-    // Retain only the current room's duration for each gun.
-    if (magazine && reloadLengths.get(style) !== reloadTotal) {
-      clips.delete(key)
-      reloadLengths.set(style, reloadTotal)
+    // Keep separate partial and empty takes, retaining just the current
+    // room's duration for each. Don't cache a dry take over a loaded one.
+    if (magazine) {
+      key += (empty ? '-empty' : '-partial') + (style === 'Spas' ? shell : '')
+      if (reloadLengths.get(key) !== reloadTotal) clips.delete(key)
+      reloadLengths.set(key, reloadTotal)
+      if (!hasReloadFoley()) key = 'reload-dry'
+      else if (!clips.has(key))
+        clips.set(key, reloadClip(context, style, reloadTotal, empty, shell))
     }
     if (!takeClip && !clips.has(key)) {
-      const clip = render(context, name, style, suppressed, variation, reloadTotal)
+      const clip = render(context, name, style, suppressed, variation)
       if (!clip) return
       clips.set(key, clip)
     }
@@ -668,7 +623,7 @@ export function createSound(offlineContext) {
       (name.startsWith('impact-') || name === 'breach' || name === 'shatter' || name === 'splash')
     )
       source.playbackRate.value = 0.915 + Math.random() * 0.17
-    if (name === 'cycle' || name === 'ready') {
+    if (name === 'cycle') {
       // Distinct material pitch without affecting server timing or pose.
       const pitches = {
         Ember: 0.93,
@@ -734,6 +689,12 @@ export function createSound(offlineContext) {
       }
     }
     source.start(when, offset)
+    if (magazine)
+      return (at = 0) => {
+        const t = Math.max(context.currentTime, at)
+        level.gain.setTargetAtTime(0, t, 0.003)
+        source.stop(t + 0.015)
+      }
   }
   return {
     unlock,

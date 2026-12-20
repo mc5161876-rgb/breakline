@@ -1,3 +1,4 @@
+import { drawSettleMs, drawTiming } from './draw-timing.js'
 import { direction, dt, ladderAt, move } from './arena.js'
 import { spasSpread } from './balance.js'
 import {
@@ -23,7 +24,7 @@ export const duelDefaults = {
   bloom: 10,
   settle: 100,
   capacity: 25,
-  reloadMs: 1810,
+  reloadMs: 1950,
 }
 export const roomDefaults = {
   grenades: false,
@@ -39,7 +40,7 @@ const ticks = (ms) => Math.ceil(ms / (1000 * dt))
 export const isSniper = (style) => style === 'Ridge' || style === 'Quarry'
 export const spasCapacity = 8
 export const spasCycleTicks = ticks(800)
-export const spasShellTicks = ticks(500)
+export const spasShellTicks = ticks(625)
 export const spasPellets = 9
 export const sniperCapacity = 5
 export const handgunCapacity = 12
@@ -56,6 +57,7 @@ export function equipped(p, sidearm = p.sidearm) {
         ammo: p.handgunAmmo,
         reload: p.handgunReload,
         reloadTotal: p.handgunTotal,
+        reloadStartAmmo: p.handgunAmmo,
         cycle: 0,
       }
     : p.sidearm
@@ -82,11 +84,21 @@ export function shotTicks(config, style = 'Delta', fired = 0) {
 export const swingTicks = 38
 export const strikeTick = 18
 export const bladeReach = 1.8
-export const finishMs = (style) => (isSniper(style) ? 400 : 0)
-export function reloadTicks(config, style) {
-  if (style === 'Tempest') return ticks(1850)
-  if (style === 'Spas') return spasShellTicks
-  return style === 'Deagle' ? ticks(2100) : ticks(config.reloadMs + finishMs(style))
+// Start reaching for the action while the support hand leaves the magazine.
+// A pistol releases its locked slide during the ordinary insertion stroke.
+export const reloadSpeed = 0.86
+export const reloadOverlap = (style) => (style === 'Spas' ? 150 : 312)
+export function reloadActionTicks(style = 'Delta') {
+  if (style === 'Cove' || style === 'Deagle') return 0
+  const [, seat] = drawTiming[style] ?? drawTiming.Delta
+  return ticks((seat + drawSettleMs) / reloadSpeed - reloadOverlap(style))
+}
+export function reloadTicks(config, style, empty = false) {
+  const base =
+    style === 'Spas'
+      ? spasShellTicks
+      : ticks(style === 'Deagle' ? 2150 : style === 'Tempest' ? 1950 : config.reloadMs)
+  return base + (empty ? reloadActionTicks(style) : 0)
 }
 export const finishFraction = (config, total) =>
   total ? Math.max(0, 1 - reloadTicks(config) / total) : 0

@@ -80,3 +80,14 @@ The game combines trimmed and processed excerpts from the following recordings i
 | RFCaldas | [Steel plate](https://freesound.org/people/RFCaldas/sounds/749711/) |
 | SoftDistortionFX | [Pavement boot contacts](https://freesound.org/people/SoftDistortionFX/sounds/465299/), [Loose grate](https://freesound.org/people/SoftDistortionFX/sounds/398937/) |
 | xkeril | [Packed snow](https://freesound.org/people/xkeril/sounds/611277/), [Clothing rustle](https://freesound.org/people/xkeril/sounds/788342/) |
+
+### Firearm reloads
+
+**reload-foley.wav** combines trimmed and normalized [CC0 recordings](CC0-1.0.txt) from Freesound. The game mixes the excerpts at each gun’s contact times.
+
+- serøutōnin--deprivəd, [layered airsoft magazine](https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/674742/), [Ruger action](https://freesound.org/people/ser%C3%B8t%C5%8Dnin/sounds/674748/) and [handling](https://freesound.org/people/ser%C3%B8t%C5%8Dnin/sounds/725403/)
+- qubodup, [rifle magazine](https://freesound.org/people/qubodup/sounds/815879/)
+- e9118586020, [pistol magazine](https://freesound.org/people/e9118586020/sounds/456195/), also repitched for individual shell inserts
+- areniporgen, [SIG slide release](https://freesound.org/people/areniporgen/sounds/711555/)
+- Zott820, [shotgun pump](https://freesound.org/people/Zott820/sounds/370344/)
+- TheQiwiBoy, [gun action](https://freesound.org/people/TheQiwiBoy/sounds/545693/)

@@ -11,7 +11,12 @@ const location = { style: 'Spas', space: 'flare', pan: 0.42, gain: 0.6 }
 test('SPAS pump and consecutive shells follow timer edges once, even across snapshot gaps', () => {
   const calls = []
   const play = (cue, options, at) => {
-    const { offset, ...rest } = options
+    const { offset, reloadTotal, empty, shell, ...rest } = options
+    if (cue === 'reload') {
+      assert.equal(reloadTotal, spasShellTicks)
+      assert.equal(empty, false)
+      assert.equal(shell, calls.length + 4)
+    }
     assert.deepEqual(rest, location)
     calls.push([cue, Math.round((at - offset) / dt)])
   }
@@ -33,9 +38,9 @@ test('SPAS pump and consecutive shells follow timer edges once, even across snap
   }
   assert.deepEqual(calls, [
     ['cycle', 9],
-    ['reload', spasCycleTicks + 9],
-    ['reload', spasCycleTicks + spasShellTicks + 9],
-    ['reload', spasCycleTicks + 2 * spasShellTicks + 9],
+    ['reload', spasCycleTicks],
+    ['reload', spasCycleTicks + spasShellTicks],
+    ['reload', spasCycleTicks + 2 * spasShellTicks],
   ])
 })
 

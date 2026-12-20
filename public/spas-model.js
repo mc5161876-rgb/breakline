@@ -493,7 +493,7 @@ export function spasModel() {
   return root
 }
 
-// Timing is normalized to the server's 800 ms cycle and 500 ms per shell.
+// Timing is normalized to the server's 800 ms cycle and individual shell timer.
 // The slide hits the two stops at 245 and 450 ms. A shell seats at 250 ms.
 export function spasAction(
   root,

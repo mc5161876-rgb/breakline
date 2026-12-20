@@ -37,6 +37,7 @@ test('the temporary lobby serves only the game and each room needs its own invit
   assert.equal((await fetch(lobby + 'client.js', { method: 'POST' })).status, 404)
   for (const [asset, mime] of [
     ['blade-passes.wav', 'audio/wav'],
+    ['reload-foley.wav', 'audio/wav'],
     ['wardrobe-portraits.jpg', 'image/jpeg'],
     ['glove-portraits.jpg', 'image/jpeg'],
   ]) {

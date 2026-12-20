@@ -3014,6 +3014,8 @@ function frame(now) {
     zoom: scope.zoom,
     yaw: yaw + (grenade ? 0 : viewRecoilYaw),
     pitch: Math.min(1.5, pitch + (grenade ? 0 : viewRecoil)),
+    reloadStartAmmo: selected.reloadStartAmmo,
+    reloadTotal: selected.reloadTotal,
     reloadProgress: handReload(selected, progress, now, selected.reloadTotal * dt * 1000),
     reloadTail,
     cycleProgress: cycle,

@@ -2,7 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game } from '../game.js'
 import { direction, trace } from '../public/arena.js'
-import { cycleTicks, reloadTicks, shotDirection, shotTicks, stepPlayer } from '../public/duel.js'
+import {
+  cycleTicks,
+  reloadActionTicks,
+  reloadTicks,
+  shotDirection,
+  shotTicks,
+  stepPlayer,
+} from '../public/duel.js'
 
 function match(settings = {}, style) {
   const g = new Game()
@@ -101,7 +108,7 @@ test('reload preserves movement, ignores repeats and appearance changes, then re
   assert.equal(p.reload, 0)
   reload(g)
   const ticks = reloadTicks(g.config)
-  assert.equal(ticks, 109)
+  assert.equal(ticks, 117)
   const x = p.x
   for (let i = 1; i < ticks; i++) {
     step(g, 8, true)
@@ -124,13 +131,14 @@ test('automatic reload, host-only settings, round boundaries and reconnects', ()
   for (let i = 0; i < 1 + 2 * shotTicks(g.config); i++) step(g, 8, true)
   assert.equal(p.shot, 3)
   assert.equal(p.ammo, 0)
-  assert.equal(p.reload, 30)
+  const duration = 30 + reloadActionTicks('Delta')
+  assert.equal(p.reload, duration)
   assert.equal(p.bloom, 0)
   g.input(1, { type: 'settings', values: { capacity: 21 } })
   assert.equal(g.next.capacity, 3)
   g.input(0, { type: 'settings', values: { capacity: 99, reloadMs: 0, bloom: 40, settle: 0 } })
   assert.equal(g.config.capacity, 3)
-  for (let i = 0; i < 30; i++) g.tick()
+  for (let i = 0; i < duration; i++) g.tick()
   assert.equal(p.ammo, 3)
   assert.equal(p.reload, 0)
   step(g, 0, true)
@@ -145,19 +153,50 @@ test('automatic reload, host-only settings, round boundaries and reconnects', ()
   assert.equal(g.config.settle, 50)
 })
 
-test('both scoped looks add 400 ms and keep the same timer through switches and repeated input', () => {
+test('only an empty magazine adds a charging stroke, and firing waits for it to finish', () => {
+  const styles = ['Ember', 'Delta', 'Swift', 'Surge', 'Ridge', 'Quarry', 'Tempest', 'Deagle']
+  for (const style of styles) {
+    for (const empty of [false, true]) {
+      const g = match()
+      // Cover the two special weapons without changing the public primary picker.
+      g.appearance[0] = { style }
+      const p = g.players[0]
+      p.ammo = 1
+      if (empty) step(g, 0, true, -1.2)
+      else reload(g)
+      assert.equal(p.reloadStartAmmo, empty ? 0 : 1, style)
+      const base = style === 'Deagle' ? 129 : 117
+      const extra = reloadActionTicks(style)
+      assert.equal(extra > 0, style !== 'Deagle', style)
+      const duration = base + (empty ? extra : 0)
+      assert.deepEqual([p.reload, p.reloadTotal], [duration, duration], style)
+      for (let i = 0; i < duration - 2; i++) g.tick()
+      step(g, 0, true, -1.2)
+      assert.equal(p.reload, 1, style)
+      assert.equal(p.ammo, empty ? 0 : 1, style)
+      assert.equal(p.shot, empty ? 1 : 0, style)
+      step(g)
+      assert.equal(p.reload, 0, style)
+      assert.equal(p.reloadStartAmmo, undefined, style)
+      step(g, 0, true, -1.2)
+      assert.equal(p.shot, empty ? 2 : 1, style)
+    }
+  }
+})
+
+test('partial rifle and sniper reloads keep the base timer through switches and repeated input', () => {
   for (const style of ['Ember', 'Delta', 'Ridge', 'Quarry']) {
     const g = new Game()
     g.connect(0)
     const p = g.players[0]
-    const extended = style === 'Ridge' || style === 'Quarry'
-    const expected = extended ? 133 : 109
+    const sniper = style === 'Ridge' || style === 'Quarry'
+    const expected = 117
     g.input(0, { type: 'appearance', style, suppressed: true })
     step(g, 0, true)
     reload(g)
     assert.equal(p.reload, expected)
     assert.equal(p.reloadTotal, expected)
-    g.input(0, { type: 'appearance', style: extended ? 'Ember' : 'Quarry' })
+    g.input(0, { type: 'appearance', style: sniper ? 'Ember' : 'Quarry' })
     reload(g)
     for (let tick = 1; tick < expected; tick++) {
       step(g, 0, true)
@@ -166,8 +205,8 @@ test('both scoped looks add 400 ms and keep the same timer through switches and 
       assert.equal(p.shot, 1)
     }
     step(g)
-    assert.equal(p.ammo, extended ? 25 : 5)
-    assert.equal(p.stowed, extended ? 5 : 25)
+    assert.equal(p.ammo, sniper ? 25 : 5)
+    assert.equal(p.stowed, sniper ? 5 : 25)
     assert.equal(p.reloadTotal, 0)
     step(g, 0, true)
     assert.equal(p.shot, 2)
@@ -180,7 +219,7 @@ test('automatic reload and warmup preview honor custom base timing on either sea
   g.input(0, { type: 'settings', values: { reloadMs: 1000, capacity: 3 } })
   g.input(0, { type: 'appearance', style: 'Ridge' })
   reload(g)
-  assert.equal(g.players[0].reloadTotal, 84)
+  assert.equal(g.players[0].reloadTotal, 60)
   g.connect(1)
   assert.equal(g.players[0].reloadTotal, 0)
   g.input(1, { type: 'appearance', style: 'Quarry' })
@@ -197,7 +236,7 @@ test('automatic reload and warmup preview honor custom base timing on either sea
     })
     g.tick()
   }
-  assert.equal(g.players[1].reloadTotal, 84)
+  assert.equal(g.players[1].reloadTotal, 60 + reloadActionTicks('Quarry'))
   assert.equal(g.players[1].ammo, 0)
   assert.equal(g.players[0].reload, 0)
 })
@@ -285,8 +324,9 @@ test('both snipers need a new press after cycling, after reload and across missi
       assert.equal(p.shot, n)
     }
     assert.equal(p.cycle, 0)
-    assert.equal(p.reload, 133)
-    for (let i = 0; i < 145; i++) step(g, 0, true)
+    const duration = reloadTicks(g.config, style, true)
+    assert.equal(p.reload, duration)
+    for (let i = 0; i < duration + 12; i++) step(g, 0, true)
     assert.equal(p.shot, 5)
     assert.equal(p.ammo, 5)
     step(g)

@@ -205,6 +205,64 @@ try {
     'Verified planted feet, softer Shift movement, human, bot and dummy cues, single landings and silent pivots.',
   )
   await p.reload()
+  const reloads = await p.evaluate(async () => {
+    const { createSound } = await import('/sound.js')
+    const { handlingSounds } = await import('/match-sound.js')
+    const { drawTiming } = await import('/draw-timing.js')
+    const { duelDefaults, reloadTicks, reloadOverlap, reloadSpeed } = await import('/duel.js')
+    const { dt } = await import('/arena.js')
+    const rate = 48000
+    async function render(style, empty, interrupt = false) {
+      const ctx = new OfflineAudioContext(1, 3 * rate, rate)
+      const mix = createSound(ctx)
+      await mix.unlock()
+      const handling = handlingSounds(mix.play)
+      const ticks = reloadTicks(duelDefaults, style, empty)
+      const start = empty ? 0 : 2
+      const p = {
+        ammo: style === 'Spas' ? 7 : start,
+        reloadStartAmmo: start,
+        reload: ticks,
+        reloadTotal: ticks,
+      }
+      handling(0, p, { reload: 0 }, { style })
+      if (interrupt) handling(0, { ...p, knife: true }, p, { style }, 0.4)
+      return (await ctx.startRendering()).getChannelData(0)
+    }
+    const results = []
+    for (const [style, [, seat]] of Object.entries(drawTiming)) {
+      const full = await render(style, true)
+      const partial = await render(style, false)
+      const base = reloadTicks(duelDefaults, style) * dt
+      const action = ['Cove', 'Deagle'].includes(style)
+        ? base * 0.78
+        : base + (seat / reloadSpeed - reloadOverlap(style)) / 1000
+      let common = 0,
+        early = 0,
+        extra = 0
+      for (let i = 0; i < full.length; i++) {
+        const seconds = i / rate
+        const delta = Math.abs(full[i] - partial[i])
+        if (seconds < base * 0.7) {
+          common = Math.max(common, Math.abs(partial[i]))
+          early = Math.max(early, delta)
+        }
+        if (Math.abs(seconds - action) < 0.025) extra = Math.max(extra, delta)
+      }
+      results.push({ style, common, early, extra })
+    }
+    const stopped = await render('Ember', true, true)
+    if (stopped.some((x, i) => i > rate * 0.5 && Math.abs(x) > 0.001))
+      throw Error('Reload continued after holstering')
+    return results
+  })
+  assert.equal(reloads.length, 10)
+  for (const { style, common, early, extra } of reloads) {
+    assert(common > 0.04, style + ' missed magazine or shell')
+    assert(early < 0.0001, style + ' early action ' + early)
+    assert(extra > 0.04, style + ' missing empty action ' + extra)
+  }
+  console.log('Compared partial and empty reloads on all ten guns through Web Audio.')
   const results = await p.evaluate(async () => {
     const { createSound } = await import('/sound.js')
     // Render every cue through the browser's audio graph without relying on wall-clock timing.
@@ -232,7 +290,6 @@ try {
     for (const name of [
       'cycle',
       'reload',
-      'ready',
       'knife',
       'swing',
       'splash',

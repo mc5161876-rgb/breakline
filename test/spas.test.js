@@ -7,6 +7,7 @@ import { eye } from '../public/arena.js'
 import { damageFor, shotBloom, spasSpread } from '../public/balance.js'
 import {
   equipped,
+  reloadActionTicks,
   reloadTicks,
   shotTicks,
   spasCapacity,
@@ -66,7 +67,7 @@ test('SPAS-12 is the seventh primary, fixed capacity, unsuppressed and aimed ind
   assert.deepEqual(g.appearance[0], { style: 'Spas', suppressed: false })
   g.input(0, { type: 'settings', values: { capacity: 3, reloadMs: 3500, delay: 500 } })
   assert.equal(g.players[0].ammo, 8)
-  assert.equal(reloadTicks(g.config, 'Spas'), 30)
+  assert.equal(reloadTicks(g.config, 'Spas'), 38)
   assert.equal(shotTicks(g.config, 'Spas'), 48)
   assert.equal(shotBloom('Spas', true), spasSpread)
   assert.ok(shotBloom('Spas', false, 10) > 10)
@@ -150,6 +151,35 @@ test('empty tube reloads after the pump, stowing cancels insertion and holding c
   move(g)
   move(g, { fire: true })
   assert.deepEqual([p.shot, p.ammo, p.reload], [2, 0, 0])
+})
+
+test('an empty SPAS adds one pump after the last insert, a partial refill skips it', () => {
+  for (const start of [0, 6]) {
+    const g = game()
+    const p = g.players[0]
+    p.ammo = start
+    move(g, { reload: true })
+    for (let n = start; n < spasCapacity - 1; n++) {
+      assert.equal(p.reloadStartAmmo, start)
+      assert.deepEqual([p.ammo, p.reload, p.reloadTotal], [n, spasShellTicks, spasShellTicks])
+      advance(g, spasShellTicks)
+    }
+    const pump = reloadActionTicks('Spas')
+    assert.ok(pump > 0)
+    const last = spasShellTicks + (start ? 0 : pump)
+    assert.deepEqual([p.ammo, p.reload, p.reloadTotal], [7, last, last])
+    advance(g, last - 2)
+    if (!start) {
+      move(g, { fire: true })
+      assert.equal(p.shot, 0)
+    } else move(g)
+    assert.equal(p.reload, 1)
+    move(g)
+    assert.deepEqual([p.ammo, p.reload, p.reloadTotal], [8, 0, 0])
+    assert.equal(p.reloadStartAmmo, undefined)
+    move(g, { fire: true })
+    assert.equal(p.shot, 1)
+  }
 })
 
 test('rifle, sniper and shotgun counters stay independent through swaps and interrupted reloads', () => {

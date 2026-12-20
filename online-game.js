@@ -31,6 +31,7 @@ async function gameFiles(hosted, directory, client) {
       name === 'actor-detail.bin' ||
       name === 'footsteps.wav' ||
       name === 'blade-passes.wav' ||
+      name === 'reload-foley.wav' ||
       name === 'wardrobe-portraits.jpg' ||
       name === 'glove-portraits.jpg'
     )

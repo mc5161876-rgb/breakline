@@ -216,6 +216,8 @@ export function longGunGrip(group, hand, rest, model, t, lift, offset) {
     smooth(t, 0.025, 0.186) - smooth(t, ak ? 0.793 : short ? 0.685 : 0.718, short ? 0.894 : 0.981)
   const clasp = contact(hand, mag, heels[name], held, 0.63, 0)
   if (ak) hand.position.y -= 0.21 * pulse(t, 0.716, 0.753, 0.79)
+  // Dip under the DSR box on the way back to the forward grip.
+  if (name === 'Quarry') hand.position.y -= 0.32 * pulse(t, 0.71, 0.827, 0.94)
   if (name === 'Delta') hand.position.y -= 0.15 * pulse(t, 0.688, 0.727, 0.778)
   return clasp
 }

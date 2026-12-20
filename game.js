@@ -161,6 +161,7 @@ const counters = (config, style) => ({
   reload: 0,
   reloadTotal: 0,
   reloadSniper: false,
+  reloadStartAmmo: undefined,
 })
 // Keep the original duel starts. Each extra pair joins the same spawn row
 // in opposite lanes. Highline's centre track has an open sightline, so its
@@ -585,6 +586,7 @@ export class Game {
   }
   stopShells(p) {
     p.reload = p.reloadTotal = 0
+    p.reloadStartAmmo = undefined
     delete p.queueShell
   }
   startReload(i) {
@@ -592,7 +594,7 @@ export class Game {
     // Capture the duration once. A switch during the animation cannot shorten the timer.
     const p = this.players[i]
     if (p.sidearm) {
-      p.handgunReload = p.handgunTotal = reloadTicks(this.config, 'Cove')
+      p.handgunReload = p.handgunTotal = reloadTicks(this.config, 'Cove', !p.handgunAmmo)
       return
     }
     if (this.appearance[i]?.style === 'Spas') {
@@ -604,7 +606,9 @@ export class Game {
       delete p.queueShell
     }
     p.reloadSniper = isSniper(this.appearance[i]?.style)
-    p.reloadTotal = reloadTicks(this.config, this.appearance[i]?.style)
+    p.reloadStartAmmo = p.ammo
+    const style = this.appearance[i]?.style
+    p.reloadTotal = reloadTicks(this.config, style, style !== 'Spas' && p.ammo === 0)
     p.cycle = 0
     p.reload = p.reloadTotal
   }
@@ -1066,13 +1070,16 @@ export class Game {
       if (this.bladeWait[i]) this.bladeWait[i]--
       if (p.reload > 0 && --p.reload === 0) {
         if (shotgun) {
-          if (++p.ammo < spasCapacity) p.reload = p.reloadTotal
-          else p.reloadTotal = 0
+          if (++p.ammo < spasCapacity) {
+            const pump = p.ammo === spasCapacity - 1 && p.reloadStartAmmo === 0
+            p.reload = p.reloadTotal = reloadTicks(this.config, 'Spas', pump)
+          } else this.stopShells(p)
         } else {
           const current = p.reloadSniper === isSniper(this.appearance[i]?.style)
           if (current) p.ammo = magazine(this.config, this.appearance[i]?.style)
           else p.stowed = p.reloadSniper ? sniperCapacity : this.config.capacity
           p.reloadTotal = 0
+          p.reloadStartAmmo = undefined
         }
       }
       if (m) {
@@ -1163,7 +1170,10 @@ export class Game {
       const cooling = p.sidearm ? p.handgunCool : this.cool[i]
       const shotgun = style === 'Spas'
       if (p.knife || cooling || !p[ammo]) return
-      if (shotgun && fresh && p.reload) this.stopShells(p)
+      if (shotgun && fresh && p.reload) {
+        if (p.reloadStartAmmo === 0 && p.ammo === spasCapacity - 1) return
+        this.stopShells(p)
+      }
       if (equipped(p).reload) return
       // Once accepted, a tap runs on the simulation clock with the latest aim.
       const startingBurst = surge && !p.burst

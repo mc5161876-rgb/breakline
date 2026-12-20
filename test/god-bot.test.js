@@ -189,7 +189,7 @@ test('a held trigger respects the alternating Tempest rails and reload', () => {
   assert.ok(compare(g, command, last))
   assert.equal(g.players[1].shot, tempestCapacity)
   assert.equal(g.players[1].ammo, 0)
-  const delay = reloadTicks(g.config, 'Tempest')
+  const delay = reloadTicks(g.config, 'Tempest', true)
   assert.equal(g.players[1].reload, delay)
   ticks(g, delay - 1)
   assert.equal(g.players[1].ammo, 0)

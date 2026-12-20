@@ -1,5 +1,5 @@
 import { detailReload } from './sidearm-reload.js'
-import { drawGun, mountHandle } from './gun-draw.js'
+import { actionPose, drawGun, mountHandle } from './gun-draw.js'
 import { lowerMs } from './draw-timing.js'
 import { lowArms } from './low-pose.js'
 import { griddyArms } from './griddy.js'
@@ -23,7 +23,16 @@ import { goldPistol, muzzle, pistolAction, pistolKick, pistolSupport } from './d
 import { dt } from './arena.js'
 import { tempestAction, tempestFactory, tempestMuzzle } from './tempest.js'
 import { carryMotion } from './carry.js'
-import { duelDefaults, finishMs, isSniper, reloadTicks, swingTicks } from './duel.js'
+import {
+  duelDefaults,
+  isSniper,
+  reloadActionTicks,
+  reloadOverlap,
+  reloadSpeed,
+  reloadTicks,
+  swingTicks,
+  spasCapacity,
+} from './duel.js'
 import { blades, bladeId, pairedBlade } from './blade-catalog.js'
 import { kitModels } from './kit-models.js'
 import { assetUrl } from './asset-url.js'
@@ -49,6 +58,25 @@ export const characters = ['Harbor', 'Flint']
 const visualKick = { Swift: 0.54, Surge: 0.91, Ember: 0.81, Ridge: 1.04, Quarry: 1.29 }
 const firearms = [...looks, 'Cove']
 const previewDuration = (style) => reloadTicks(duelDefaults, style) * dt * 1000
+// One authoritative timer includes both the swap and the overlapping reach.
+// Reconstruct either pose directly so seeking never depends on the prior frame.
+function reloadStage(style, player, raw) {
+  if (
+    !(raw < 1) ||
+    player?.reloadStartAmmo !== 0 ||
+    (style === 'Spas' && player.ammo !== spasCapacity - 1)
+  )
+    return
+  const extra = reloadActionTicks(style)
+  const total = player.reloadTotal
+  if (!extra || !(total > extra)) return
+  const base = total - extra
+  return {
+    progress: Math.min(1, (raw * total) / base),
+    age: ((raw * total - base) * dt * 1000 + reloadOverlap(style)) * reloadSpeed,
+  }
+}
+
 export async function loadKit() {
   const loader = new GLTFLoader()
   const prepared = prepareFinish()
@@ -94,6 +122,7 @@ export function arrangeRival({ rival, props }) {
   for (const name of firearms) {
     const mesh = props.getObjectByName(name).clone()
     resetMagazine(mesh)
+    if (!mesh.getObjectByName(name + '_Handle')) mountHandle(mesh)
     mesh.visible = name === 'Delta'
     mesh.getObjectByName(name + '_End').visible = false
     held.add(mesh)
@@ -371,6 +400,8 @@ export function actor(scene, assets, teamSeat, configure) {
     const repaint = prevLook !== look || prevPaint !== paint
     const moving =
       !!dance || recovery > 0 || v > 0.001 || !p.on || flight.blend > 0 || (p.air ?? 0) > 0
+    const stage = !p.knife && !p.utility && look && reloadStage(look, p, p.reloadProgress)
+    const action = stage && actionPose(look, stage.age)
     let cycle
     if (look === 'Tempest') {
       let active = equipment.getObjectByName(look)
@@ -378,7 +409,19 @@ export function actor(scene, assets, teamSeat, configure) {
         active = assets.tempest()
         equipment.add(active)
       }
-      cycle = tempestAction(active, now, p.kick, p.reloadProgress, p.ammo, p.shot)
+      cycle = tempestAction(
+        active,
+        now,
+        p.kick,
+        stage?.progress ?? p.reloadProgress,
+        p.ammo,
+        p.shot,
+      )
+      if (action && stage.age >= 0) {
+        active.getObjectByName('Tempest_Port').position.z = action.travel
+        active.getObjectByName('Tempest_Starboard').position.z = action.rail
+        cycle.reach = Math.max(cycle.reach, action.grasp)
+      }
     }
     const changed =
       prevCrouch !== p.crouch ||
@@ -452,14 +495,33 @@ export function actor(scene, assets, teamSeat, configure) {
         }
         if (repaint) paintGun(item, paint)
         if (item.name === 'Spas') {
-          cycle = spasAction(item, p.cycleProgress, p.reloadProgress, p.kick, p.ammo, true)
+          cycle = spasAction(
+            item,
+            p.cycleProgress,
+            stage?.progress ?? p.reloadProgress,
+            p.kick,
+            p.ammo,
+            true,
+            p.reloadStartAmmo,
+          )
+          if (action) {
+            item.getObjectByName('Spas_Pump').position.z = action.travel
+            cycle.pump = action.pull
+            cycle.rack = action.grasp
+          }
           continue
         }
         item.getObjectByName(item.name + '_End').visible = end
         const slide = item.getObjectByName(item.name + '_Slide')
         if (slide) {
-          cycle = cycleMotion(p.cycleProgress, p.reloadProgress)
-          slide.position.z = 0.7 * (cycle ?? motion(p.reloadProgress ?? 1, p.reloadTail)).pull
+          cycle = action || cycleMotion(p.cycleProgress, p.reloadProgress)
+          slide.rotation.z = action?.angle ?? 0
+          slide.position.z =
+            action?.travel ?? 0.7 * (cycle ?? motion(p.reloadProgress ?? 1, p.reloadTail)).pull
+        } else {
+          const handle = item.getObjectByName(item.name + '_Handle')
+          if (handle) handle.position.z = action?.travel ?? 0
+          cycle = action
         }
       }
     }
@@ -1051,9 +1113,11 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
       if (progress !== undefined) started = -Infinity
       const style = model.root.name
       const duration = previewDuration(style)
-      const t = progress ?? (now - started) / duration
+      const raw = progress ?? (now - started) / duration
       const scoped = isSniper(style)
-      const tail = scoped ? (reloadTail ?? finishMs(style) / duration) : 0
+      const chamber = reloadStage(style, player, raw)
+      const t = chamber?.progress ?? raw
+      const tail = scoped && !chamber ? (reloadTail ?? 0) : 0
       const cycle = scoped ? cycleMotion(cycleProgress, t) : null
       const { lift, dip, settle, grasp, pull, returnKick } = cycle ?? motion(t, tail)
       const gold = style === 'Deagle'
@@ -1183,7 +1247,7 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
         if (compact) group.position.x -= 0.13 * offset
         group.position.y -= compact ? 0.04 : 0.16
       }
-      const busy = !!cycle || (shotgun && cycleProgress < 0.7) || t < 1 || kick > 0
+      const busy = !!cycle || (shotgun && cycleProgress < 0.7) || raw < 1 || kick > 0
       const inspection = gesture.primary(now, busy, offset)
       if (inspection) {
         // Move only the hands. The world camera, scope, and reticle never
@@ -1230,6 +1294,10 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
         group.position.x += 0.24 * turn * offset
       }
       if (model.handle) model.handle.position.z = 0
+      if (chamber) {
+        drawCarry.weight = 0
+        drawGun(model, group, glove, fingers[seat], chamber.age, offset, false, drawCarry, true)
+      }
       if (busy) raiseAt = redrawAt = -Infinity
       if (!inspection && !reduced?.matches) {
         const repeat = redrawAt > raiseAt

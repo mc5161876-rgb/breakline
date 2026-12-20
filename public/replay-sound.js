@@ -10,7 +10,7 @@ import {
   movementSounds,
   spatial,
   playImpact,
-  weaponHandling,
+  handlingSounds,
 } from './match-sound.js'
 import { swingStyle } from './blade-pass.js'
 import { createSound } from './sound.js'
@@ -31,6 +31,7 @@ async function mixReplay(frames, start, map, listenerSeat) {
   let at = 0,
     prevAt = 0,
     gait
+  const handling = handlingSounds(mix.play)
   const movement = movementSounds((name, options) => {
     // Snapshots straddle a footfall. Interpolate the shared unwrapped
     // phase exactly as the replay pose does, down to the audio sample.
@@ -90,7 +91,7 @@ async function mixReplay(frames, start, map, listenerSeat) {
           if (local && p.impact?.hit) mix.play(p.impact.headshot ? 'headshot' : 'hit', {}, shotAt)
         }
       }
-      weaponHandling(mix.play, p, previous, location, at)
+      handling(i, p, previous, location, at)
       if (local && (p.hp < previous.hp || p.armor < previous.armor)) mix.play('hurt', {}, at)
       if (local && p.armor > previous.armor) mix.play('armor', {}, at)
       const stroke = frame.strokes[i]

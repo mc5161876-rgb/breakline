@@ -122,7 +122,10 @@ const rounds = new Map(
   }),
 )
 const shells = 3
-const reloadLength = (style) => reloadTicks(config, style) * (style === 'Spas' ? shells : 1)
+const shellCount = (empty) => (empty ? spasCapacity : shells)
+const reloadLength = (style, empty) =>
+  reloadTicks(config, style, empty) +
+  (style === 'Spas' ? (shellCount(empty) - 1) * reloadTicks(config, style) : 0)
 function reloadId(name) {
   if (!name) return
   const label = name.trim().toLowerCase()
@@ -134,7 +137,7 @@ function reloadId(name) {
   )
 }
 
-function pose(frames, tick, seat, style, firstPerson) {
+function pose(frames, tick, seat, style, firstPerson, empty) {
   const frame = Math.floor(tick)
   const p = { ...frames[Math.min(frame, frames.length - 1)], seat, hp: 100 }
   const next = frames[frame + 1]
@@ -157,19 +160,23 @@ function pose(frames, tick, seat, style, firstPerson) {
     if (isSniper(style)) p.cycleProgress = Math.min(1, since / cycleTicks)
   }
   if (loading >= 0) {
-    const total = reloadTicks(config, style)
-    p.reloadProgress = Math.min(1, loading / total)
+    const shell = firstPerson && style === 'Spas'
+    const step = reloadTicks(config, style)
+    const count = shell ? Math.min(shellCount(empty) - 1, Math.floor(loading / step)) : 0
+    const start = shell ? spasCapacity - shellCount(empty) : empty ? 0 : 2
+    const total = reloadTicks(config, style, empty && (!shell || count === spasCapacity - 1))
+    p.reloadStartAmmo = start
+    p.reloadTotal = total
+    p.reloadProgress = Math.min(1, (loading - count * step) / total)
     p.reloadTail = finishFraction(config, total)
+    p.ammo = p.reloadProgress === 1 ? (shell ? spasCapacity : 1) : start + count
     if (style === 'Tempest')
-      p.ammo = tempestCapacity - (loading < total ? rounds.get(style).length : 0)
-    if (firstPerson && style === 'Spas') {
-      // Encode both ends of a partial refill so a reverse seek, paused
-      // frame or slow device can't make the middle shell look like the first.
-      const count = Math.min(shells, Math.floor(loading / total))
-      p.reloadStartAmmo = spasCapacity - shells
-      p.ammo = p.reloadStartAmmo + count
-      p.reloadProgress = count === shells ? 1 : (loading - count * total) / total
-    }
+      p.ammo =
+        p.reloadProgress === 1
+          ? tempestCapacity
+          : empty
+            ? 0
+            : tempestCapacity - rounds.get(style).length
   }
   return p
 }
@@ -204,6 +211,7 @@ function camera(p, yaw, top, bottom) {
 export function characterPreview({ scene, sound, close, equip, hint, ringFirst }) {
   const query = new URLSearchParams(location.search)
   const gunLink = !query.has('inspect') && !query.has('swing') && reloadId(query.get('reload'))
+  const emptyReload = !!gunLink && query.has('empty')
   let direct = query.has('watch') && (query.has('inspect') || query.has('swing') || !!gunLink)
   const root = document.createElement('section')
   root.id = 'watch-view'
@@ -489,14 +497,20 @@ export function characterPreview({ scene, sound, close, equip, hint, ringFirst }
       if (last != null && cross(first + last))
         cue('shot', { ...location, gain: 0.46, suppressed: p.lastSuppressed })
       if (isSniper(style) && cross(first + cycleTicks * 0.34)) cue('cycle', location)
-      if (style === 'Spas') {
-        if (cross(first + 9)) cue('cycle', location)
-        for (let i = 0; i < (pov ? shells : 1); i++)
-          if (cross(loading + i * reloadTicks(config, style) + 9)) cue('reload', location)
-      } else {
-        if (cross(loading)) cue('reload', location)
-        if (cross(loading + reloadTicks(config, style))) cue('ready', location)
-      }
+      if (style === 'Spas' && cross(first + 9)) cue('cycle', location)
+      const empty = pov && emptyReload
+      const count = style === 'Spas' && pov ? shellCount(empty) : 1
+      const step = reloadTicks(config, style)
+      const index = Math.min(count - 1, Math.floor((tick - loading) / step))
+      const onset = loading + index * step
+      if (index >= 0 && (cross(onset) || lastAudioTick === undefined) && p.reloadProgress < 1)
+        cue('reload', {
+          ...location,
+          empty: empty && index === count - 1,
+          reloadTotal: p.reloadTotal,
+          shell: spasCapacity - count + index,
+          offset: (tick - onset) * dt,
+        })
     }
     lastAudioTick = tick
     previous = p
@@ -575,7 +589,7 @@ export function characterPreview({ scene, sound, close, equip, hint, ringFirst }
     duration = melee
       ? swingEnd + Math.ceil(0.6 * swingTicks) // let the last follow-through settle before looping
       : pov
-        ? gunReload.start + reloadLength(previewGun()) + 14
+        ? gunReload.start + reloadLength(previewGun(), emptyReload) + 14
         : length
     seek.max = duration - 1
     frames = movement(map, pov, pov && !firearm())
@@ -821,7 +835,14 @@ export function characterPreview({ scene, sound, close, equip, hint, ringFirst }
       }
       seek.setAttribute('aria-valuetext', label + ', frame ' + seek.value)
       clock.textContent = (tick * dt).toFixed(2) + ' / ' + (duration * dt).toFixed(2) + ' s'
-      const p = pose(frames, tick, seat, pov && !firearm() ? undefined : previewGun(), pov)
+      const p = pose(
+        frames,
+        tick,
+        seat,
+        pov && !firearm() ? undefined : previewGun(),
+        pov,
+        pov && emptyReload,
+      )
       if (!turn.hidden) {
         // Match the alternating hands and the final hold even when the
         // first frame we see is a seek directly into the last stroke.
