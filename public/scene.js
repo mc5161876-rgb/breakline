@@ -308,7 +308,7 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
     pose: () => ({ ...last, map: mapId, fov: camera.fov, aspect: camera.aspect }),
     render(p, other, now, kick, point, home = false, match = null, elapsed = 0) {
       renderer.info.reset()
-      if (!match?.rangeScene) clearMap.update(now)
+      if (!match?.rangeScene) clearMap.update(now, p, other)
       last = { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch }
       camera.position.set(p.x, p.y, p.z)
       camera.rotation.set(p.pitch, p.yaw, p.roll ?? 0, 'YXZ')
@@ -367,7 +367,12 @@ export function makeScene(canvas, pilot, preview = null, mapId = 'spillway', onI
           : preview?.assets.rival
         flash(other, rig, glint)
         if (!home && !match?.rangeScene)
-          planes = mask.apply(rig ?? bot, other, covered(camera.position, other, match?.boards), glint)
+          planes = mask.apply(
+            rig ?? bot,
+            other,
+            covered(camera.position, other, match?.boards),
+            glint,
+          )
       }
       if (match?.mode === 'infected') drawInfection ??= infectedFX(scene)
       drawInfection?.(match, now)

@@ -2,6 +2,13 @@ import { finalists, finalePose, finaleSounds } from './finale.js'
 import { playerName } from './player-names.js'
 import { tag } from './team-view.js'
 
+function survivalResult(players) {
+  // A conversion is final before the respawn timer completes. Use the
+  // same final role flags as the game, even on the deciding trade.
+  const left = players.filter((p) => !p.infected).length
+  return left ? left + ' of ' + players.length + ' survived' : 'Everyone turned'
+}
+
 export function matchCast(s, before, me) {
   const picks = finalists(s, before)
   if (!picks) return
@@ -14,6 +21,10 @@ export function matchCast(s, before, me) {
   })
   const infection = s.mode === 'infected'
   const youWon = me % 2 === s.winner
+  // Match the HUD and final report for players. A reel without a local
+  // seat keeps the winning team's score first.
+  const seated = Number.isInteger(me) && s.players[me] && s.online?.[me] !== false
+  const first = seated ? me % 2 : s.winner
   const label = infection
     ? s.winner === 0
       ? 'Survivors win'
@@ -28,10 +39,12 @@ export function matchCast(s, before, me) {
   const tally = s.challenge
     ? 'God Bot challenge'
     : infection
-      ? 'Infected'
-      : s.scores[s.winner] +
+      ? seated
+        ? survivalResult(s.players)
+        : 'Infected'
+      : s.scores[first] +
         '  –  ' +
-        s.scores[1 - s.winner] +
+        s.scores[1 - first] +
         '   /   ' +
         s.round +
         (s.round === 1 ? ' round' : ' rounds')

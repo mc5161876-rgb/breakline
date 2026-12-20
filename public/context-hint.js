@@ -1,11 +1,41 @@
-import { ladderAt, ladderTopAt, trace } from './arena.js'
+import { cableAt, ladderAt, ladderTopAt, trace } from './arena.js'
 import { bladeReach } from './duel.js'
 import { maps } from './maps.js'
 
-// Only prompt when looking at an interaction in reach. Reuse collision
-// queries so the hint can never point at a shutter through a solid wall.
+// Give a runner time to look up before passing a freestanding ladder.
+// This extends only the prompt. The hands still have to reach a rung.
+function visibleLadder(p, boards) {
+  const ladder = ladderAt(p, 2.15)
+  if (!ladder || p.climbing) return ladder
+  const x = ladder.x - p.x,
+    z = ladder.z - p.z
+  const gap = x * ladder.dx + z * ladder.dz
+  if (gap > 1.18) {
+    const sin = Math.sin(p.yaw),
+      cos = Math.cos(p.yaw)
+    if (
+      !p.on ||
+      Math.abs(p.y - ladder.bottom) > 0.26 ||
+      -ladder.dx * sin - ladder.dz * cos < 0.96 ||
+      Math.abs(x * cos - z * sin) > 0.46
+    )
+      return
+  }
+  // Check the rung plane at eye level even as the player looks up.
+  const d = Math.hypot(x, z)
+  if (d < 0.15 || trace(p, null, [x / d, 0, z / d], boards).distance >= d - 0.12) return ladder
+}
+
+// Prioritize the current traversal. A closer shutter still uses the
+// same trace as an actual strike.
 export function actionHint(p, boards, hint, touch, melee, survivor) {
-  const ladder = ladderAt(p, 1.18)
+  if (p.ride) {
+    const name = maps[p.map].cables[p.ride.id].name
+    return name + '   /   ' + (touch ? 'Jump' : hint('jump')) + ' to drop'
+  }
+  const cable = cableAt(p)
+  if (cable) return (touch ? 'Jump' : hint('jump')) + '   /   Zip to ' + cable.name
+  const ladder = visibleLadder(p, boards)
   if (ladder) {
     const action = p.climbing
       ? touch

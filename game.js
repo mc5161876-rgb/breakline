@@ -1084,7 +1084,9 @@ export class Game {
       if (this.online[i]) {
         // A skipped command stops movement, but mustn't pop a stationary
         // player out of cover when packets arrive in a burst.
-        const keys = m?.k ?? (p.crouchHeld ? crouchBit : 0)
+        // Don't treat network silence as releasing Jump while hooked.
+        const latch = p.hookHeld || p.ride?.armed === false
+        const keys = m?.k ?? (p.crouchHeld ? crouchBit : 0) | (latch ? 16 : 0)
         stepPlayer(p, keys, this.config, m?.knife, this.boards, m)
         const stowed = p.sidearm || p.knife || p.utility || p.throwRecovery || m?.throwSlot != null
         if (shotgun && stowed) this.stopShells(p)

@@ -34,7 +34,7 @@ function grip(upper, forearm, socket, side) {
     edge = vector()
   const ahead = vector().set(0, 0, -1),
     aim = rotation()
-  return (px, py, pz, dx, dy, roll = 0) => {
+  return (px, py, pz, dx, dy, roll = 0, tuck = 0) => {
     goal.set(px, py, pz).sub(upper.position)
     const d = T.MathUtils.clamp(goal.length(), Math.abs(a - b) + 0.005, a + b - 0.032)
     goal.setLength(d)
@@ -42,7 +42,10 @@ function grip(upper, forearm, socket, side) {
     // Outward in the horizontal plane of the reach, not in camera
     // space. A cross-body grip brings the elbow in front of the vest.
     elbow.set(-side * goal.z, 0, side * goal.x).normalize()
-    elbow.y = -0.56
+    // Fold the reverse-grip elbow down as the forearm rolls inward.
+    // This turns the cutting edge across the target without moving the hilt.
+    if (tuck) elbow.multiplyScalar(1 - 1.29 * tuck)
+    elbow.y = -0.56 - 0.5 * tuck
     elbow.addScaledVector(goal, -goal.dot(elbow) / (d * d))
     elbow.setLength(Math.sqrt(Math.max(0, a * a - along * along))).addScaledVector(goal, along / d)
     axis.subVectors(goal, elbow).normalize()
@@ -79,10 +82,10 @@ const keys=[
 const returnKeys=[
   [.237,.233,-.425,.83,-.41],
   [.037,.459,-.454,.24,-.78],
-  [-.056,.639,-.406,-.31,-.99],
-  [-.042,.67,-.478,.32,-.83],
-  [.092,.477,-.604,.82,-.43],
-  [.268,.335,-.526,.84,-.47],
+  [-.123,.639,-.464,-.31,-.99],
+  [-.17,.67,-.517,.32,-.83],
+  [-.225,.477,-.604,.82,-.43],
+  [.159,.335,-.526,.84,-.47],
   [.352,.234,-.427,.65,-.62],
   [.334,.167,-.377,.41,-.76],
   [.252,.204,-.402,.74,-.51],
@@ -95,6 +98,38 @@ const track = new T.CubicInterpolant(
   keys.flatMap((k) => k.slice(1)),
   5,
 )
+// The chained pair has opposite grips. The left edge carries through
+// from above the thumb, while the right cuts below the little finger.
+// Angles guide the forearms, so the handles never slide through the gloves.
+// prettier-ignore
+const rolls = [
+  [0, 0.024, -2.41],
+  [0.132, -0.845, -2.13],
+  [0.249, -1.41, -1.74],
+  [0.332, -2.04, -2.06],
+  [strikeTick / swingTicks, -2.73, -2.96],
+  [0.592, -1.89, -3.18],
+  [0.73, -0.73, -2.75],
+  [0.852, -0.12, -2.51],
+  [1, 0.024, -2.41],
+]
+const tide = new T.CubicInterpolant(
+  rolls.map((k) => k[0]),
+  rolls.flatMap((k) => k.slice(1)),
+  2,
+)
+
+// Offset the hilt at contact by the reach of each straight edge.
+// The first column clears space for the forehand. The second keeps
+// the backhand in front of the vest until the bevel crosses center.
+const reach = {
+  Knife: [0.068, 0.108],
+  Butterfly: [0.068, 0.108],
+  Crescent: [0.104, 0.121],
+  Sabre: [0.248, 0.094],
+  Machete: [0.164, 0.087],
+}
+
 export function bladeArms(left, leftLower, right, rightLower, sockets) {
   const first = grip(right, rightLower, sockets.get(rightLower), 1)
   const other = grip(left, leftLower, sockets.get(leftLower), -1)
@@ -111,8 +146,38 @@ export function bladeArms(left, leftLower, right, rightLower, sockets) {
     // Orbit needs the opposite roll to clear its spinning return.
     const guide = dual ? -1.22 : name === 'Orbit' ? (reverse ? 0.54 : 1.78) : 0
     const roll = guide * (smooth(t, 0.414, 0.651) - smooth(t, 0.832, 0.99))
+    const cross = smooth(t, 0.243, 0.45) - smooth(t, 0.467, 0.633)
     function arm(solve, side, moving) {
       const swing = 0.051 * side * walk
+      if (chain) {
+        const hand = side > 0 ? 0 : 1
+        if (!moving) {
+          // Keep the resting blade below the other wrist until its
+          // eyelet has cleared the return. The guard never takes a cut.
+          const dip = smooth(t, 0.021, 0.23) - smooth(t, 0.867, 1)
+          const angle = rolls[0][1 + hand] - (side > 0 ? 0.84 : 0.76) * dip
+          solve(
+            side * (0.237 + 0.109 * dip),
+            0.233 - 0.18 * dip + swing,
+            -0.425 + 0.12 * dip,
+            Math.cos(angle),
+            Math.sin(angle),
+          )
+          return
+        }
+        const angle = tide.evaluate(t)[hand]
+        const clear = smooth(t, 0.53, 0.77) - smooth(t, 0.832, 1)
+        solve(
+          side * (0.237 + (px - 0.237) * 0.95 + (side < 0 ? 0.059 * cross : 0)),
+          0.233 + (py - 0.233) * 0.94 + swing * (1 - weight) + 0.1 * clear,
+          pz - 0.16 * clear,
+          Math.cos(angle),
+          Math.sin(angle),
+          0,
+          side > 0 ? cross : 0,
+        )
+        return
+      }
       if (!moving) {
         solve(
           side * (0.237 + 0.103 * power),
@@ -123,8 +188,15 @@ export function bladeArms(left, leftLower, right, rightLower, sockets) {
         )
         return
       }
-      const seat = side * (0.237 + (px - 0.237) * (chain ? 0.95 : 1))
-      const low = 0.233 + (py - 0.233) * (chain ? 0.94 : 1) + swing * (1 - weight)
+      const hand = reverse ? 1 : 0
+      const offset = ring ? 0 : (reach[name]?.[hand] ?? reach.Knife[hand])
+      const center = strikeTick / swingTicks
+      const contact = smooth(t, 0.274, center) - smooth(t, center, 0.68)
+      // Roll the back of the sword down so that the long curved edge
+      // stays visible as it turns toward a head-on observer.
+      const tilt = reverse && name === 'Sabre' ? 0.21 * contact : 0
+      const seat = side * px + offset * contact
+      const low = py + swing * (1 - weight)
       // Arc out above the forward knee and boot after contact. Long
       // blades need more lift through the bottom of the return.
       const clearance =
@@ -135,7 +207,8 @@ export function bladeArms(left, leftLower, right, rightLower, sockets) {
         pz - clearance,
         (ring ? 1 : -1) * side * dx,
         dy * (ring ? 1 : -1),
-        roll,
+        roll + tilt,
+        ring && (dual || !reverse) ? cross : 0,
       )
     }
     arm(first, 1, !dual || !reverse)

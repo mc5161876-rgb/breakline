@@ -1,4 +1,5 @@
-import { ground, ladderAt, radius, spawn } from './public/arena.js'
+import { cableAt, ground, ladderAt, radius, spawn } from './public/arena.js'
+import { launchPlate } from './public/zipline.js'
 import { maps } from './public/maps.js'
 import { walkBit } from './public/gait.js'
 
@@ -342,9 +343,11 @@ function pathfinder(map, points, nearest) {
                 : cell
         const cost =
           price[p.i] +
-          (n.passage || p.passage
-            ? planar(p, n)
-            : travel * (p.x !== n.x && p.z !== n.z ? Math.SQRT2 : 1)) +
+          (p.zip?.to === n
+            ? (p.zip.line.ticks * 5.6) / 60
+            : n.passage || p.passage
+              ? planar(p, n)
+              : travel * (p.x !== n.x && p.z !== n.z ? Math.SQRT2 : 1)) +
           (avoid?.has(n.i) ? 14 : 0)
         if (cost >= price[n.i]) continue
         price[n.i] = cost
@@ -385,8 +388,20 @@ export function graph(id) {
     if (low > 0.49) for (const n of points) consider(n)
     return best
   }
+  for (const line of map.cables ?? []) {
+    const { start, end, dx, dz, span } = line
+    const pad = nearest({
+      x: start.x - (dx * 0.7 + dz * launchPlate.offset) / span,
+      z: start.z + (dx * launchPlate.offset - dz * 0.7) / span,
+      y: start.y,
+    })
+    const to = nearest(end)
+    pad.edges.push(to)
+    pad.zip = { line, to }
+  }
   const path = pathfinder(map, points, nearest)
-  const walk = (p, q, boards) => open(q, boards) && p.lift?.to !== q && floorEdge(p, q, map)
+  const walk = (p, q, boards) =>
+    open(q, boards) && p.lift?.to !== q && p.zip?.to !== q && floorEdge(p, q, map)
   const reachable = new Set([nearest(spawn(0, id))])
   for (const n of reachable) for (const q of n.edges) if (open(q)) reachable.add(q)
   const grid = { nearest, path, walk, open, points, reachable, mounts }
@@ -457,6 +472,11 @@ export function navigator(id) {
   }
   function follow(p, end, health, scan = 0) {
     // Finish the current flight before accepting another destination.
+    if (p.ride) {
+      const line = maps[id].cables[p.ride.id]
+      const yaw = p.yaw + clamp(angle(line.yaw - p.yaw), 0.18)
+      return { k: 0, yaw, pitch: p.pitch + clamp(-0.42 - p.pitch, 0.095), fire: false }
+    }
     if (p.climbing) {
       const ladder = ladderAt(p)
       if (ladder) return climb(p, ladder)
@@ -501,6 +521,14 @@ export function navigator(id) {
         ;(blocked ??= new Set()).add(n.i)
         plan(p, end, health)
         continue
+      }
+      if (from.zip?.to === n && p.on && Math.abs(p.y - from.y) < 0.01) {
+        const { line } = from.zip
+        const yaw = p.yaw + clamp(angle(line.yaw - p.yaw), 0.18)
+        const pitch = p.pitch + clamp(-0.47 - p.pitch, 0.12)
+        if (cableAt({ ...p, yaw: line.yaw, pitch: -0.47 }) !== line) return steer(p, from, true)
+        const ready = Math.abs(angle(line.yaw - yaw)) < 0.16 && Math.abs(pitch + 0.47) < 0.21
+        return { k: ready ? 16 : 0, yaw, pitch, fire: false }
       }
       if (from.lift?.to === n && p.y < n.y - 0.01) return climb(p, from.lift.ladder)
       if (!p.on || p.y > n.y + 0.71) {

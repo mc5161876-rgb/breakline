@@ -1,3 +1,4 @@
+import { cable } from './zipline.js'
 import { coverHeight, structure } from './structures.js'
 
 // The flag stays on the service deck. Climb again to run through the
@@ -39,8 +40,8 @@ export function flare(layout) {
     crown = crownLevel
   for (const s of [-1, 1]) {
     // Steel awnings cut sight from the new crown to each team's spawn.
-    plate(0, 19.34 * s, 10.7, 7.08, 3.18, 'oxide', 0.21)
-    solid(0, 15.54 * s, 10.66, 0.52, 2.73, 3.18, 'iron', 'edge')
+    plate(0, 19.34 * s, 11.8, 7.08, 3.18, 'oxide', 0.21)
+    solid(0, 15.54 * s, 11.76, 0.52, 2.73, 3.18, 'iron', 'edge')
     for (const x of [-5.1, 5.1])
       for (const z of [16.05, 22.6]) solid(x, z * s, 0.25, 0.25, 0, 2.97, 'iron', 'post')
     sign(s > 0 ? 'A' : 'B', -5.1 * s, 2.06, 15.902 * s, s > 0 ? Math.PI : 0, 0.66, 0.67)
@@ -51,8 +52,8 @@ export function flare(layout) {
     ladder(0.81 * s, 2.27 * s, 0, -s, booth, crown, 'Crown')
     // A staggered screen blocks a portion of the skyline from the yard,
     // leaving a climber room to dismount and a counter-angle from below.
-    solid(-0.88 * s, 2.13 * s, 1.57, 0.22, crown, crown + 0.92, 'ochre', 'screen')
-    solid(2.49 * s, -0.72 * s, 0.2, 1.65, crown, crown + 0.54, 'iron', 'screen')
+    solid(-0.8 * s, 2.13 * s, 1.52, 0.22, crown, crown + 0.92, 'ochre', 'screen')
+    solid(2.535 * s, -0.72 * s, 0.2, 1.65, crown, crown + 0.54, 'iron', 'screen')
     // Walk all the way round the booth. The short shutters give a view
     // down the ramps, but shooting them also exposes the operator inside.
     wall('x', 1.52 * s, -1.78, 1.78, booth, 11.97, 'ochre', [[-1.25, 1.25, 10.08, 11.32, true]])
@@ -128,12 +129,41 @@ export function flare(layout) {
       sign('GEN SET', -8.48, 3.68, -14.54, Math.PI, 2.26, 0.56)
       sign('GEN SET', -10.2, 3.68, -6.8, 0, 3.49, 0.74)
     }
+    // Air-cooled exchangers screen the two spawn rows from the high
+    // diagonal across the yard. Keep the cross-lane open underneath.
+    solid(
+      -2.91 * s,
+      8.77 * s,
+      5.82,
+      2.13,
+      2.35,
+      mid - 0.22,
+      s === 1 ? 'teal' : 'ochre',
+      'exchanger',
+    )
+    plate(-2.91 * s, 8.77 * s, 6.08, 2.54, mid, 'steel', 0.22)
+    solid(-3.21 * s, 7.79 * s, 5.42, 0.16, mid, mid + coverHeight, 'iron', 'screen')
+    solid(-5.399 * s, 8.77 * s, 0.38, 2.02, 0, 2.35, 'oxide', 'post')
+    ladder(-3.13 * s, 10.04 * s, 0, -s, 0, mid, 'Exchanger')
     // Offset gantry supports, not columns down the middle of a runway.
     for (const u of [0, 3.55])
       solid(9.61 * s, (0.33 + u) * s, 0.29, 0.31, 0, mid - 0.24, 'oxide', 'post')
     solid(16.78 * s, -4.23 * s, 2.56, 3.17, 0, 2.45, 'iron', 'machine')
     solid(20.01 * s, 12.13 * s, 3.9, 0.36, 0, coverHeight, 'sand', 'barrier')
     solid(-17.87 * s, 10.28 * s, 0.35, 4.1, 0, 2.09, 'oxide', 'screen')
+  }
+  arena.cables = [
+    cable(0, 'Pump roof', { x: 2.2, y: crown, z: 1.12 }, { x: 10.08, y: mid, z: 10.62 }, 1.04),
+    cable(
+      1,
+      'Generator roof',
+      { x: -2.2, y: crown, z: -1.12 },
+      { x: -8.82, y: mid, z: -11.75 },
+      1.43,
+    ),
+  ]
+  for (const { mast, end } of arena.cables) {
+    solid(mast.x, mast.z, 0.3, 0.3, end.y, end.y + 3.09, 'ochre', 'post')
   }
   return arena
 }

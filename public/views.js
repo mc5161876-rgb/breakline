@@ -66,6 +66,9 @@ export function viewsFor(id) {
       { name: 'Generator roof', x: -10.69, y: 7.17, z: -12.16, yaw: -2.31, pitch: 0.014 },
       { name: 'Control room', x: 2.7, y: 10.72, z: 0.11, yaw: 1.578, pitch: -0.09 },
       { name: 'Crown', x: -1.975, y: 15.62, z: 1.318, yaw: 0.61, pitch: -0.752 },
+      { name: 'Pump line', x: 1.51, y: 15.62, z: 0.588, yaw: -2.592, pitch: -0.585 },
+      { name: 'Generator line', x: -1.588, y: 15.62, z: -0.5, yaw: 0.79, pitch: -0.555 },
+      { name: 'Exchanger', x: -3.94, y: 1.62, z: 15.38, yaw: -0.143, pitch: 0.294 },
     ]
   if (id === 'oilrig')
     return [

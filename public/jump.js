@@ -42,6 +42,17 @@ export function interpolateBody(out, a, b, t) {
   for (const k of motionFields) {
     if (Number.isFinite(a[k]) && Number.isFinite(b[k])) out[k] = a[k] + (b[k] - a[k]) * t
   }
+  // The cable trolley runs on the same sample as its rider. Never
+  // update a nested ride record in place, including the replay case.
+  if (a.ride || b.ride || out.ride) {
+    if (a.ride && a.ride.id === b.ride?.id)
+      out.ride = { ...a.ride, tick: a.ride.tick + (b.ride.tick - a.ride.tick) * t }
+    else {
+      const ride = t < 0.5 ? a.ride : b.ride
+      if (ride) out.ride = ride
+      else delete out.ride
+    }
+  }
   if (a.on !== b.on) out.on = t <= 0 ? a.on : t >= 1 ? b.on : false
   return out
 }

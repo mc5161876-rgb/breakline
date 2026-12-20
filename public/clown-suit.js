@@ -1,5 +1,6 @@
 import * as T from './three.js'
 import { squeezes } from './finale.js'
+import { clownFace } from './clown-face.js'
 
 // Both costumes fit a separate copy of the losing player's rig. The
 // animated game character, hit shape and saved wardrobe are untouched.
@@ -11,11 +12,11 @@ const reds = [0xdc1536, 0xff384e, 0xf26023],
   blue = 0x00adcb,
   gold = 0xffc622,
   paper = 0xfffaf2
-function tailor(body) {
-  const suit = body.getObjectByName('Flint') || body.getObjectByName('Harbor')
+function tailor({ coat: suit, active }) {
   const m = suit.material.clone()
   m.roughness = 0.86
   m.onBeforeCompile = (shader) => {
+    shader.uniforms.customFace = active
     shader.vertexShader =
       'varying vec3 fit;\n' +
       shader.vertexShader.replace(
@@ -23,12 +24,17 @@ function tailor(body) {
         '#include <begin_vertex>\n fit=position;',
       )
     shader.fragmentShader =
-      'varying vec3 fit;\n' +
+      'varying vec3 fit; uniform float customFace;\n' +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
         `
     #include <map_fragment>
     vec3 p = fit;
+    // Remove the pack and its low side pocket. The forearm is well
+    // forward of this seam and keeps its full outline through the bow.
+    float back=mix(.112,.008,smoothstep(.124,.151,-p.x));
+    if(p.z>back && p.y>1.01 && p.x<.205) discard;
+    if(customFace>.5 && p.y>1.478) discard;
     float shade=clamp(.31+dot(diffuseColor.rgb,vec3(1.4,1.4,.8)),.17,1.06);
     // The old helmet lip goes behind the fabric brow instead of peeking
     // below it. Only trim the rigid, hidden forehead portion.
@@ -70,16 +76,21 @@ function tailor(body) {
 function ruff(parent, y, r, shade, offset, metal) {
   const geo = new T.BufferGeometry(),
     pos = [],
+    color = [],
     idx = []
   for (let i = 0; i <= 256; i++) {
     const a = (i * tau) / 256
     for (let j = 0; j <= 6; j++) {
       const t = j / 6
-      const d = 0.108 + t * (r - 0.108) + 0.009 * sin(12 * a + offset) * t
+      const d = 0.056 + t * (r - 0.056) + 0.009 * sin(12 * a + offset) * t
+      // The folds collect shade at the neck and beneath each pleat.
+      const wave = sin(18 * a + offset)
+      const light = (0.34 + 0.42 * t) * (0.8 + 0.2 * wave)
+      color.push(light, light, light + 0.047 * (1 - t))
       pos.push(
         d * cos(a),
-        y + 0.024 * sin(a) - 0.029 * t + 0.04 * sin(18 * a + offset) * t,
-        d * sin(a) * 0.84 - 0.063,
+        y + 0.024 * sin(a) - 0.029 * t + 0.04 * wave * t,
+        d * sin(a) * 0.84 - 0.063 - 0.035 * (1 - t),
       )
       if (i > 0 && j > 0) {
         const p = i * 7 + j
@@ -88,10 +99,12 @@ function ruff(parent, y, r, shade, offset, metal) {
     }
   }
   geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  geo.setAttribute('color', new T.Float32BufferAttribute(color, 3))
   geo.setIndex(idx)
   geo.computeVertexNormals()
   const mat = new T.MeshStandardMaterial({
     color: shade,
+    vertexColors: true,
     side: T.DoubleSide,
     metalness: metal,
     roughness: 0.59,
@@ -103,7 +116,6 @@ export function clownSuit(body, rig) {
   const cap = new T.Group()
   torso.add(cap)
   cap.position.set(rig ? 0.017 : 0.028, -0.916 - (rig ? 0 : 0.012), 0)
-  tailor(body)
   let seed = 982375
   const rnd = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
   const palette = [
@@ -131,7 +143,7 @@ export function clownSuit(body, rig) {
   const band = new T.CylinderGeometry(0.144, 0.144, 0.057, 48, 1, true, 1.96, 2.36)
   const edge = new T.CylinderGeometry(0.145, 0.145, 0.004, 48, 1, true, 1.96, 2.36)
   const depth = rig ? 0.81 : 0.98
-  const height = rig ? 1.713 : 1.707
+  const height = rig ? 1.72 : 1.715
   mesh(cap, band, material(0xbd1340, 0.78), 0, height, -0.113, 1, 1, depth)
   mesh(cap, edge, material(gold, 0.42, 0.52), 0, height - 0.024, -0.113, 1, 1, depth)
   const wig = new T.Group()
@@ -233,6 +245,22 @@ export function clownSuit(body, rig) {
   ruff(cap, 1.478, 0.253, 0x0399c9, 1, 0.05)
   ruff(cap, 1.489, 0.241, 0xffdc54, 0.48, 0.18)
   ruff(cap, 1.51, 0.238, paper, 0, 0.02)
+  // A soft inner binding sits over the original crew's shirt or necklace
+  // seam. Follow the same pitch as the innermost row of gathered pleats.
+  const inner = mesh(
+    cap,
+    new T.TorusGeometry(0.067, 0.016, 9, 40),
+    material(0xc21b3a),
+    0,
+    1.512,
+    -0.101,
+    1.1,
+    1.03,
+    1,
+  )
+  inner.rotation.x = PI / 2 - 0.23
+  const face = clownFace(body, cap, inner)
+  tailor(face)
   const bow = new T.Group()
   bow.position.set(0, 1.391, -0.249)
   cap.add(bow)
@@ -285,12 +313,15 @@ export function clownSuit(body, rig) {
       joint = v(),
       twist = new T.Quaternion()
     const inv = new T.Quaternion()
-    return (t, up, touch, squeeze, exit) => {
+    return (t, up, touch, squeeze, exit, compact) => {
       const bounce = Math.sin(12 * t + sign) * 0.038
+      // On narrow screens greet the camera with bent elbows. Interpolate
+      // to the identical palm contact for both squeezes at every aspect.
+      const bend = compact * (1 - ease(touch, 0.4, 0.8))
       line.set(
-        sign * (0.48 + 0.06 * up),
-        1.13 + 0.375 * up + bounce - 0.11 * exit,
-        -0.27 - 0.063 * up,
+        sign * (0.48 + 0.06 * up) * (1 - 0.42 * bend),
+        1.13 + 0.375 * up + bounce - 0.11 * exit + 0.08 * bend,
+        -0.27 - 0.063 * up - 0.1 * bend,
       )
       if (sign === 1) {
         const offset = rig ? 0 : 0.012
@@ -302,7 +333,7 @@ export function clownSuit(body, rig) {
         )
         line.lerp(tip, touch)
       } else {
-        line.x -= exit * 0.113
+        line.x -= exit * 0.113 * (1 - 0.63 * compact)
         line.y += 0.115 * Math.sin(t * 10.2) * exit
       }
       line.sub(shoulder)
@@ -326,7 +357,8 @@ export function clownSuit(body, rig) {
   }
   const left = arm(-1),
     right = arm(1)
-  return (t, reduced = false) => {
+  return (t, reduced = false, compact = 0) => {
+    face.fit()
     const rise = ease(t, 0, 0.19),
       exit = ease(t, 1.21, 1.68)
     const pop = (at) => ease(t, at - 0.075, at + 0.023) - ease(t, at + 0.039, at + 0.141)
@@ -355,7 +387,7 @@ export function clownSuit(body, rig) {
       radius * (1 + 0.21 * squeeze),
       radius * (1 - 0.22 * squeeze),
     )
-    left(t, up, 0, 0, exit)
-    right(t, up, touch, squeeze, exit)
+    left(t, up, 0, 0, exit, compact)
+    right(t, up, touch, squeeze, exit, compact)
   }
 }

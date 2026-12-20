@@ -275,8 +275,8 @@ function teammate(game, p, flank) {
       heard = false
       if (d < 14) {
         listen(i, q, prior[i], spatial(p, q), game.map, tick * dt * 1000)
-        const { x, y, z, hp, on, climbing, gait, vy } = q
-        prior[i] = { x, y, z, hp, on, climbing, gait, vy }
+        const { x, y, z, hp, on, climbing, ride, gait, vy } = q
+        prior[i] = { x, y, z, hp, on, climbing, ride, gait, vy }
       } else prior[i] = null
       // Distant gunfire alone should not pull every flank off its route.
       const hearing = opening ? openingRange : 42

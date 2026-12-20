@@ -243,6 +243,7 @@ export function challenger(id, random = Math.random, seat = 1) {
       hp: q.hp,
       on: q.on,
       climbing: q.climbing,
+      ride: q.ride,
       gait: q.gait,
       vy: q.vy,
     }

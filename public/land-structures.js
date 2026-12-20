@@ -150,12 +150,14 @@ function panel({ box, local }, b, color, edge, surface) {
     box(0, h / 2, 0, span, h, depth, color, surface)
     const cap = Math.min(0.081, h * 0.17)
     for (const j of [cap * 0.5, h - cap * 0.5])
-      box(0, j, 0, span + 0.012, cap, depth + 0.036, edge, surface)
+      // Overlap the panel by 2 mm at each lip. Sharing the same face
+      // makes the rim flicker on a shallow sightline from above.
+      box(0, j, 0, span + 0.012, cap + 0.004, depth + 0.036, edge, surface)
     if (b.detail === 'edge') return
     if (b.detail === 'screen') {
       for (let i = -span * 0.44; i <= span * 0.44; i += 0.18)
         box(i, h * 0.5, 0, 0.066, h * 0.78, depth + 0.025, edge, surface)
-      box(0, h - 0.015, 0, span + 0.018, 0.03, depth + 0.041, brass)
+      box(0, h - 0.009, 0, span + 0.018, 0.03, depth + 0.041, brass)
     } else if (b.detail === 'post') {
       box(0, 0.11, 0, span + 0.14, 0.22, depth + 0.14, edge, surface)
       for (const a of sides) box((a * span) / 2, h * 0.5, 0, 0.043, h, depth + 0.065, edge, surface)

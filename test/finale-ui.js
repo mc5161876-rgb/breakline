@@ -7,7 +7,8 @@ const snapshot = process.env.FINALE_REVIEW
 async function plate(p, i, feature) {
   await p.waitForSelector('#match-finale[data-feature="' + feature + '"]:visible')
   assert.equal(await p.textContent('.match-summary strong'), i ? 'Match won' : 'Match lost')
-  assert.match(await p.textContent('.match-summary span'), /2 +– +0 +\/ +2 rounds/)
+  const score = i ? /2 +– +0 +\/ +2 rounds/ : /0 +– +2 +\/ +2 rounds/
+  assert.match(await p.textContent('.match-summary span'), score)
   assert.equal(
     await p.textContent('.match-star span'),
     feature === 'winner' ? 'Winner' : 'Runner-up',

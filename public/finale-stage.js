@@ -74,10 +74,10 @@ export function finaleStage(renderer, assets) {
       const animate = winning ? winnerDance(body, rig) : clownSuit(body, rig)
       body.visible = false
       scene.add(body)
-      pool.set(key, { body, animate })
+      pool.set(key, { body, animate, nose: body.getObjectByName('Rubber nose') })
     }
     const item = pool.get(key)
-    if (winning && !bot) dress(item.body, kit)
+    if (!bot) dress(item.body, winning ? kit : { ...kit, head: 'Standard', vest: 'Standard' })
     return item
   }
   let current, actors
@@ -102,15 +102,17 @@ export function finaleStage(renderer, assets) {
     ink.fillRect(0, 0, 512, 288)
     photo.needsUpdate = true
   }
+  const center = new T.Vector3()
   return (cast, { winning, t, reduced }) => {
     if (current !== cast) start(cast)
     const actor = actors[winning ? 0 : 1]
     for (const obj of pool.values()) obj.body.visible = obj === actor
-    actor.animate(t, reduced)
+    const aspect = renderer.domElement.width / renderer.domElement.height
+    const compact = 1 - T.MathUtils.smoothstep(aspect, 1, 1.7)
+    actor.animate(t, reduced, compact)
     shadow.visible = winning
     shadow.material.opacity = 1 - 0.74 * T.MathUtils.smoothstep(actor.body.position.y, 0, 0.43)
     streamers(winning, t, reduced)
-    const aspect = renderer.domElement.width / renderer.domElement.height
     camera.aspect = aspect
     camera.updateProjectionMatrix()
     const tall = aspect < 1
@@ -129,12 +131,14 @@ export function finaleStage(renderer, assets) {
       camera.lookAt(0, centered ? 0.92 + 0.2 * narrow : 1.045, 0)
     } else {
       const drift = reduced ? 0 : 0.15 * T.MathUtils.smoothstep(t, 0.46, 1.62)
+      // Follow part of the bow on phones to leave room for both hands.
+      const x = compact * 0.58 * actor.nose.getWorldPosition(center).x
       camera.position.set(
-        0.068 * (1 - u),
+        x + 0.068 * (1 - u),
         1.56,
-        Math.max(2.45 + 0.48 * (1 - u) - drift, 1.69 / aspect),
+        Math.max(2.45 + 0.48 * (1 - u) - drift, 2.31 / aspect),
       )
-      camera.lookAt(0, tall ? 1.44 : 1.47, 0)
+      camera.lookAt(x, tall ? 1.44 : 1.47, 0)
     }
     renderer.info.reset()
     renderer.clear()

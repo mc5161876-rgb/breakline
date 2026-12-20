@@ -50,6 +50,9 @@ export const arenaNotes = {
     'Follow the gantry to the exposed staircase up to the control room.',
     'Open a shutter to watch the ramp. Wrap around either side to climb again.',
     'Look down over the yard from 14 m up. Defend both ladder landings.',
+    'Face the pump roof and jump from the arrows to ride. Jump again to drop early.',
+    'Jump from the pad to zip over the gantry. Watch the west ladder on landing.',
+    'Climb between the fans for a shot at the ramp or pass beneath them to the yard.',
   ],
   canopy: [
     'Climb through the nursery and take the tree walk above the garden court.',

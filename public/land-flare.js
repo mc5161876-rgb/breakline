@@ -1,4 +1,6 @@
-import { canvas, texture, seeded } from './land-surface.js'
+import { canvas, seeded } from './land-surface.js'
+import { sheet, aprons, strip } from './land-flare-print.js'
+import { workshops } from './land-flare-works.js'
 import { gasFlares } from './rig-plumes.js'
 import { derrick } from './derrick.js'
 import * as T from './three.js'
@@ -115,10 +117,10 @@ function skyline({ add, box, pipe, local, label }) {
     })
 }
 
-function oilfield(scene, map) {
+function oilfield(k, scene, map) {
   const r = seeded(1728),
     { width, depth } = map,
-    c = canvas(40 * width, 40 * depth)
+    c = canvas(40 * width, 40 * depth + strip)
   c.fillStyle = '#b6976c'
   c.fillRect(0, 0, 40 * width, 40 * depth)
   c.scale(40, 40)
@@ -188,6 +190,7 @@ function oilfield(scene, map) {
       c.fillRect(r() * 10 - 5, 15.972 + r() * 3.64, 0.092 * r(), 0.016 + r() * 0.028)
     c.restore()
   }
+  aprons(c)
   for (let i = 0; i < 16000; i++) {
     const x = (r() - 0.5) * width,
       z = (r() - 0.5) * depth,
@@ -203,14 +206,7 @@ function oilfield(scene, map) {
     for (let j = 0; j < 3; j++) data.data[i + j] += v
   }
   c.putImageData(data, 0, 0)
-  const floor = new T.Mesh(
-    new T.PlaneGeometry(width, depth),
-    new T.MeshStandardMaterial({ map: texture(c), roughness: 0.99 }),
-  )
-  floor.rotation.x = -right
-  floor.receiveShadow = true
-  floor.name = 'landscape • sand'
-  scene.add(floor)
+  return sheet(k, scene, c, width, depth)
 }
 
 function fence({ box, local, pipe }, b) {
@@ -235,10 +231,12 @@ function fence({ box, local, pipe }, b) {
 
 export function flareScenery(k, map, scene, clock) {
   const { local, box, pipe, add, rand } = k
-  oilfield(scene, map)
+  const art = oilfield(k, scene, map)
   skyline(k)
   dunes(scene)
   servicePlant(k)
+  workshops(k, map, art.stamp)
+  art.finish()
   gasFlares(
     scene,
     clock,
@@ -253,6 +251,7 @@ export function flareScenery(k, map, scene, clock) {
   )
   derrick(k, map, scene)
   const stone = new T.DodecahedronGeometry(1)
+  const chip = new T.IcosahedronGeometry(1)
   const stalk = new T.ConeGeometry(1, 1, 3)
   // Small dry clumps in the lee of heavy equipment.
   function scrub(x, z) {
@@ -307,7 +306,7 @@ export function flareScenery(k, map, scene, clock) {
           v = z + (rand() > 0.5 ? 1 : -1) * (d / 2 + rand() * 0.54)
         const a = rand() ** 3 * 0.12 + 0.018
         add(
-          stone,
+          a < 0.067 ? chip : stone,
           u,
           0.011,
           v,
@@ -320,6 +319,7 @@ export function flareScenery(k, map, scene, clock) {
         )
       }
   }
+  chip.dispose()
   stone.dispose()
   stalk.dispose()
 }
@@ -388,7 +388,7 @@ function servicePlant({ local, pipe, box, add, label }) {
           box(x + (j - 1.5) * 0.064, 2.168, 16.322, 0.013, 0.214, 0.012, coal)
       }
       for (const x of [-1.73, 1.72]) {
-        box(x, 2.766, 16.1, 0.124, 0.21, 7.06, coal, 'steel')
+        box(x, 2.766, 19.34, 0.124, 0.21, 7.06, coal, 'steel')
         for (let j = 0; j < 3; j++) {
           const z = 16.25 + j * 2.73
           box(x, 2.72, z, 0.48, 0.213, 0.13, steel, 'steel')
@@ -462,7 +462,7 @@ function servicePlant({ local, pipe, box, add, label }) {
       }
       // Cross members and knee braces tie the spawn canopy into its columns.
       for (const z of [16.05, 22.6]) {
-        box(0, 2.823, z, 10.44, 0.225, 0.17, iron, 'steel')
+        box(0, 2.823, z, 11.56, 0.225, 0.17, iron, 'steel')
         for (const side of signs) {
           const x = 5.1 * side
           pipe([x, 1.97, z], [x * 0.83, 2.77, z], 0.078, steel, 'steel')
@@ -533,7 +533,7 @@ function servicePlant({ local, pipe, box, add, label }) {
         box(10.05, 4.81, z, 3.8, 0.19, 0.2, coal, 'steel')
         box(10.05, 4.697, z, 3.51, 0.064, 0.097, lamp)
       }
-      // Gauges, risers and saddles turn the bare volume into a working room.
+      // Tie each machine to the header at the back of its own bay.
       for (let i = 0; i < 3; i++) {
         const x = (pump ? 11.63 : 10.57) + i * 0.274
         const z = pump ? 8.72 : 9.78
@@ -547,31 +547,31 @@ function servicePlant({ local, pipe, box, add, label }) {
           i === 1 ? amber : steel,
         )
       }
-      local(pump ? 8.38 : 7.39, 0, pump ? 15.11 : 8.46, pump ? 0 : -right, () => {
-        for (let i = 0; i < 3; i++) {
-          const px = 0.49 * (i - 1)
-          const wall = 0
-          run(
-            [
-              [px, 0.05, wall],
-              [px, 3.68, wall],
-              [px, 4.23, wall - 0.54],
-              [px, 4.23, pump ? -7.74 : -5.68],
-            ],
-            0.116,
-            i === 1 ? red : brass,
-          )
-          const y = 1.28 + 0.24 * (i % 2)
-          add(valve, px, y, wall - 0.215, 1, 1, 1, red, 'steel')
-          pipe([px, y, wall - 0.24], [px, y, wall], 0.052, steel)
-          for (let a = 0; a < 3; a++)
-            box(px, y, wall - 0.213, 0.429, 0.02, 0.023, red, 'steel', 0, 0, (Math.PI * a) / 3)
-          add(drum, px, 2.36, wall - 0.155, 0.147, 0.11, 0.147, iron, 'steel', 0, right)
-          add(drum, px, 2.36, wall - 0.216, 0.122, 0.011, 0.122, 0xf9e2b2, 'grain', 0, right)
-          box(px, 2.36, wall - 0.224, 0.154, 0.019, 0.008, coal, 'grain', 0, 0, -1.31 + i)
-        }
-        box(0, 0.04, 0.019, 1.49, 0.084, 0.38, color, 'steel')
-      })
+      if (pump)
+        local(8.38, 0, 15.161, 0, () => {
+          for (let i = 0; i < 3; i++) {
+            const px = 0.49 * (i - 1)
+            run(
+              [
+                [px, 0.05, 0],
+                [px, 3.68, 0],
+                [px, 4.23, -0.54],
+                [px, 4.23, -8.18],
+              ],
+              0.116,
+              i === 1 ? red : brass,
+            )
+            const y = 1.28 + 0.24 * (i % 2)
+            add(valve, px, y, -0.128, 1, 1, 1, red, 'steel')
+            pipe([px, y, -0.16], [px, y, 0], 0.052, steel)
+            for (let a = 0; a < 3; a++)
+              box(px, y, -0.128, 0.429, 0.02, 0.023, red, 'steel', 0, 0, (Math.PI * a) / 3)
+            add(drum, px, 2.36, -0.121, 0.147, 0.11, 0.147, iron, 'steel', 0, right)
+            add(drum, px, 2.36, -0.181, 0.122, 0.011, 0.122, 0xf9e2b2, 'grain', 0, right)
+            box(px, 2.36, -0.189, 0.154, 0.019, 0.008, coal, 'grain', 0, 0, -1.31 + i)
+          }
+          box(0, 0.04, 0.019, 1.49, 0.084, 0.38, color, 'steel')
+        })
       // Scuffed concrete pads and fluorescent strips under the service rigs.
       for (const z of [7.76, 12.9]) {
         box(10, 0.004, z, 5.19, 0.008, 0.039, amber, 'grain')

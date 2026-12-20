@@ -4,6 +4,8 @@ import { strikeTick, swingTicks } from './duel.js'
 
 const v = () => new T.Vector3()
 const q = () => new T.Quaternion()
+const tau = 2 * Math.PI
+const identity = q()
 const impact = strikeTick / swingTicks
 const bind = new T.Quaternion().setFromEuler(new T.Euler(1.32, 0, Math.PI))
 const root = v().set(0.01, -0.42, 0.23)
@@ -174,13 +176,30 @@ function separatePair(p, offset, drop) {
   p.y -= drop * (1 - smooth(offset, 0.8, 1))
 }
 
+// An interrupted inspection can still be turning the hand as the new
+// cut comes up. Slerping those two moving targets across a half turn
+// changes direction abruptly. Add the cut relative to the resting grip.
+function turnPair(hand, goal, rest, t, weight, delta) {
+  if (t >= 0.304) return hand.slerp(goal, weight)
+  // Let the previous catch settle before fading its last few degrees.
+  hand.slerp(rest, smooth(t, 0.222, 0.304))
+  delta
+    .copy(rest)
+    .invert()
+    .multiply(goal)
+    .slerp(identity, 1 - weight)
+  return hand.multiply(delta)
+}
+
 // Mirror one cut between the hands. The opposing arm only turns the
 // knuckles outward, keeping the tip clear of the descending blade.
 function shearCut(item, guard) {
   const contact = v().set(0, 0.026, 3.14)
   const tip = v().set(0, 0.5, 4.93)
   for (const pt of [contact, tip]) pt.multiply(item.scale).applyQuaternion(bind)
-  const angle = [1.13, 0.12, -1.07]
+  // Roll up over the cuff, keeping the leading edge in view on both
+  // sides of the cut instead of hiding it behind the forearm.
+  const angle = [1.13, 0.12, tau - 1.07]
   const point = contact.clone().applyEuler(new T.Euler(...angle, 'YXZ'))
   const rest = [1.25, -1.61, -5.59, 0.56, 0.36, 2.07]
   const keys = guard
@@ -194,19 +213,20 @@ function shearCut(item, guard) {
       ]
     : [
         [0, ...rest],
-        [0.124, 2.26, -0.06, -5.75, 0.74, 0.4, 1.28],
-        [0.248, 3.48, 2.17, -5.91, 0.93, 0.39, 0.32],
-        [0.333, 3.56, 2.29, -5.99, 1.07, 0.27, -0.37],
+        [0.124, 2.26, -0.06, -5.75, 1.02, 0.13, 3.32],
+        [0.248, 3.48, 2.17, -5.91, 1.25, 0.24, 4.12],
+        [0.333, 3.56, 2.29, -5.99, 1.23, 0.24, 4.53],
         [impact, -point.x, -point.y, -5.77, ...angle],
-        [0.594, 0.78, -0.54, -5.73, 1.23, 0.12, -1.56],
-        [0.688, 0.58, -0.89, -5.83, 1.31, 0.13, -1.68],
-        [0.749, 1.52, -0.79, -6.21, 1.21, 0.29, -1.01],
-        [0.82, 2.26, -1.15, -6.06, 1.25, 0.26, -0.08],
-        [0.961, 2.66, -1.38, -5.53, 1.17, 0.21, 1.55],
+        [0.594, 0.78, -0.54, -5.73, 1.23, 0.12, tau - 1.56],
+        [0.688, 0.58, -0.89, -5.83, 1.31, 0.13, tau - 1.68],
+        [0.749, 1.52, -0.79, -6.21, 0.93, 0.11, 4.34],
+        [0.82, 2.26, -1.15, -6.06, 0.59, 0.05, 3.76],
+        [0.961, 2.66, -1.38, -5.53, 0.59, 0.03, 2.88],
         [1.164, 1.44, -1.37, -5.38, 0.82, 0.34, 2.14],
         [1.531, ...rest],
       ]
-  return { sample: curve(keys), contact, tip, tint: 0xff513e, guard, paired: true }
+  const restTurn = q().setFromEuler(new T.Euler(...rest.slice(3), 'YXZ'))
+  return { sample: curve(keys), contact, tip, tint: 0xff513e, guard, paired: true, restTurn }
 }
 
 export function slashes(group) {
@@ -230,7 +250,7 @@ export function slashes(group) {
     ready.copy(group.quaternion)
     // Keep the instant of contact at the centre in a portrait window.
     const narrow = Math.max(0.11, offset)
-    const warp = (p, turn) => {
+    const warp = (p, turn, time) => {
       if (narrow < 1) {
         // Roll about the contact line to relax the wrist and show
         // the crescent face as the camera fits the axe in portrait.
@@ -239,8 +259,10 @@ export function slashes(group) {
           turn.multiply(wrist.setFromAxisAngle(point.copy(path.contact).normalize(), roll))
         }
         if (path.paired) {
-          // Keep the guarding blade close enough to read above the cuff.
+          // Hold the guard above the cuff and bring the returning hand
+          // in a little sooner so the phone framing doesn't push it back.
           if (path.guard) p.x *= 0.44 + 0.56 * smooth(narrow, 0.27, 0.68)
+          else p.x *= 1 - 0.54 * (1 - smooth(narrow, 0.26, 0.71)) * smooth(time, 0.697, 0.939)
           separatePair(p, narrow, path.guard ? 1.75 : 0)
         } else {
           point.copy(path.contact).applyQuaternion(turn)
@@ -254,7 +276,7 @@ export function slashes(group) {
     // alone can flip the tip down behind the sleeve on a different blade.
     function aim(time) {
       path.sample(time, position, angle)
-      warp(position, angle)
+      warp(position, angle, time)
       if (ring || !reverse || time <= 0.676) return
       path.sample(0.676, point, angle)
       const lift = smooth(time, 0.676, 1.265)
@@ -271,7 +293,8 @@ export function slashes(group) {
     }
     aim(t)
     group.position.lerp(position, weight)
-    group.quaternion.slerp(angle, weight)
+    if (path.paired) turnPair(group.quaternion, angle, path.restTurn, t, weight, wrist)
+    else group.quaternion.slerp(angle, weight)
     relax(group, t, weight)
     if (path.guard) return
     const sword = item.name === 'Sabre'
@@ -452,7 +475,7 @@ function tidePath(forward) {
   const home = forward
     ? [1.88, -1.58, -5.47, 0.52, 0.18, 1.12]
     : [0.78, -1.48, -5.27, 0.58, 0.13, 2.07]
-  const grip = forward ? [0.65, 0.31, 1.68] : [0.89, 0.29, -1.09]
+  const grip = forward ? [0.65, 0.31, 1.68] : [0.89, 0.29, tau - 1.09]
   const hit = contact.clone().applyEuler(new T.Euler(...grip, 'YXZ'))
   const cut = curve(
     forward
@@ -472,15 +495,15 @@ function tidePath(forward) {
         ]
       : [
           [0, ...home],
-          [0.122, 1.77, -0.23, -5.5, 0.68, 0.29, 1.43],
-          [0.235, 3.21, 1.67, -5.71, 0.85, 0.32, 0.52],
-          [0.315, 3.39, 2.11, -5.88, 0.96, 0.29, -0.16],
+          [0.122, 1.77, -0.23, -5.5, 0.95, 0.12, 3.36],
+          [0.235, 3.21, 1.67, -5.71, 1.09, 0.24, 4.13],
+          [0.315, 3.39, 2.11, -5.88, 1.16, 0.19, 4.45],
           [impact, -hit.x, -hit.y, -5.77, ...grip],
-          [0.592, 0.97, -0.23, -5.92, 0.87, 0.28, -1.35],
-          [0.697, 0.67, -0.73, -6.21, 0.81, 0.24, -1.47],
-          [0.779, 0.89, -0.93, -6.23, 0.87, 0.25, -1.12],
-          [0.879, 1.68, -1.21, -6.13, 0.94, 0.31, 0.25],
-          [1.009, 1.82, -1.43, -5.63, 0.74, 0.34, 1.77],
+          [0.592, 0.97, -0.23, -5.92, 0.87, 0.28, tau - 1.35],
+          [0.697, 0.67, -0.73, -6.21, 0.81, 0.24, tau - 1.47],
+          [0.779, 0.89, -0.93, -6.23, 0.87, 0.25, 4.24],
+          [0.879, 1.68, -1.21, -6.13, 0.94, 0.31, 3.32],
+          [1.009, 1.82, -1.43, -5.63, 0.74, 0.34, 2.51],
           [1.159, 0.93, -1.39, -5.33, 0.61, 0.21, 2.13],
           [1.314, ...home],
           [1.531, ...home],
@@ -507,12 +530,13 @@ function tidePath(forward) {
           [1.531, ...home],
         ],
   )
-  return { tip, cut, brace }
+  const restTurn = q().setFromEuler(new T.Euler(...home.slice(3), 'YXZ'))
+  return { tip, cut, brace, restTurn }
 }
 
 export function tideCuts(group, forward) {
   const slash = cutTrail(group)
-  const { tip, cut, brace } = tidePath(forward)
+  const { tip, cut, brace, restTurn } = tidePath(forward)
   const edge = v(),
     end = v(),
     normal = v(),
@@ -522,6 +546,8 @@ export function tideCuts(group, forward) {
   function sample(time, active, offset) {
     const path = active ? cut : brace
     path(time, p, turn)
+    // Leave headroom at the far clip plane on tall phones.
+    if (!forward && !active) p.x *= 0.49 + 0.51 * smooth(offset, 0.172, 0.321)
     // The forward grip already braces outside the cut. The reverse
     // grip needs to duck under the opposite tip on the second swing.
     separatePair(p, offset, !active && !forward ? 2 : 0)
@@ -531,7 +557,7 @@ export function tideCuts(group, forward) {
     sample(time, active, offset)
     p.x /= offset
     group.position.lerp(p, weight)
-    group.quaternion.slerp(turn, weight)
+    turnPair(group.quaternion, turn, restTurn, time, weight, inverse)
   }
   function swing(offset, t, focus, active, prior) {
     slash.hide()

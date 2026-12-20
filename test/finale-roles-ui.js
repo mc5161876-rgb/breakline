@@ -54,11 +54,13 @@ async function player(link, seat, phone) {
         const subjects = this.children.filter((o) => o.visible && o.getObjectByName('Pelvis'))
         const actor = subjects[0]
         const body = actor?.getObjectByName('Harbor') ?? actor?.getObjectByName('Flint')
+        const face = actor?.getObjectByName('Clown face')
         window.podium = {
           count: subjects.length,
           role: body?.userData.role,
           sex: body?.userData.sex,
           markings: body?.userData.markings,
+          sameFace: !!face?.visible && face.material === body?.material,
           champion: body?.material.name === 'Flint | Champion',
           armed: !!actor?.getObjectByName('RivalLooks'),
         }
@@ -111,6 +113,7 @@ async function check(p, side, name, expected, label, shot) {
   assert.equal(actor.role, expected?.role)
   assert.equal(actor.sex, expected?.sex)
   assert.equal(actor.markings, expected?.markings)
+  assert.equal(actor.sameFace, side === 'loser' && !!expected?.role)
   assert.equal(actor.champion, expected === 'bot')
   if (capture) {
     await p.waitForTimeout(side === 'winner' ? 475 : 660)
@@ -168,7 +171,7 @@ try {
           p,
           side,
           names[0] + (side === 'winner' ? ' · 4' : ' · 1'),
-          side === 'winner' ? costumes[3] : undefined,
+          side === 'winner' ? costumes[3] : costumes[0],
           i ? 'Match won' : 'Match lost',
           'bravo-' + i,
         ),
@@ -195,7 +198,7 @@ try {
   )
   await guest.keyboard.press('Escape')
   await menu(guest)
-  await check(host, 'loser', names[3] + ' · 4', undefined, 'Match won', 'alpha-0')
+  await check(host, 'loser', names[3] + ' · 4', costumes[3], 'Match won', 'alpha-0')
   await menu(host)
   console.log(
     '2v2, winner and runner-up on both teams, duplicated names, phone, desktop, interrupted emote and open picker passed.',
@@ -216,7 +219,7 @@ try {
   await start([solo])
   score(0, 1)
   await check(solo, 'winner', 'God Bot', 'bot', 'God Bot wins', 'champion')
-  await check(solo, 'loser', names[0], undefined, 'God Bot wins', 'champion')
+  await check(solo, 'loser', names[0], costumes[0], 'God Bot wins', 'champion')
   await solo.tap('#match-finale button')
   await menu(solo)
   assert(await solo.isVisible('#record'))

@@ -4,6 +4,8 @@ import { ridgelineScenery } from './land-ridgeline.js'
 import { vaultScenery } from './land-vault.js'
 import { hollowScenery } from './land-hollow.js'
 import { blackoutScenery } from './land-blackout.js'
+import { exchangers } from './land-exchangers.js'
+import { cableWorks } from './land-cable.js'
 import { flareScenery } from './land-flare.js'
 import { canopyScenery } from './land-canopy.js'
 import { summitScenery } from './land-summit.js'
@@ -306,6 +308,8 @@ export function buildLandscape(scene, map, pilot, sun, hemi, keep) {
   else if (map.id === 'blackout') blackoutScenery(k, base, scene)
   else worksScenery(k, base, pilot, scene)
   perimeter(k, map)
+  const fans = map.id === 'flare' && exchangers(k, map)
+  const trolleys = map.cables && cableWorks(k, map.cables)
   renderStructures(k, map)
   k.finish()
   if (standard) decking(scene, map, keep)
@@ -329,6 +333,7 @@ export function buildLandscape(scene, map, pilot, sun, hemi, keep) {
   }
   function release() {
     freeVolume()
+    trolleys?.dispose()
     // Window pairs and lamp clusters can share geometry and materials.
     const resources = new Set()
     for (const { geometry, material } of owned) {
@@ -338,8 +343,10 @@ export function buildLandscape(scene, map, pilot, sun, hemi, keep) {
     }
     for (const resource of resources) resource.dispose()
   }
-  dispose.update = (now) => {
+  dispose.update = (now, pov, others) => {
+    trolleys?.update(pov, others)
     clock.value = reduced?.matches ? 0 : now * 0.001
+    if (fans) fans(clock.value)
     living(clock.value)
     lamps?.update(clock.value)
   }

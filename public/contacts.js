@@ -117,6 +117,23 @@ export function movementSounds(play) {
       }
       play(name, options)
     }
+    if (p.ride) {
+      const ride = p.ride
+      const begin = !prev.ride || prev.ride.id !== ride.id
+      if (begin) emit('latch', { material: 'metal' })
+      if (begin || Math.floor(ride.tick / 9) > Math.floor(prev.ride.tick / 9)) {
+        const speed = Math.min(1, Math.hypot(p.vx, p.vz) / 9.5)
+        emit('pulley', { material: 'metal', rate: 0.72 + 0.38 * speed, gain: 0.64 + 0.36 * speed })
+      }
+      return
+    }
+    if (prev.ride) {
+      emit(p.on ? 'brake' : 'latch', {
+        material: 'metal',
+        gain: p.on ? 0.95 : 0.58,
+        rate: p.on ? 1 : 1.18,
+      })
+    }
     if (p.climbing || prev.climbing) {
       if (p.climbing && (!prev.climbing || Math.floor(p.y / 0.6) !== Math.floor(prev.y / 0.6)))
         emit('step', { material: 'metal', support: 'rail', speed: 3.8, rate: 1.1 })

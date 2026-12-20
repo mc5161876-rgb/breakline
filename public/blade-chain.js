@@ -20,6 +20,7 @@ export function tether(scale = 1, guides) {
   chain.instanceMatrix.setUsage(T.DynamicDrawUsage)
   chain.frustumCulled = false
   const points = Array.from({ length: samples + 1 }, vector)
+  const relaxed = guides?.span ? Array.from({ length: samples + 1 }, vector) : null
   const distances = new Float32Array(samples + 1)
   const axis = vector().set(1, 0, 0),
     direction = vector(),
@@ -74,9 +75,24 @@ export function tether(scale = 1, guides) {
     // Bend the two ends after solving the sag, then space links along
     // the corrected arc. Feeding the bend into the solver makes it snap.
     if (guides) {
-      for (let i = 1; i < 29; i++) {
+      for (let i = 1; i < (guides.span ?? 29); i++) {
         guides.right.clear(points[i], a, i)
         guides.left.clear(points[samples - i], b, i)
+      }
+      // Round the route around both wrists without moving either end.
+      // Filter within this frame so a replay seek gives the same shape.
+      if (relaxed) {
+        for (let radius = 7; radius > 0; radius -= 2) {
+          for (let i = 1; i < samples; i++) {
+            const k = Math.min(radius, i, samples - i)
+            relaxed[i]
+              .copy(points[i - k])
+              .add(points[i + k])
+              .multiplyScalar(0.25)
+              .addScaledVector(points[i], 0.5)
+          }
+          for (let i = 1; i < samples; i++) points[i].copy(relaxed[i])
+        }
       }
       distance = 0
       for (let i = 1; i <= samples; i++) {
@@ -113,6 +129,33 @@ export function knot(item, holder, out) {
     .add(holder.position)
 }
 
+// Both tips can pass in front of the opposite glove. Bow any links
+// that approach a handle or cutting edge away from the actor's chest.
+function carriedEnd() {
+  const axis = vector(),
+    outward = vector(),
+    delta = vector()
+  const ease = T.MathUtils.smoothstep
+  function place(eye, grip) {
+    axis.subVectors(grip, eye).normalize()
+    outward.set(0, 0.17, -1).projectOnPlane(axis).normalize()
+  }
+  function clear(point, eye, i) {
+    delta.subVectors(point, eye)
+    const along = axis.dot(delta)
+    if (along <= 0 || along >= 0.516) return
+    const radius2 = delta.lengthSq() - along * along
+    const amount =
+      ease(along, 0, 0.049) *
+      (1 - ease(along, 0.405, 0.516)) *
+      (1 - ease(radius2, 0.079 ** 2, 0.248 ** 2)) *
+      (1 - ease(i, 43, 66))
+    const shift = 0.123 - delta.dot(outward)
+    if (shift > 0) point.addScaledVector(outward, amount * shift)
+  }
+  return { place, clear }
+}
+
 // The avatar's support wrist now holds the matching blade. Clone only that
 // attachment. The original forearm, outfit and damage rig remain intact.
 export function worldPair(body, right, socket) {
@@ -128,11 +171,27 @@ export function worldPair(body, right, socket) {
   other.visible = true
   carrier.add(other)
   forearm.add(carrier)
-  const { chain, hang } = paired ? tether(0.095) : {}
+  // Match the exported palm cavities, keeping the ring outside each
+  // glove. Only the chained pair uses a forward grip in the left hand.
+  if (paired) {
+    other.position.set(-0.105, -0.3115, -1.7163)
+    other.rotation.set(Math.PI, 0, 0)
+    right.position.set(0.18, -0.3, 0.486)
+    right.rotation.set(1.51, 0, Math.PI)
+  } else {
+    other.position.set(0, -0.29, -2.866)
+    other.rotation.set(-0.177, 0, 0)
+  }
+  const guides = paired && { right: carriedEnd(), left: carriedEnd(), span: 66, blend: 0.29 }
+  const head = vector()
+  const { chain, hang } = paired ? tether(0.095, guides) : {}
   if (chain) body.add(chain)
   const a = vector(),
     b = vector()
-  const anchor = (object, out) => body.worldToLocal(object.localToWorld(out.set(0, 0, -0.299)))
+  function anchor(object, out, guide) {
+    body.worldToLocal(object.localToWorld(out.set(0, 0, -0.299)))
+    guide.place(out, body.worldToLocal(object.localToWorld(head.set(0, 0, 1))))
+  }
   const landing = vector().set(0.32, 0, -0.65)
   const resting = new T.Quaternion().setFromEuler(new T.Euler(0, -0.76, -Math.PI / 2, 'YXZ'))
   let drop
@@ -169,21 +228,17 @@ export function worldPair(body, right, socket) {
         .copy(drop.turn)
         .slerp(resting, T.MathUtils.smoothstep(drop.time, 0.055, 0.54))
     }
-    // The exported support palm closes around local Z at -2.3, unlike
-    // the firing glove's upright grip. Feed the wrap through that axis.
-    other.position.set(0, -0.29, -2.866)
-    other.rotation.set(-0.177, 0, 0)
     if (!paired) return
-    right.position.set(0, -0.586, 0.28)
-    right.rotation.set(1.32, 0, Math.PI)
+    anchor(right, a, guides.right)
+    anchor(other, b, guides.left)
     const curl = T.MathUtils.smoothstep(t, 0.092, 0.287) - T.MathUtils.smoothstep(t, 0.82, 1)
     hang(
-      anchor(right, a),
-      anchor(other, b),
+      a,
+      b,
       Math.sin(Math.PI * t),
-      0.34 * Math.sin(2 * Math.PI * t),
+      -0.44 * Math.sin(2 * Math.PI * t),
       null,
-      curl * (reverse ? -1 : 1),
+      curl * (reverse ? -0.07 : 0.07),
       0,
       death ? death.floor - body.position.y + 0.009 : -Infinity,
     )

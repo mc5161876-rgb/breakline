@@ -97,6 +97,30 @@ export function buildPlan(canvas, map, stop) {
     ctx.stroke()
   }
   ctx.setLineDash([])
+  // Cables are one-way. A double arrow distinguishes them from both
+  // the ladder H and the dashed outlines of breakable windows.
+  for (const { start, end, span, yaw } of map.cables ?? []) {
+    if (stop && foot < end.y - 0.1) continue
+    ctx.save()
+    ctx.translate(start.x, start.z)
+    ctx.rotate(-yaw)
+    ctx.lineJoin = 'round'
+    ctx.beginPath()
+    ctx.moveTo(0, 0)
+    ctx.lineTo(0, -span)
+    for (const t of [0.62, 0.76]) {
+      ctx.moveTo(-8 / scale, -span * t + 7 / scale)
+      ctx.lineTo(0, -span * t)
+      ctx.lineTo(8 / scale, -span * t + 7 / scale)
+    }
+    ctx.strokeStyle = '#081721'
+    ctx.lineWidth = 8 / scale
+    ctx.stroke()
+    ctx.strokeStyle = '#ffeab0'
+    ctx.lineWidth = 3.5 / scale
+    ctx.stroke()
+    ctx.restore()
+  }
   for (const l of map.ladders ?? []) {
     if (stop && (l.bottom > foot + 0.21 || l.top < foot - 0.21)) continue
     ctx.save()

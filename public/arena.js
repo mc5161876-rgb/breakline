@@ -1,3 +1,4 @@
+import { chooseCable, traverse } from './zipline.js'
 import { collisionCells, sightTree } from './collision-cells.js'
 import { hitRock, rockSupport } from './outcrop.js'
 import { ridgeHeight, ridgeTrace } from './ridgeline.js'
@@ -132,7 +133,21 @@ export function ladderAt(p, reach = 0.69) {
     if (p.y < l.bottom - 0.02 || p.y >= l.top) continue
     const across = (p.x - l.x) * l.dz - (p.z - l.z) * l.dx
     const gap = (l.x - p.x) * l.dx + (l.z - p.z) * l.dz
-    if (Math.abs(across) <= 0.46 && gap >= 0.22 && gap <= reach && -l.dx * sin - l.dz * cos > 0.73)
+    const facing = -l.dx * sin - l.dz * cos
+    if (!(Math.abs(across) <= 0.46 && gap >= 0 && gap <= reach && facing > 0.73)) continue
+    if (gap >= 0.22 || p.climbing) return l
+
+    // No wall stops the last stride at a freestanding ladder. A straight
+    // approach can still catch the first rung until the feet pass it.
+    // Sideways momentum, backing away and airborne dodges stay free.
+    if (
+      p.on &&
+      Math.abs(p.y - l.bottom) < 0.03 &&
+      Math.abs(across) < 0.3 &&
+      facing > 0.94 &&
+      p.vx * l.dx + p.vz * l.dz >= 0 &&
+      Math.abs(p.vx * l.dz - p.vz * l.dx) < 1
+    )
       return l
   }
 }
@@ -194,11 +209,32 @@ function onStep(arena, x, z, y) {
   return false
 }
 
+export function cableAt(p) {
+  return chooseCable(p, maps[p.map]?.cables)
+}
+
 export function move(p, k, speed = 5.6, health) {
   const wasOn = p.on
   const a = +!!(k & 8) - !!(k & 4),
     f = +!!(k & 1) - !!(k & 2)
   const arena = maps[p.map ?? 'spillway']
+  if (arena.cables) {
+    if (p.hookHeld) {
+      if (!(k & 16)) delete p.hookHeld
+      else k &= ~16
+    }
+    if (p.ride || (k & 16 && p.on)) {
+      const riding = !!p.ride
+      if (traverse(p, arena.cables, k, dt, floor, health)) {
+        if (p.on && k & 16) p.hookHeld = true
+        return
+      }
+      if (riding && k & 16) {
+        p.hookHeld = true
+        k &= ~16
+      }
+    }
+  }
   const swimming = arena.sea && p.y < arena.sea.level
   if (swimming) speed = Math.min(3.05, speed * 0.56)
   const v = speed / Math.max(1, Math.hypot(a, f)),

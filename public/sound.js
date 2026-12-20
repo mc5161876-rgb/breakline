@@ -73,7 +73,30 @@ function render(context, name, style, suppressed, variation) {
     tone(at + 0.005, 0.105, 0.027 * gain, pitch * 1.86)
   }
 
-  if (name === 'splash') {
+  if (name === 'latch') {
+    click(0, 1130, 0.42)
+    click(0.046, 670, 0.62)
+    tone(0.05, 0.197, 0.036, 349, 279)
+    noise(0.046, 0.212, 0.17, 240, 1800)
+  } else if (name === 'pulley') {
+    // Overlapping delrin wheel rolls. Speed scales the rolling texture,
+    // independently of the shorter taps at the crimps in the cable.
+    noise(0, 0.435, 0.217, 120, 950, 0.082)
+    noise(0.015, 0.403, 0.076, 572, 3180, 0.087)
+    layer(0.008, 0.382, 0.018, 0.09, (t) =>
+      Math.sin(2 * Math.PI * 431 * t + 0.42 * Math.sin(88 * t)),
+    )
+    for (let i = 0; i < 8; i++) {
+      const at = 0.007 + 0.023 * i
+      noise(at, 0.067, 0.046, 341, 1620, 0.007)
+      tone(at, 0.043, 0.006, 643, 514)
+    }
+  } else if (name === 'brake') {
+    noise(0, 0.238, 0.25, 150, 1304, 0.014)
+    tone(0.007, 0.21, 0.069, 285, 98)
+    click(0.059, 580, 0.53)
+    click(0.089, 871, 0.24)
+  } else if (name === 'splash') {
     // Low entry slap, an outward sheet of spray, then a few air bubbles
     // rising in pitch. Leave the long surf bed to the ambience mixer.
     noise(0, 0.194, 0.81, 93, 1110, 0.007)

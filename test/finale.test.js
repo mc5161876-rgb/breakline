@@ -38,6 +38,8 @@ test('finale belongs to decided matches only and names the same two people to ea
     b = matchCast(last, before, 1)
   assert.equal(a.label, 'Match won')
   assert.equal(b.label, 'Match lost')
+  assert.equal(a.tally, '3  –  1   /   4 rounds')
+  assert.equal(b.tally, '1  –  3   /   4 rounds')
   assert.deepEqual(a.winner, b.winner)
   assert.deepEqual(a.loser, b.loser)
   assert.equal(a.winner.name, 'Comet')
@@ -47,7 +49,44 @@ test('finale belongs to decided matches only and names the same two people to ea
   assert.equal(bot.winner.bot, true)
   assert.equal(bot.winner.name, 'God Bot')
   assert.equal(bot.label, 'God Bot wins')
+  assert.equal(bot.tally, 'God Bot challenge')
   assert.equal(matchCast({ ...last, challenge: {} }, before, 0).label, 'Bot defeated')
+})
+
+test('both squads see their own score first for eliminations, bot matches and flag captures', () => {
+  const players = Array.from({ length: 8 }, () => ({ hp: 100 }))
+  for (const winner of [0, 1]) {
+    const carrier = winner + 6
+    for (const extra of [{}, { botMatch: {} }, { mode: 'flag', flag: { carrier } }]) {
+      const match = {
+        ...last,
+        ...extra,
+        winner,
+        players,
+        teamSize: 4,
+        scores: winner ? [1, 3] : [3, 1],
+      }
+      for (let seat = 0; seat < 8; seat++) {
+        const cast = matchCast(match, match, seat)
+        const won = seat % 2 === winner
+        assert.equal(cast.label, won ? 'Match won' : 'Match lost')
+        assert.equal(cast.tally, (won ? '3  –  1' : '1  –  3') + '   /   4 rounds')
+        if (extra.flag) assert.equal(cast.winner.seat, carrier)
+        assert.match(cast.winner.squad, winner ? /^Bravo/ : /^Alpha/)
+        assert.match(cast.loser.squad, winner ? /^Alpha/ : /^Bravo/)
+      }
+      assert.equal(matchCast(match, match).tally, '3  –  1   /   4 rounds')
+      // Following a surviving teammate still uses the eliminated player's
+      // side. An absent seat leaves the non-player presentation alone.
+      const viewer = 1 - winner
+      const connected = players.map(() => true)
+      const fallen = { ...match, online: connected, players: players.slice() }
+      fallen.players[viewer] = { hp: 0 }
+      assert.equal(matchCast(fallen, match, viewer).tally, '1  –  3   /   4 rounds')
+      connected[viewer] = false
+      assert.equal(matchCast(fallen, match, viewer).tally, '3  –  1   /   4 rounds')
+    }
+  }
 })
 
 test('final kill and flag carrier take precedence over team order and earlier eliminations', () => {
@@ -87,7 +126,23 @@ test('the last player turned is the runner-up, even if their team changed on the
   }
   assert.deepEqual(finalists(win, old), { winner: 2, loser: 1 })
   assert.deepEqual(finalists(old, old), { winner: 1, loser: 2 })
-  assert.equal(matchCast(win, old, 1).label, 'Infected win')
+  for (const seat of [0, 1, 2]) {
+    const infected = matchCast(win, old, seat)
+    assert.equal(infected.label, 'Infected win')
+    assert.equal(infected.tally, 'Everyone turned')
+    assert.equal(infected.loser.squad, null)
+    assert.equal(matchCast(old, old, seat).label, 'Survivors win')
+    assert.equal(matchCast(old, old, seat).tally, '1 of 3 survived')
+  }
+  assert.equal(matchCast(win, old).tally, 'Infected')
+  const pair = { ...old, players: [{ hp: 100, infected: false }, ...old.players.slice(1)] }
+  assert.equal(matchCast(pair, pair, 2).tally, '2 of 3 survived')
+  const finish = { ...win, players: [win.players[1], ...win.players.slice(1)] }
+  const final = matchCast(finish, pair, 0)
+  assert.equal(final.tally, 'Everyone turned')
+  assert.equal(final.winner.seat, 2)
+  assert.notEqual(final.winner.seat, final.loser.seat)
+  assert.equal(matchCast({ ...win, online: [true, false, true] }, old, 1).tally, 'Infected')
 })
 
 test('the camera holds the winner first then the clown, with two and only two synchronized squeezes', () => {

@@ -23,8 +23,8 @@ for (const [rig, file] of ['rival', 'flint'].entries()) {
     const gloves = body.getObjectByName('Gloves')
     const nose = body.getObjectByName('Rubber nose')
     const p = new T.Vector3()
-    function touch(t) {
-      animate(t)
+    function touch(t, compact = 0) {
+      animate(t, false, compact)
       body.updateMatrixWorld(true)
       // Measure deformed glove vertices against the changing ellipsoid.
       const relative = nose.matrixWorld.clone().invert().multiply(gloves.matrixWorld)
@@ -41,8 +41,10 @@ for (const [rig, file] of ['rival', 'flint'].entries()) {
       assert(touch(cue) < 1.1)
       const pressed = touch(cue + 0.02)
       assert(pressed < 1 && pressed > 0.65)
+      assert(Math.abs(touch(cue + 0.02, 1) - pressed) < 1e-8, 'phone framing changed nose contact')
       assert(nose.scale.y > nose.scale.x * 1.6)
       assert(touch(cue + 0.16) > 2)
+      assert(touch(cue + 0.16, 1) > 2)
     }
     assert(touch(2.2) > 3)
     assert.equal(nose.scale.y, nose.scale.x)
