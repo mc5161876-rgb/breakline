@@ -1,6 +1,6 @@
 import { Drill } from './drills.js'
 import { rangeArt } from './range-art.js'
-import { spasCycleTicks } from './duel.js'
+import { leverCycleTicks, spasCycleTicks } from './duel.js'
 import { direction, eye, dt as step } from './arena.js'
 import { keyboardCode, mouseCode } from './bindings.js'
 import { maps } from './maps.js'
@@ -391,8 +391,14 @@ export function training({
     const style = pose.appearance?.style ?? 'Delta'
     lastShot = now
     const hit = run.fire(direction(pose))
-    sound.play('shot', { style, wardrobe: pose.appearance?.wardrobe, suppressed: pose.appearance?.suppressed, local: true })
-    if (style === 'Spas' && mode !== 'switch') sound.play('cycle', { style }, sound.now() + 0.15)
+    sound.play('shot', {
+      style,
+      wardrobe: pose.appearance?.wardrobe,
+      suppressed: pose.appearance?.suppressed,
+      local: true,
+    })
+    if ((style === 'Spas' || style === 'Lever') && mode !== 'switch')
+      sound.play('cycle', { style }, sound.now() + 0.15)
     if (hit) {
       sound.play('hit')
       hitAt = now
@@ -509,9 +515,16 @@ export function training({
     }
     art.update(run.targets, run.elapsed, run.bursts)
     // Tracking and switching use the same sustained beam or cadence for every loadout.
-    if (pose.appearance?.style === 'Spas' && mode !== 'track' && mode !== 'switch')
-      pose.cycleProgress = Math.min(1, (now - lastShot) / (1000 * step * spasCycleTicks))
-    const kick = shotPulse(pose.appearance?.style, now - lastShot)
+    const style = pose.appearance?.style
+    pose.shot = lastShot >= 0 ? 1 : 0
+    pose.lastStyle = style
+    pose.shotAge = (now - lastShot) / (1000 * step)
+    if ((style === 'Spas' || style === 'Lever') && mode !== 'track' && mode !== 'switch')
+      pose.cycleProgress = Math.min(
+        1,
+        pose.shotAge / (style === 'Spas' ? spasCycleTicks : leverCycleTicks),
+      )
+    const kick = shotPulse(style, now - lastShot)
     scene.render(pose, null, now, kick * 0.6, null, false, { rangeScene: art.scene }, dt)
     ctx.clearRect(0, 0, innerWidth, innerHeight)
     prefs.draw(ctx, innerWidth, innerHeight, 0, 1)

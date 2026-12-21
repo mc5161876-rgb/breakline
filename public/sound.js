@@ -18,6 +18,8 @@ import { voiceFor, synthesize } from './sound-voices.js'
 
 // Fundamental, spring ring, rail texture and relative impact weight.
 const drawVoices = {
+  Lever: [627, 1940, 5020, 0.88],
+  Belt: [308, 1150, 2810, 1],
   Ember: [485, 1410, 4100, 0.92],
   Delta: [735, 1820, 5350, 0.78],
   Swift: [1040, 2150, 6430, 0.67],
@@ -31,7 +33,12 @@ const drawVoices = {
 }
 
 const spasHandling = (name, style) => style === 'Spas' && name === 'cycle'
-const canSuppress = (style) => style !== 'Spas' && style !== 'Deagle' && style !== 'Tempest'
+const canSuppress = (style) =>
+  style !== 'Lever' &&
+  style !== 'Belt' &&
+  style !== 'Spas' &&
+  style !== 'Deagle' &&
+  style !== 'Tempest'
 
 function render(context, name, style, suppressed, variation) {
   const rate = context.sampleRate
@@ -218,6 +225,11 @@ function render(context, name, style, suppressed, variation) {
     tone(0.025, 0.21, 0.076, 554)
     tone(0.081, 0.32, 0.087, 832)
     tone(0.087, 0.18, 0.025, 1664)
+  } else if (name === 'cycle' && style === 'Lever') {
+    click(0, 710, 0.55)
+    noise(0.011, 0.1, 0.19, 620, 3000, 0.018)
+    click(0.236, 540, 0.76)
+    click(0.252, 1420, 0.29)
   } else if (name === 'cycle') {
     click(0, 810, 0.65)
     noise(0.018, 0.29, 0.34, 400, 2600, 0.045)
@@ -567,6 +579,7 @@ export function createSound(offlineContext) {
     if (name === 'draw' && !Object.hasOwn(drawVoices, style)) return
     let key = name === 'draw' || magazine ? name + style : name,
       variation = 0
+    if (name === 'cycle' && style === 'Lever') key += style
     if ((name === 'noseHigh' || name === 'noseLow') && hasPasses()) key += '-foley'
     if (name === 'knife' || name === 'swing') {
       style = blades.find((b) => b.id === style)?.id ?? 'Knife'
@@ -605,7 +618,7 @@ export function createSound(offlineContext) {
     // Keep separate partial and empty takes, retaining just the current
     // room's duration for each. Don't cache a dry take over a loaded one.
     if (magazine) {
-      key += (empty ? '-empty' : '-partial') + (style === 'Spas' ? shell : '')
+      key += (empty ? '-empty' : '-partial') + (style === 'Spas' || style === 'Lever' ? shell : '')
       if (reloadLengths.get(key) !== reloadTotal) clips.delete(key)
       reloadLengths.set(key, reloadTotal)
       if (!hasReloadFoley()) key = 'reload-dry'

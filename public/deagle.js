@@ -442,9 +442,10 @@ export function pistolSupport(upper, lower, socket) {
   const pole = new T.Vector3(),
     axis = new T.Vector3()
   const turn = new T.Quaternion()
-  return (plate, heavy, amount) => {
+  return (plate, heavy, amount, contact) => {
     if (!amount || !plate) return
-    target.set(0, heavy ? -1.91 : -1.55, heavy ? 0.76 : 0.7)
+    if (contact) target.copy(contact)
+    else target.set(0, heavy ? -1.91 : -1.55, heavy ? 0.76 : 0.7)
     // Evaluate in torso space before this frame's world matrix update.
     for (let part = plate; part !== upper.parent; part = part.parent)
       target.multiply(part.scale).applyQuaternion(part.quaternion).add(part.position)

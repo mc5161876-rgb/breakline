@@ -2,6 +2,8 @@
 // dissipating texture have separate envelopes to keep fast runs intelligible.
 const palette = {
   // All frequencies in Hz, times in seconds. Energy is per isolated game cue.
+  Lever: { body: 142, edge: 3890, length: 0.49, grit: 0.98, energy: 0.074 },
+  Belt: { body: 104, edge: 2060, length: 0.294, grit: 0.91, energy: 0.06 },
   Swift: { body: 205, edge: 2750, length: 0.19, grit: 0.64, energy: 0.044 },
   Surge: { body: 165, edge: 3810, length: 0.242, grit: 0.93, energy: 0.054 },
   Spas: { body: 96, edge: 2520, length: 0.591, grit: 1, energy: 0.086 },
@@ -130,7 +132,14 @@ const insert = { body: 493, edge: 2860, length: 0.209, energy: 0.011 }
 
 export function synthesize(rate, style, soft = false, variation = 0, cue = 'shot') {
   style = voiceFor(style)
-  if (style === 'Deagle' || style === 'Spas' || style === 'Tempest') soft = false
+  if (
+    style === 'Lever' ||
+    style === 'Belt' ||
+    style === 'Deagle' ||
+    style === 'Spas' ||
+    style === 'Tempest'
+  )
+    soft = false
   let profile = palette[style]
   if (style === 'Spas' && cue === 'cycle') profile = pump
   if (style === 'Spas' && cue === 'reload') profile = insert
@@ -289,6 +298,18 @@ export function synthesize(rate, style, soft = false, variation = 0, cue = 'shot
         grain(0.007, 0.024, 6560, 0.96, 0.185)
         grain(tap + 0.014, 0.07, 1350, 5.1, 0.097)
         grain(tap + 0.017, 0.038, 3920, 2.1, 0.11)
+        break
+      case 'Lever':
+        grain(0.001, 0.038, 5460, 1.18, 0.25)
+        pulse(0.006, 0.123, 93, 148, 0.25)
+        grain(0.024, 0.135, 1370, 1.6, 0.14)
+        grain(0.081, 0.3, 920, 1.31, 0.093, 0.015)
+        break
+      case 'Belt':
+        pulse(0.004, 0.105, 76, 127, 0.231)
+        grain(0.003, 0.067, 343, 1.46, 0.17)
+        grain(0.032, 0.036, 3220, 3.1, 0.161)
+        grain(0.059, 0.034, 1680, 2.7, 0.108)
         break
       case 'Ember':
         grain(0.002, 0.091, 531, 1.77, 0.165)

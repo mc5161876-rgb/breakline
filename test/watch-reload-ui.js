@@ -6,6 +6,7 @@ import {
   reloadTicks,
   shotTicks,
   spasShellTicks,
+  leverRoundTicks,
   tempestCapacity,
 } from '../public/duel.js'
 const { url, tab, done } = await setup()
@@ -51,7 +52,8 @@ try {
     await page.waitForSelector(reload)
     const max = Number(await page.getAttribute('#watch-seek', 'max'))
     const total = reloadTicks(duelDefaults, id)
-    const start = max + 1 - 14 - total * (id === 'Spas' ? 3 : 1)
+    const extra = id === 'Spas' ? 2 * spasShellTicks : id === 'Lever' ? 2 * leverRoundTicks : 0
+    const start = max + 1 - 14 - total - extra
     const frame = await seek(start + Math.round(total * 0.4))
     assert.deepEqual(frame.active, [id])
     if (id === 'Spas') {
@@ -86,7 +88,7 @@ try {
     assert(await page.isHidden('#watch-use'))
   }
   await page.click('#watch-close')
-  await page.waitForSelector('#menu:visible')
+  await page.waitForSelector('#play-hub:visible')
   for (const [label, key] of [
     ['MPX', 'Swift'],
     ['Glock', 'Cove'],
@@ -108,7 +110,7 @@ try {
     }
   }
   assert.equal(connections, 0)
-  console.log('Ten reloads, paired cadence, three shells, paused links and kit isolation passed')
+  console.log('All reloads, paired cadence, three shells, paused links and kit isolation passed')
 } finally {
   await done()
 }

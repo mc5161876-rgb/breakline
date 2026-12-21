@@ -26,6 +26,7 @@ try {
           mag: part('Mag')?.position.y,
           pump: part('Pump')?.position.z,
           shell: part('Shell')?.visible,
+          round: part('Mag')?.visible,
           flash: props.parent.children.some((o) => o.isSprite && o.visible),
           tick: +document.querySelector('#watch-seek').value,
         }
@@ -97,6 +98,7 @@ try {
     const loading = await action('Reload')
     assert(!loading.flash)
     if (gun === 'Spas') assert(loading.shell)
+    else if (gun === 'Lever') assert(loading.round)
     else assert(loading.mag < -0.8, gun + ' magazine not removed')
     assert.deepEqual((await seek(shot.tick)).pose, shot.pose, gun + ' reverse seek')
     assert.deepEqual(await seek(loading.tick), loading, gun + ' reload seek')
@@ -169,7 +171,7 @@ try {
   assert((await clips()).at(-1).stopped, 'Returning to the Locker left an inspection running')
   assert.equal(await page.inputValue('#locker-gun'), 'Surge')
   assert.equal(sockets, 0, 'Preview opened a room')
-  console.log('All eight guns passed preview firing, reload, scrub, audio and compact controls')
+  console.log('All player guns passed preview firing, reload, scrub, audio and compact controls')
 } finally {
   await done()
 }

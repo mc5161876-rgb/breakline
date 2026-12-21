@@ -8,6 +8,7 @@ const carry = new T.Quaternion()
 // entries set the palm, the next three align it to the plate, and the last
 // closes the fingertips onto the flanks of that model.
 const heels = {
+  Belt: [0, -1.64, -0.91, 0, 0, 0, 0.15],
   Ember: [0.008, -2.08, -1.378, 0.71, -0.039, 0, 0.317],
   Delta: [0.011, -1.709, -0.703, 0.113, 0.076, 0.014, 0.451],
   Swift: [0.013, -2.125, -1.387, 0.406, 0.002, -0.026, 0.343],

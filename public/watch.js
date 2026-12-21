@@ -16,6 +16,10 @@ import {
   cycleTicks,
   spasCycleTicks,
   spasCapacity,
+  leverCapacity,
+  leverCycleTicks,
+  leverRoundTicks,
+  beltCapacity,
   tempestCapacity,
   duelDefaults,
   finishFraction,
@@ -98,7 +102,7 @@ function movement(map, pov, blade) {
 // One tap for burst and pump/bolt weapons, a few deliberate handgun
 // shots and one short automatic burst. Leave time for recoil to settle.
 function shotLimit(style) {
-  if (isSniper(style) || style === 'Spas') return 1
+  if (isSniper(style) || style === 'Spas' || style === 'Lever') return 1
   if (style === 'Surge') return burstSize
   if (style === 'Deagle') return 3
   return style === 'Cove' ? 3 : 6
@@ -121,11 +125,39 @@ const rounds = new Map(
     ]
   }),
 )
-const shells = 3
-const shellCount = (empty) => (empty ? spasCapacity : shells)
-const reloadLength = (style, empty) =>
-  reloadTicks(config, style, empty) +
-  (style === 'Spas' ? (shellCount(empty) - 1) * reloadTicks(config, style) : 0)
+// Keep seeking, sound and the repeat boundary on the same clock. The
+// Lever's first round takes longer, and an empty SPAS ends with a pump.
+function reloadSequence(style, pov, empty) {
+  const capacity = {
+    Lever: leverCapacity,
+    Spas: spasCapacity,
+    Belt: beltCapacity,
+    Tempest: tempestCapacity,
+  }[style]
+  const inserts = style === 'Lever' || (pov && style === 'Spas')
+  const count = inserts ? (empty ? capacity : 3) : 1
+  const start = empty
+    ? 0
+    : inserts
+      ? capacity - count
+      : capacity
+        ? capacity - rounds.get(style).length
+        : 2
+  let length = 0
+  const stages = Array.from({ length: count }, (_, i) => {
+    const finish = empty && i === count - 1
+    const total = style === 'Lever' && i ? leverRoundTicks : reloadTicks(config, style, finish)
+    const stage = {
+      onset: length,
+      total,
+      ammo: start + i,
+      empty: style === 'Lever' ? start + i === 0 : finish,
+    }
+    length += total
+    return stage
+  })
+  return { stages, length, start, capacity: capacity ?? 1 }
+}
 function reloadId(name) {
   if (!name) return
   const label = name.trim().toLowerCase()
@@ -137,7 +169,7 @@ function reloadId(name) {
   )
 }
 
-function pose(frames, tick, seat, style, firstPerson, empty) {
+function pose(frames, tick, seat, style, firstPerson, sequence) {
   const frame = Math.floor(tick)
   const p = { ...frames[Math.min(frame, frames.length - 1)], seat, hp: 100 }
   const next = frames[frame + 1]
@@ -155,28 +187,21 @@ function pose(frames, tick, seat, style, firstPerson, empty) {
     p.shot = events.findLastIndex((t) => t <= since) + 1
     const last = events[p.shot - 1]
     if (style === 'Tempest') p.ammo = tempestCapacity - p.shot
-    p.kick = shotPulse(style, (since - last) * dt * 1000)
+    p.lastStyle = style
+    p.shotAge = since - last
+    p.kick = shotPulse(style, p.shotAge * dt * 1000)
+    if (style === 'Lever') p.cycleProgress = Math.min(1, p.shotAge / leverCycleTicks)
     if (style === 'Spas') p.cycleProgress = Math.min(1, since / spasCycleTicks)
     if (isSniper(style)) p.cycleProgress = Math.min(1, since / cycleTicks)
   }
   if (loading >= 0) {
-    const shell = firstPerson && style === 'Spas'
-    const step = reloadTicks(config, style)
-    const count = shell ? Math.min(shellCount(empty) - 1, Math.floor(loading / step)) : 0
-    const start = shell ? spasCapacity - shellCount(empty) : empty ? 0 : 2
-    const total = reloadTicks(config, style, empty && (!shell || count === spasCapacity - 1))
-    p.reloadStartAmmo = start
-    p.reloadTotal = total
-    p.reloadProgress = Math.min(1, (loading - count * step) / total)
-    p.reloadTail = finishFraction(config, total)
-    p.ammo = p.reloadProgress === 1 ? (shell ? spasCapacity : 1) : start + count
-    if (style === 'Tempest')
-      p.ammo =
-        p.reloadProgress === 1
-          ? tempestCapacity
-          : empty
-            ? 0
-            : tempestCapacity - rounds.get(style).length
+    const stage = sequence.stages.findLast((step) => step.onset <= loading)
+    p.reloadStage = stage
+    p.reloadStartAmmo = sequence.start
+    p.reloadTotal = stage.total
+    p.reloadProgress = Math.min(1, (loading - stage.onset) / stage.total)
+    p.reloadTail = finishFraction(config, stage.total)
+    p.ammo = p.reloadProgress === 1 ? sequence.capacity : stage.ammo
   }
   return p
 }
@@ -310,7 +335,7 @@ export function characterPreview({ scene, sound, close, equip, hint, ringFirst, 
   const header = find('header'),
     footer = find('footer')
   let map, frames, seat, tick, paused, playbackRate, current, top, bottom
-  let pov, timeline, duration, bodyTick, origin, inspectLength
+  let pov, timeline, duration, sequence, bodyTick, origin, inspectLength
   let draft, editor, customizing, focusAction
   const otherGun = () => (view.value.startsWith('preview-') ? view.value.slice(8) : null)
   const firearm = () => view.value === 'gun' || view.value === 'sidearm' || !!otherGun()
@@ -497,19 +522,19 @@ export function characterPreview({ scene, sound, close, equip, hint, ringFirst, 
       if (last != null && cross(first + last))
         cue('shot', { ...location, gain: 0.46, suppressed: p.lastSuppressed })
       if (isSniper(style) && cross(first + cycleTicks * 0.34)) cue('cycle', location)
-      if (style === 'Spas' && cross(first + 9)) cue('cycle', location)
-      const empty = pov && emptyReload
-      const count = style === 'Spas' && pov ? shellCount(empty) : 1
-      const step = reloadTicks(config, style)
-      const index = Math.min(count - 1, Math.floor((tick - loading) / step))
-      const onset = loading + index * step
-      if (index >= 0 && (cross(onset) || lastAudioTick === undefined) && p.reloadProgress < 1)
+      if ((style === 'Spas' || style === 'Lever') && cross(first + 9)) cue('cycle', location)
+      const stage = p.reloadStage
+      if (
+        stage &&
+        p.reloadProgress < 1 &&
+        (cross(loading + stage.onset) || lastAudioTick === undefined)
+      )
         cue('reload', {
           ...location,
-          empty: empty && index === count - 1,
-          reloadTotal: p.reloadTotal,
-          shell: spasCapacity - count + index,
-          offset: (tick - onset) * dt,
+          empty: stage.empty,
+          reloadTotal: stage.total,
+          shell: stage.ammo,
+          offset: (tick - loading - stage.onset) * dt,
         })
     }
     lastAudioTick = tick
@@ -586,11 +611,12 @@ export function characterPreview({ scene, sound, close, equip, hint, ringFirst, 
     tempo.parentElement.hidden = !melee
     timeline = melee ? [...povActions, swing] : pov ? [...povActions, gunShoot, gunReload] : actions
     inspectLength = firearm() ? inspectMs : curvedMs
+    sequence = reloadSequence(previewGun(), pov, pov && emptyReload)
     duration = melee
       ? swingEnd + Math.ceil(0.6 * swingTicks) // let the last follow-through settle before looping
       : pov
-        ? gunReload.start + reloadLength(previewGun(), emptyReload) + 14
-        : length
+        ? gunReload.start + sequence.length + 14
+        : Math.max(length, reload + sequence.length + 14)
     seek.max = duration - 1
     frames = movement(map, pov, pov && !firearm())
     current = null
@@ -609,7 +635,7 @@ export function characterPreview({ scene, sound, close, equip, hint, ringFirst, 
     if (pov) {
       chapter(opening)
     } else {
-      tick = bodyTick
+      tick = Math.min(bodyTick, duration - 1)
     }
     layout()
   }
@@ -719,6 +745,10 @@ export function characterPreview({ scene, sound, close, equip, hint, ringFirst, 
   primary.onchange = () => {
     silence()
     cameraLabels()
+    if (!pov) {
+      bodyTick = tick
+      cameraMode(false)
+    }
     dirty = true
   }
   view.onchange = () => {
@@ -844,7 +874,7 @@ export function characterPreview({ scene, sound, close, equip, hint, ringFirst, 
         seat,
         pov && !firearm() ? undefined : previewGun(),
         pov,
-        pov && emptyReload,
+        sequence,
       )
       if (!turn.hidden) {
         // Match the alternating hands and the final hold even when the

@@ -102,7 +102,7 @@ export function skinClip(context, dry, wardrobe, name, style, suppressed, variat
     add(cues.draw, (lowerMs + drawTiming[style][0]) / 1000, 0.83)
   } else if (reload) {
     const base = Math.max(0, samples.length / rate - (empty ? reloadActionTicks(style) * dt : 0))
-    if (style === 'Spas') add(cues.seat, base * 0.65, 0.55)
+    if (style === 'Spas' || style === 'Lever') add(cues.seat, base * 0.65, 0.55)
     else {
       add(cues.release, base * (style === 'Ember' ? 0.36 : 0.3), 0.68)
       add(cues.seat, base * (style === 'Ember' ? 0.71 : 0.68), 0.75)

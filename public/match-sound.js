@@ -119,25 +119,30 @@ export function activations(current, previous) {
 // wraps per shell, so a zero -> positive transition alone misses inserts.
 // Align the clip to elapsed time if the snapshot arrives past the edge.
 export function weaponHandling(play, p, prev, location, at = 0) {
-  const shotgun = location.style === 'Spas'
-  if (p.knife || p.hp === 0 || (shotgun && p.sidearm)) return
-  if (p.reload && (!prev.reload || (shotgun && p.ammo > prev.ammo))) {
-    const total = p.reloadTotal || (shotgun ? spasShellTicks : undefined)
+  const tube = location.style === 'Spas' || location.style === 'Lever'
+  if (p.knife || p.hp === 0 || (tube && p.sidearm)) return
+  if (p.reload && (!prev.reload || (tube && p.ammo > prev.ammo))) {
+    const total = p.reloadTotal || (tube ? spasShellTicks : undefined)
     const elapsed = total ? Math.max(0, total - p.reload) : 0
-    const empty = shotgun ? p.reloadStartAmmo === 0 && p.ammo === spasCapacity - 1 : p.ammo === 0
+    const empty =
+      location.style === 'Spas'
+        ? p.reloadStartAmmo === 0 && p.ammo === spasCapacity - 1
+        : p.ammo === 0
     return play(
       'reload',
       {
         ...location,
         reloadTotal: total,
         empty,
-        ...(shotgun ? { shell: p.ammo } : {}),
+        ...(tube ? { shell: p.ammo } : {}),
         offset: elapsed * dt,
       },
       at,
     )
   }
-  if (shotgun) {
+  if (location.style === 'Lever') {
+    if (prev.cycle > 24 && p.cycle > 0 && p.cycle <= 24) play('cycle', location, at)
+  } else if (location.style === 'Spas') {
     const start = Math.round(0.15 / dt)
     const elapsed = spasCycleTicks - p.cycle
     if (
@@ -164,7 +169,7 @@ export function handlingSounds(play) {
         p.hp === 0 ||
         p.life !== last.life ||
         location.style !== last.style ||
-        (location.style === 'Spas' && p.ammo !== last.ammo))
+        ((location.style === 'Spas' || location.style === 'Lever') && p.ammo !== last.ammo))
     ) {
       last.stop?.(at)
       active.delete(seat)

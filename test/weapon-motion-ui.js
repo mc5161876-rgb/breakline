@@ -53,6 +53,8 @@ try {
       const suffix =
         {
           Spas: 'Pump',
+          Belt: 'Slide',
+          Lever: 'Slide',
           Tempest: 'Port',
           Ridge: 'Slide',
           Quarry: 'Slide',
@@ -85,7 +87,7 @@ try {
           const part = gun.getObjectByName(style + '_' + suffix)
           peak = Math.max(peak, part.position.z)
         }
-        check(peak > 0.1 === empty, style + ' world action ' + peak)
+        check(peak > 0.1 === (empty && style !== 'Lever'), style + ' world action ' + peak)
       }
     }
     // A seek can jump straight to a backhand hit without the first swing.

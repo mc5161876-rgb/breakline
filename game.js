@@ -16,7 +16,7 @@ import { cancelEmote, isEmote, stopEmote } from './public/emotes.js'
 import { crouchBit, eyeHeight, chestHeight } from './public/stance.js'
 import { advanceStride, walkBit } from './public/gait.js'
 import { ladder } from './public/gun-game.js'
-import { primaryChoices } from './public/gear-names.js'
+import { isLeverOrBelt, primaryChoices } from './public/gear-names.js'
 import {
   visibleFrom,
   throwUtility,
@@ -42,6 +42,7 @@ import {
   validMap,
 } from './public/arena.js'
 import {
+  beltCapacity,
   burstRecoveryTicks,
   burstSize,
   cycleTicks,
@@ -53,12 +54,13 @@ import {
   roomDefaults as defaults,
   finishFraction,
   isSniper,
+  leverCapacity,
+  leverRoundTicks,
   reloadTicks,
   shotDirection,
   shotTicks,
   sniperCapacity,
   spasCapacity,
-  spasCycleTicks,
   spasDirections,
   stepPlayer,
   swingTicks,
@@ -147,7 +149,11 @@ function take(q) {
 }
 
 // Ember/Delta/Surge/Swift and Ridge/Quarry each share a counter. Swapping never creates rounds.
+const tubeFed = (style) => style === 'Spas' || style === 'Lever'
+const spareSlot = { Spas: 'shellAmmo', Lever: 'leverAmmo', Belt: 'beltAmmo' }
 function magazine(config, style) {
+  if (style === 'Belt') return beltCapacity
+  if (style === 'Lever') return leverCapacity
   if (style === 'Spas') return spasCapacity
   if (style === 'Deagle') return deagleCapacity
   if (style === 'Tempest') return tempestCapacity
@@ -156,7 +162,9 @@ function magazine(config, style) {
 const counters = (config, style) => ({
   ammo: magazine(config, style),
   stowed: isSniper(style) ? config.capacity : sniperCapacity,
-  // When the shotgun is selected, the rifle magazine occupies its spare slot.
+  // Each independent primary holds the rifle counter in its own spare slot while equipped.
+  leverAmmo: style === 'Lever' ? config.capacity : leverCapacity,
+  beltAmmo: style === 'Belt' ? config.capacity : beltCapacity,
   shellAmmo: style === 'Spas' ? config.capacity : spasCapacity,
   burst: 0,
   reload: 0,
@@ -694,18 +702,18 @@ export class Game {
       p.handgunReload = p.handgunTotal = reloadTicks(this.config, 'Cove', !p.handgunAmmo)
       return
     }
-    if (this.appearance[i]?.style === 'Spas') {
-      if (p.ammo >= spasCapacity) return this.stopShells(p)
+    const style = this.appearance[i]?.style
+    if (tubeFed(style)) {
+      if (p.ammo >= magazine(this.config, style)) return this.stopShells(p)
       if (p.cycle) {
         p.queueShell = true
         return
       }
       delete p.queueShell
     }
-    p.reloadSniper = isSniper(this.appearance[i]?.style)
+    p.reloadSniper = isSniper(style)
     p.reloadStartAmmo = p.ammo
-    const style = this.appearance[i]?.style
-    p.reloadTotal = reloadTicks(this.config, style, style !== 'Spas' && p.ammo === 0)
+    p.reloadTotal = reloadTicks(this.config, style, !tubeFed(style) && p.ammo === 0)
     p.cycle = 0
     p.reload = p.reloadTotal
   }
@@ -815,19 +823,22 @@ export class Game {
         if (old !== m.style) {
           this.stopBurst(i)
           const p = this.players[i]
-          if (old === 'Spas' || m.style === 'Spas') {
+          const from = spareSlot[old]
+          const to = spareSlot[m.style]
+          if (from || to) {
             this.stopShells(p)
-            p.cycle = 0
+            // Equipment changes cannot bypass the current shot's cooldown.
+            p.cycle = tubeFed(m.style) ? this.cool[i] : 0
           }
           // Route each transition through the rifle counter.
-          if (old === 'Spas') [p.ammo, p.shellAmmo] = [p.shellAmmo, p.ammo]
+          if (from) [p.ammo, p[from]] = [p[from], p.ammo]
           if (isSniper(old) !== isSniper(m.style)) [p.ammo, p.stowed] = [p.stowed, p.ammo]
-          if (m.style === 'Spas') [p.ammo, p.shellAmmo] = [p.shellAmmo, p.ammo]
+          if (to) [p.ammo, p[to]] = [p[to], p.ammo]
         }
         this.appearance[i] = {
           ...this.appearance[i],
           style: m.style,
-          suppressed: m.style !== 'Spas' && m.suppressed === true,
+          suppressed: m.style !== 'Spas' && !isLeverOrBelt(m.style) && m.suppressed === true,
         }
       }
       return
@@ -1176,7 +1187,8 @@ export class Game {
         if (p.scoped) delete p.scoped
         return
       }
-      const shotgun = this.appearance[i]?.style === 'Spas'
+      const primary = this.appearance[i]?.style
+      const tube = tubeFed(primary)
       if (this.cool[i] > 0) this.cool[i]--
       if (p.throwRecovery > 0) p.throwRecovery--
       recoverKick(p)
@@ -1189,10 +1201,12 @@ export class Game {
       if (p.swing > 0) p.swing--
       if (this.bladeWait[i]) this.bladeWait[i]--
       if (p.reload > 0 && --p.reload === 0) {
-        if (shotgun) {
-          if (++p.ammo < spasCapacity) {
-            const pump = p.ammo === spasCapacity - 1 && p.reloadStartAmmo === 0
-            p.reload = p.reloadTotal = reloadTicks(this.config, 'Spas', pump)
+        if (tube) {
+          if (++p.ammo < magazine(this.config, primary)) {
+            const pump =
+              primary === 'Spas' && p.ammo === spasCapacity - 1 && p.reloadStartAmmo === 0
+            p.reload = p.reloadTotal =
+              primary === 'Lever' ? leverRoundTicks : reloadTicks(this.config, primary, pump)
           } else this.stopShells(p)
         } else {
           const current = p.reloadSniper === isSniper(this.appearance[i]?.style)
@@ -1239,9 +1253,11 @@ export class Game {
         const keys = m?.k ?? (p.crouchHeld ? crouchBit : 0) | (latch ? 16 : 0)
         stepPlayer(p, keys, this.config, m?.knife, this.boards, m)
         const stowed = p.sidearm || p.knife || p.utility || p.throwRecovery || m?.throwSlot != null
-        if (shotgun && stowed) this.stopShells(p)
-        if (m?.reload || (shotgun && !stowed && !p.cycle && (p.queueShell || !p.ammo)))
-          this.requestReload(i)
+        if (tube && stowed) this.stopShells(p)
+        // Switching primaries can interrupt an empty belt change. Start it again
+        // on re-equipping, without reissuing reload requests every tick.
+        const autoReload = tube ? p.queueShell || !p.ammo : primary === 'Belt' && !p.ammo
+        if (m?.reload || (!stowed && !p.cycle && !p.reload && autoReload)) this.requestReload(i)
         if (
           this.config.grenades &&
           m &&
@@ -1289,9 +1305,10 @@ export class Game {
       const ammo = p.sidearm ? 'handgunAmmo' : 'ammo'
       const cooling = p.sidearm ? p.handgunCool : this.cool[i]
       const shotgun = style === 'Spas'
+      const tube = tubeFed(style)
       if (p.knife || cooling || !p[ammo]) return
-      if (shotgun && fresh && p.reload) {
-        if (p.reloadStartAmmo === 0 && p.ammo === spasCapacity - 1) return
+      if (tube && fresh && p.reload) {
+        if (shotgun && p.reloadStartAmmo === 0 && p.ammo === spasCapacity - 1) return
         this.stopShells(p)
       }
       if (equipped(p).reload) return
@@ -1299,7 +1316,7 @@ export class Game {
       const startingBurst = surge && !p.burst
       if (
         !p.burst &&
-        (!m?.fire || ((shotgun || sniper || surge || p.sidearm || style === 'Deagle') && !fresh))
+        (!m?.fire || ((tube || sniper || surge || p.sidearm || style === 'Deagle') && !fresh))
       )
         return
       if (startingBurst) p.burst = Math.min(burstSize, p.ammo)
@@ -1311,9 +1328,9 @@ export class Game {
       p.shotAge = 0
       if (p.lastStyle !== style) p._kickBeat = 0
       p.lastStyle = style
-      p.lastSuppressed = !shotgun && this.appearance[i]?.suppressed === true
+      p.lastSuppressed = !shotgun && !isLeverOrBelt(style) && this.appearance[i]?.suppressed === true
       p[ammo]--
-      if (shotgun) p.cycle = spasCycleTicks
+      if (tube) p.cycle = this.cool[i]
       else if (!p[ammo]) this.startReload(i)
       else if (sniper) p.cycle = cycleTicks
       const practice = this.practice

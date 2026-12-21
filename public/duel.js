@@ -38,6 +38,13 @@ export const roomDefaults = {
 }
 const ticks = (ms) => Math.ceil(ms / (1000 * dt))
 export const isSniper = (style) => style === 'Ridge' || style === 'Quarry'
+export const leverCapacity = 8
+export const leverCycleTicks = ticks(550)
+// Bringing the first round to the port takes longer than continuing a top-up.
+export const leverFirstRoundTicks = ticks(750)
+export const leverRoundTicks = ticks(600)
+export const beltCapacity = 75
+export const beltReloadTicks = ticks(5500)
 export const spasCapacity = 8
 export const spasCycleTicks = ticks(800)
 export const spasShellTicks = ticks(625)
@@ -73,6 +80,8 @@ export function shotTicks(config, style = 'Delta', fired = 0) {
   // The server still checks the trigger, aim and obstruction on every shot.
   if (style === 'Tempest') return fired % 2 ? 6 : 3
   if (style === 'Surge' || style === 'Swift') return 4
+  if (style === 'Belt') return 5
+  if (style === 'Lever') return leverCycleTicks
   if (style === 'Spas') return spasCycleTicks
   if (style === 'Deagle') return deagleCadence
   if (style === 'Cove') return ticks(220)
@@ -89,11 +98,13 @@ export const bladeReach = 1.8
 export const reloadSpeed = 0.86
 export const reloadOverlap = (style) => (style === 'Spas' ? 150 : 312)
 export function reloadActionTicks(style = 'Delta') {
-  if (style === 'Cove' || style === 'Deagle') return 0
+  if (style === 'Cove' || style === 'Deagle' || style === 'Lever') return 0
   const [, seat] = drawTiming[style] ?? drawTiming.Delta
   return ticks((seat + drawSettleMs) / reloadSpeed - reloadOverlap(style))
 }
 export function reloadTicks(config, style, empty = false) {
+  if (style === 'Lever') return leverFirstRoundTicks
+  if (style === 'Belt') return beltReloadTicks + (empty ? reloadActionTicks(style) : 0)
   const base =
     style === 'Spas'
       ? spasShellTicks

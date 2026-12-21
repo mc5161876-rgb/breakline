@@ -10,6 +10,7 @@ const hooks = registerHooks({
   },
 })
 const { paintGun, animateFinish } = await import('../public/gun-finish.js')
+const { supportModel } = await import('../public/support-models.js')
 const { spasModel } = await import('../public/spas-model.js')
 const { goldPistol } = await import('../public/deagle.js')
 const { tempestFactory } = await import('../public/tempest.js')
@@ -29,9 +30,16 @@ function uniforms(mesh) {
 
 test('each weapon keeps independent pulses, reuses trim and restores the factory materials', async () => {
   const [props, ...extra] = await Promise.all(['props', 'cove', 'swift', 'surge'].map(load))
-  props.add(spasModel(), ...extra, goldPistol(null), tempestFactory(null)())
+  props.add(
+    spasModel(),
+    supportModel('Lever'),
+    supportModel('Belt'),
+    ...extra,
+    goldPistol(null),
+    tempestFactory(null)(),
+  )
   const ids = new Set([...paintable, 'Deagle', 'Tempest'])
-  assert.equal(ids.size, 10)
+  assert.equal(ids.size, 12)
   for (const id of ids) {
     const root = props.getObjectByName(id)
     const original = new Map()
@@ -40,6 +48,9 @@ test('each weapon keeps independent pulses, reuses trim and restores the factory
     })
     for (const name of animatedFinishes) {
       paintGun(root, name)
+      for (const [part, base] of original) {
+        if (['Lever_Mag', 'Belt_Feed'].includes(part.name)) assert.equal(part.material, base)
+      }
       animateFinish(root, 2300, 0.75, 0.5, 0.2)
       const trim = root.getObjectByName('FinishTrim')
       assert.ok(trim?.children.length, id)

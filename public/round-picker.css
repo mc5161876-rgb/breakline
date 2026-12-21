@@ -80,7 +80,7 @@
 }
 .pick-grid {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(9, minmax(0, 1fr));
   gap: var(--gap);
   margin-block: var(--space);
 }
@@ -403,6 +403,11 @@
   padding: 4px 5px;
   margin-right: 2px;
 }
+@media (max-width: 1023px) {
+  .pick-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 @media (min-width: 1481px) {
   #round-picker {
     --pad: 12px;
@@ -552,26 +557,11 @@
 @media (min-width: 480px) and (max-width: 1023px) and (min-height: 630px) {
   #round-picker {
     --pad: 9px;
-  }
-  .pick-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .pick-art {
-    height: min(13vh - 6px, 150px);
-    margin-block: 2px;
-  }
-}
-/* Leave room for a second row of custom bindings beneath the two card rows. */
-@media (min-width: 480px) and (max-width: 1023px) and (min-height: 630px) and (max-height: 890px) {
-  #round-picker {
     --space: 10px;
     padding-block: 7px;
   }
   #pick-title {
     font-size: 36px;
-  }
-  .pick-art {
-    height: calc(20vh - 70px);
   }
   #round-picker footer button {
     min-height: 46px;
@@ -595,22 +585,6 @@
     width: 16px;
     height: 16px;
   }
-  .pick-art {
-    height: min(9vw, 18vh);
-    margin-block: 3px;
-  }
-  #round-picker [data-pick] strong {
-    font-size: clamp(25px, 3.3vw, 32px);
-  }
-  .pick-stats {
-    flex-direction: column;
-    gap: 0;
-    align-items: start;
-  }
-  .pick-stats span + span {
-    padding-left: 0;
-    border: none;
-  }
   #round-picker footer button {
     min-height: 42px;
     padding: 6px 12px;
@@ -633,10 +607,7 @@
     display: none;
   }
 }
-@media (min-width: 480px) and (max-width: 759px) and (max-height: 629px) {
-  .pick-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+@media (min-width: 480px) and (max-width: 1023px) {
   #round-picker [data-pick] {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -651,11 +622,14 @@
   }
   .pick-art {
     grid-row: 2/4;
-    height: min(12vh, 68px);
+    height: clamp(31px, 16vh - 41px, 94px);
     margin-block: 0;
   }
   #round-picker [data-pick] strong {
-    font-size: 23px;
+    font-size: clamp(17px, 3vw, 23px);
+  }
+  #round-picker [data-pick='Lever'] strong {
+    font-size: clamp(14px, 2.35vw, 23px);
   }
   .pick-stats {
     margin-top: 1px;
@@ -716,9 +690,6 @@
     font-size: 26px;
     line-height: 1.1;
   }
-  .pick-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   #round-picker [data-pick] {
     padding: clamp(4px, 0.85vh, 8px) 6px;
   }
@@ -742,7 +713,7 @@
     margin: 0;
   }
   #round-picker [data-pick] strong {
-    font-size: clamp(20px, 3.5vh, 30px);
+    font-size: min(5vw, 22px);
   }
   .pick-stats {
     margin-top: 1px;
@@ -796,7 +767,7 @@
     display: none;
   }
 }
-/* Preserve all seven choices, the clock and the confirm row on short landscape screens. */
+/* Preserve all nine choices, the clock and the confirm row on short landscape screens. */
 @media (min-width: 480px) and (max-width: 1023px) and (max-height: 410px) {
   #round-picker {
     padding-block: 5px;
@@ -851,7 +822,7 @@
   }
 }
 
-/* Keep the seventh primary and the confirm button in view together. */
+/* Keep the last primary and the confirm button in view together. */
 @media (min-width: 480px) and (max-width: 1199px) {
   .pick-type {
     gap: 4px;
@@ -884,29 +855,8 @@
     font-size: 12px;
     gap: 2px;
   }
-  #round-picker [data-pick] strong {
-    font-size: 22px;
-  }
 }
 @media (max-width: 479px) {
-  #round-picker [data-pick]:last-child {
-    grid-column: 1/-1;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    align-items: center;
-    column-gap: var(--gap);
-  }
-  [data-pick]:last-child .pick-art {
-    grid-row: 1/4;
-    height: 100%;
-    position: relative;
-  }
-  [data-pick]:last-child .pick-art img {
-    position: absolute;
-  }
-  .pick-art {
-    height: clamp(33px, calc(15vh - 69px), 95px);
-  }
   .pick-play {
     display: none;
   }
@@ -941,8 +891,88 @@
     --pad: 2px;
   }
 }
-@media (min-width: 480px) and (max-width: 849px) and (max-height: 700px) {
+@media (min-width: 480px) and (max-width: 1023px) and (max-height: 700px) {
   .pick-play {
     display: none;
+  }
+}
+/* Nine cards in a single row on larger displays. */
+@media (min-width: 1024px) {
+  #round-picker {
+    --gap: 0.68vw;
+    --pad: min(0.65vw, 10px);
+    padding-inline: 2.6vw;
+  }
+  #round-picker [data-pick] strong {
+    font-size: clamp(22px, 2.02vw, 33px);
+  }
+  #round-picker .pick-stats {
+    display: grid;
+    gap: 1px;
+    font-size: clamp(11px, 0.91vw, 14px);
+  }
+  #round-picker .pick-stats span + span {
+    border: 0;
+    padding: 0;
+  }
+  .pick-type {
+    gap: 4px;
+    letter-spacing: 0;
+    font-size: clamp(12px, 1.07vw, 16px);
+  }
+}
+
+@media (max-width: 479px), (min-width: 1024px) and (max-width: 1480px) {
+  .pick-type {
+    gap: 3px;
+    font-size: 11px;
+  }
+  .pick-type svg {
+    width: 14px;
+    height: 14px;
+  }
+  #round-picker .pick-type kbd {
+    min-width: 15px;
+    padding: 2px;
+    font-size: 10px;
+  }
+  .pick-labels {
+    flex-direction: column;
+    align-items: start;
+    font-size: 11px;
+  }
+  .pick-finish {
+    font-size: 10px;
+  }
+  .pick-finish::before {
+    display: none;
+  }
+}
+@media (max-width: 479px) {
+  .pick-stats {
+    display: grid;
+    gap: 0;
+  }
+  .pick-stats span + span {
+    border: none;
+    padding: 0;
+  }
+}
+@media (min-width: 480px) and (max-width: 1023px) and (max-height: 530px) {
+  .pick-stats {
+    display: none;
+  }
+  .pick-art {
+    grid-row: 1 / 3;
+    grid-column: 1;
+  }
+  .pick-type {
+    grid-column: 2;
+  }
+  #round-picker [data-pick] strong {
+    font-size: 16px;
+  }
+  .pick-labels {
+    font-size: 10px;
   }
 }

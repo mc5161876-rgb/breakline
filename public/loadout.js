@@ -17,6 +17,7 @@ import {
   resetMagazine,
 } from './reload-grip.js'
 import { wardrobeStage } from './wardrobe-stage.js'
+import { animatePrimaryAction } from './support-models.js'
 import { spasAction } from './spas-model.js'
 import { clone as cloneRig } from './utils/SkeletonUtils.js'
 import { goldPistol, muzzle, pistolAction, pistolKick, pistolSupport } from './deagle.js'
@@ -24,6 +25,7 @@ import { dt } from './arena.js'
 import { tempestAction, tempestFactory, tempestMuzzle } from './tempest.js'
 import { carryMotion } from './carry.js'
 import {
+  leverCycleTicks,
   duelDefaults,
   isSniper,
   reloadActionTicks,
@@ -51,11 +53,19 @@ import * as T from './three.js'
 import { GLTFLoader } from './GLTFLoader.js'
 import { RoomEnvironment } from './RoomEnvironment.js'
 
-import { primaryChoices as looks } from './gear-names.js'
+import { isLeverOrBelt, primaryChoices as looks } from './gear-names.js'
 export { looks }
 export const characters = ['Harbor', 'Flint']
 // The secondary shares prop materials but is never a primary selection.
-const visualKick = { Swift: 0.54, Surge: 0.91, Ember: 0.81, Ridge: 1.04, Quarry: 1.29 }
+const visualKick = {
+  Lever: 1.5,
+  Belt: 0.95,
+  Swift: 0.54,
+  Surge: 0.91,
+  Ember: 0.81,
+  Ridge: 1.04,
+  Quarry: 1.29,
+}
 const firearms = [...looks, 'Cove']
 const previewDuration = (style) => reloadTicks(duelDefaults, style) * dt * 1000
 // One authoritative timer includes both the swap and the overlapping reach.
@@ -238,6 +248,9 @@ function rigArms(body, seat) {
           -0.087 * reach,
         )
         rightLower.rotation.x += 0.11 * kick + 0.023 * rack
+      } else if (cycle?.palm) {
+        rightLower.rotation.x += 0.12 * cycle.reach
+        rightLower.rotation.z -= 0.18 * cycle.reach
       } else if (cycle) {
         const { grasp, pull } = cycle
         left.rotation.set(-0.32 * grasp - 0.1 * pull, 0.2 * grasp, -0.1 * grasp)
@@ -253,6 +266,9 @@ function rigArms(body, seat) {
         support ??= pistolSupport(left, leftLower, sockets.get(leftLower))
         const plate = rightLower.getObjectByName(gold ? 'Deagle_Mag' : 'Cove_Mag')
         support(plate, gold, seating)
+      } else if (cycle?.palm && cycle.reach) {
+        support ??= pistolSupport(left, leftLower, sockets.get(leftLower))
+        support(cycle.root, false, cycle.reach, cycle.palm)
       }
       return
     }
@@ -435,7 +451,11 @@ export function actor(scene, assets, teamSeat, configure) {
       prevSwing !== p.swingProgress ||
       (p.swingReverse != null && reverse !== p.swingReverse) ||
       prevOn !== p.on ||
-      ((look === 'Cove' || look === 'Deagle' || look === 'Spas' || look === 'Tempest') &&
+      ((isLeverOrBelt(look) ||
+        look === 'Cove' ||
+        look === 'Deagle' ||
+        look === 'Spas' ||
+        look === 'Tempest') &&
         prevKick !== p.kick) ||
       changedOutfit ||
       repaint ||
@@ -497,6 +517,16 @@ export function actor(scene, assets, teamSeat, configure) {
           }
           const t = p.reloadProgress ?? 1
           pistolAction(item, p.kick || 0, ammo, motion(t).dip, t)
+          continue
+        }
+        if (isLeverOrBelt(item.name)) {
+          const age = p.lastStyle === item.name && p.shot ? p.shotAge : Infinity
+          cycle = animatePrimaryAction(item, age, stage?.progress ?? p.reloadProgress, p)
+          if (action && item.name === 'Belt') {
+            item.getObjectByName('Belt_Slide').position.z = action.travel
+            cycle.palm.lerp(new T.Vector3(-0.82, -0.09, -0.636 + action.travel), action.grasp)
+            cycle.reach = Math.max(cycle.reach, action.grasp)
+          }
           continue
         }
         if (item.name === 'Spas') {
@@ -749,6 +779,11 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
     seat = 0,
     glove = hands.getObjectByName('Left'),
     free = hands.getObjectByName('Free')
+  // Follow the loop around the receiver pin with the trigger hand.
+  // Restore the stock grip before any other pose, including a quick swap.
+  const triggerRest = new T.Object3D()
+  let leverHand
+  let inserting
   const rests = [hands, guestHands].map((rig) => rig.getObjectByName('Left').position.clone())
   const fingers = [hands, guestHands].map(handPose)
   const longCuffs = { parts: hands.children.slice(), pose: fingers[0] }
@@ -873,7 +908,7 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
     }
     current = looks.indexOf(name)
     if (current < 0) current = 1
-    suppressed = extension && name !== 'Spas'
+    suppressed = extension && name !== 'Spas' && !isLeverOrBelt(name)
     started = -Infinity
     models.forEach(({ end, accent, slide }) => {
       if (slide) slide.position.z = 0
@@ -1066,6 +1101,11 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
       }
     },
     draw(now, kick, v, progress, reloadTail, gait = 0, cycleProgress, player) {
+      if (leverHand) {
+        leverHand.position.copy(triggerRest.position)
+        leverHand.quaternion.copy(triggerRest.quaternion)
+        leverHand = undefined
+      }
       flash.visible = false
       if (stormFlash) stormFlash.visible = false
       if (daylight) daylight.pulse.value.w = 0
@@ -1094,6 +1134,7 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
       }
       const item = utility.item || blade || model.root
       if (shown !== item) {
+        inserting = undefined
         if (shown?.name === 'Spas') shown.userData.startAmmo = undefined
         if (shown) shown.visible = false
         shown = item
@@ -1165,6 +1206,76 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
         group.rotation.x -= 0.1 * lift
         group.position.z -= 1.1 * compact * lift
         fingers[seat](cellGrip(group, glove, item, t, lift, dip, offset))
+      } else if (style === 'Belt') {
+        const age = player?.lastStyle === style && player.shot ? player.shotAge : Infinity
+        const { palm, reach, drop, guide, onLid, latch } = animatePrimaryAction(
+          item,
+          age,
+          t,
+          player,
+        )
+        group.position.set(
+          (1.59 - 0.27 * lift) * offset,
+          -1.61 + 0.07 * recoil + 0.54 * lift - 0.14 * drop - 0.09 * latch,
+          -5.31 + 0.16 * recoil - 1.44 * lift,
+        )
+        group.rotation.set(
+          0.122 + 0.035 * recoil - 0.045 * drop - 0.055 * latch,
+          0.211 + 0.29 * lift,
+          -0.036 - 0.44 * lift - 0.075 * guide + 0.09 * latch,
+          'YXZ',
+        )
+        glove.position.copy(rests[seat]).lerp(palm, reach)
+        glove.position.x -= 0.64 * Math.sin(Math.PI * reach)
+        glove.rotation.set(
+          0.13 * reach,
+          -0.16 * reach,
+          (0.13 + 0.64 * onLid + 0.33 * guide) * reach,
+        )
+        fingers[seat](reach * (0.43 - 0.22 * onLid))
+      } else if (style === 'Lever') {
+        const age = cycleProgress < 1 ? cycleProgress * leverCycleTicks : Infinity
+        const lever = age < leverCycleTicks ? Math.sin((Math.PI * age) / leverCycleTicks) ** 2 : 0
+        const pose = animatePrimaryAction(item, age, t, player)
+        // Firing interrupts the insert immediately. Unwind the wrist over
+        // the first few frames of recoil, without delaying the shot.
+        if (t < 1 && player) {
+          inserting = { pose, at: now, shot: player.shot }
+        } else if (
+          inserting &&
+          now >= inserting.at &&
+          now - inserting.at < 105 &&
+          player?.shot === inserting.shot + 1 &&
+          age < 7
+        ) {
+          const weight = 1 - T.MathUtils.smoothstep(now - inserting.at, 0, 105)
+          pose.palm.copy(inserting.pose.palm)
+          pose.reach = inserting.pose.reach * weight
+          pose.roll = inserting.pose.roll * weight
+        } else inserting = undefined
+        const { reach, roll, palm, press } = pose
+        group.position.set(
+          (1.52 - 0.22 * roll) * offset,
+          -1.41 + 0.12 * kick + 0.08 * roll + 0.025 * press - 0.13 * lever,
+          -5.16 + 0.34 * kick - 0.33 * roll,
+        )
+        group.rotation.set(
+          0.125 + 0.078 * kick - 0.045 * lever,
+          0.208 + 0.1 * lever + 0.28 * roll,
+          -0.037 - 0.49 * roll - 0.13 * lever + 0.025 * press,
+          'YXZ',
+        )
+        glove.position.copy(rests[seat]).lerp(palm, reach)
+        glove.rotation.set(0.16 * reach, -0.12 * reach, 0.38 * reach)
+        if (lever > 0) {
+          const loop = item.getObjectByName('Lever_Loop')
+          leverHand = glove.parent.getObjectByName('Right')
+          triggerRest.position.copy(leverHand.position)
+          triggerRest.quaternion.copy(leverHand.quaternion)
+          leverHand.position.sub(loop.position).applyQuaternion(loop.quaternion).add(loop.position)
+          leverHand.rotation.x += loop.rotation.x * 0.42
+        }
+        fingers[seat](0.28 * reach, 0, 0, 0.45 * lever)
       } else if (shotgun) {
         const action = spasAction(
           item,
@@ -1256,7 +1367,12 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
         if (compact) group.position.x -= 0.13 * offset
         group.position.y -= compact ? 0.04 : 0.16
       }
-      const busy = !!cycle || (shotgun && cycleProgress < 0.7) || raw < 1 || kick > 0
+      const busy =
+        (style === 'Lever' && cycleProgress < 1) ||
+        !!cycle ||
+        (shotgun && cycleProgress < 0.7) ||
+        raw < 1 ||
+        kick > 0
       const inspection = gesture.primary(now, busy, offset)
       if (inspection) {
         // Move only the hands. The world camera, scope, and reticle never
@@ -1289,7 +1405,7 @@ export function firstPerson(scene, renderer, assets, initial, suppressed) {
           group.rotation.z -= (shotgun ? 0.216 : 0.175) * (1 - phone) * reveal
         }
         const { reach, tap, turn } = inspection
-        if (shotgun) {
+        if (shotgun || style === 'Lever') {
           // Keep the pump locked. Slide the palm back along its ribs.
           glove.position.z += 0.32 * reach
           glove.rotation.z -= 0.14 * reach

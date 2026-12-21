@@ -30,6 +30,9 @@ export function damageFor(
       3 * progression(distance, { near: spasRange.far, far: 16 })
     return Math.round(pellet * (headshot ? 1.4 : legshot ? 0.75 : 1))
   }
+  // The lever rifle and LMG have fixed damage and no silencer.
+  if (style === 'Lever') return legshot ? 48 : 68
+  if (style === 'Belt') return legshot ? 20 : 26
   let damage = baseDamage
   if (singleHit(style)) damage = legshot ? 85 : 100
   else if (style === 'Tempest') {
@@ -57,6 +60,13 @@ export function shotBloom(style, scoped = false, movementBloom = 0) {
 // above each knee and let successive accents pull it both up and down.
 // After four opening shots, repeat the same left/right sweep until recovery.
 const automatic = {
+  // A gentle four-round opening gives way to a wider, slower sweep.
+  Belt: {
+    knee: 80,
+    damping: 0.19,
+    rise: [14, 15, 16, 17, 18, 21, 23, 22, 20, 17, 15, 16, 18, 21, 23, 22, 20, 17, 15, 16],
+    side: [0, 0, -3, -7, -21, -21, -16, -10, 2, 11, 17, 22, 21, 21, 16, 10, -2, -11, -17, -22],
+  },
   Tempest: {
     knee: 55,
     damping: 0.3,
@@ -93,6 +103,8 @@ const coveSide = [0.005, 0.009, 0.005, -0.004, -0.005, -0.009, -0.005, 0.004]
 const returnTicks = 22
 // Faster visual recovery keeps adjacent pulses separate at the new cadence.
 const pulseMs = {
+  Lever: 150,
+  Belt: 77,
   Spas: 185,
   Swift: 68,
   Surge: 78,
@@ -120,6 +132,9 @@ export function applyKick(player, style, beat = player._kickBeat ?? 0) {
     const i = beat < rise.length ? beat : 4 + ((beat - 4) % (rise.length - 4))
     player.recoil = up + rise[i] / 1000 - Math.max(0, up - knee / 1000) * damping
     player.recoilYaw = across * 0.92 + side[i] / 1000
+  } else if (style === 'Lever') {
+    player.recoil = Math.min(0.09, up + 0.058)
+    player.recoilYaw = across * 0.5 + 0.006
   } else if (style === 'Spas') {
     player.recoil = Math.min(0.11, up + 0.082)
     player.recoilYaw = across * 0.5 - 0.009

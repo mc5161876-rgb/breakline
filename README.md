@@ -1,6 +1,8 @@
-# Breakline · 0.19.1
+# Breakline · 0.20.0
 
-**Weapon balance in 0.19.1.** SPAS-12 damage starts falling at 3.3 m, down from 3.5 m. Try three-shot bursts with the M4 or learn the AK’s stronger climb. Both rifles repeat a 12-shot sweep after their first four shots. The MPX changes direction faster. The FAMAS starts straight up and pulls sideways on the second kick. The Glock rewards spacing your taps.
+**Two new primaries.** Open **Locker → Guns** or press **B** during weapon selection. Choose **8** for the [Lever Action](https://breakline-west.onrender.com/?map=mercato&watch&reload=Lever%20Action) or **9** for the [LMG](https://breakline-west.onrender.com/?map=mercato&watch&reload=LMG&empty). Press **Enter** to confirm.
+
+The Lever Action takes 0.75 seconds to load the first round and 0.60 seconds for each additional round. Filling all eight takes 4.95 seconds. Fire to interrupt once you have a round ready. The LMG holds 75 rounds. A box change takes 5.5 seconds, or 6.3 seconds if you run dry and have to charge it.
 
 **Play with friends.** Pick Elimination, Gun Game, Capture the Flag or Infected. Choose **Arena** to preview all 15 maps, then select the match size and **Create lobby**. Use **Invite friends → Copy link**. Only share this private link with the people you want to join. Players can join without an account.
 
@@ -10,7 +12,7 @@
 
 **Edit your wheel.** In **Locker → Emotes**, select a move, choose **Edit wheel**, pick a slot from 1 to 8 and pin it. Hold **G** in a match and press that number, or select a wedge on touch. Wheel slots are saved in this browser.
 
-**Gun Game** is a free-for-all for 2–8 players. Each elimination advances your weapon. Respawn immediately and race through eight guns to the final knife kill.
+**Gun Game** is a free-for-all for 2–8 players. Each elimination advances your weapon. Respawn immediately and race through ten guns to the final knife kill.
 
 **Animated gun finishes** · In **Locker → Guns**, choose Void Bloom, Sunvault, Sunvault II, Riptide or Death Knell. Pick a finish for one gun or apply it to all guns, then choose **Save & equip**. Each design has its own moving parts and sounds for drawing, firing, reloading and inspecting. Reduced motion keeps the finish still.
 

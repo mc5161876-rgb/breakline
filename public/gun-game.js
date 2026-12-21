@@ -7,6 +7,8 @@ export const ladder = [
   'Delta',
   'Surge',
   'Swift',
+  'Belt',
+  'Lever',
   'Ridge',
   'Quarry',
   'Spas',

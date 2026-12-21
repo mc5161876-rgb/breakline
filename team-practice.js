@@ -454,7 +454,7 @@ function teammate(game, p, flank) {
       pitch: p.pitch + clamp(pitch - p.pitch, level.turn * 0.75),
       scoped: isSniper(style),
       fire:
-        (!(isSniper(style) || p.sidearm || style === 'Spas' || style === 'Surge') ||
+        (!(isSniper(style) || p.sidearm || style === 'Spas' || style === 'Lever' || style === 'Surge') ||
           tick % 2 === 1) &&
         !shield &&
         !dodge &&

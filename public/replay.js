@@ -5,7 +5,14 @@ import { eyeHeight } from './stance.js'
 import { dt } from './arena.js'
 import { interpolateBody } from './jump.js'
 import { shotPulse } from './balance.js'
-import { cycleTicks, spasCycleTicks, equipped, finishFraction, swingTicks } from './duel.js'
+import {
+  cycleTicks,
+  spasCycleTicks,
+  leverCycleTicks,
+  equipped,
+  finishFraction,
+  swingTicks,
+} from './duel.js'
 import { maps } from './maps.js'
 import { replaySound } from './replay-sound.js'
 import { recordStroke, activeStroke } from './replay-melee.js'
@@ -37,7 +44,9 @@ function pose(a, b, tick, seat, config) {
   const progress = (left, total) => (left ? Math.min(0.999, 1 - (left - since) / total) : 1)
   p.reloadProgress = progress(p.reload, p.reloadTotal)
   p.reloadTail = finishFraction(config, p.reloadTotal)
-  p.cycleProgress = progress(p.cycle, p.appearance?.style === 'Spas' ? spasCycleTicks : cycleTicks)
+  const style = p.appearance?.style
+  const cycle = style === 'Spas' ? spasCycleTicks : style === 'Lever' ? leverCycleTicks : cycleTicks
+  p.cycleProgress = progress(p.cycle, cycle)
   p.stroke = activeStroke(a, b, tick, seat)
   p.swingReverse = p.stroke?.reverse
   p.swingProgress = p.stroke
@@ -51,6 +60,8 @@ function pose(a, b, tick, seat, config) {
     p.impact = next.impact
   }
   const ageMs = (tick - (between ? b : a).shots[seat]) * tickMs
+  p.shotAge = ageMs / tickMs
+  if (between && p.lastStyle === 'Lever') p.cycleProgress = Math.min(1, p.shotAge / leverCycleTicks)
   p.kick = shotPulse(p.lastStyle, ageMs)
   const cut = p.stroke
   const contact = a.cuts[seat]

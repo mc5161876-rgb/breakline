@@ -1,4 +1,12 @@
-import { isSniper, handgunCapacity, spasCapacity, sniperCapacity } from './duel.js'
+import {
+  leverCapacity,
+  beltCapacity,
+  beltReloadTicks,
+  isSniper,
+  handgunCapacity,
+  spasCapacity,
+  sniperCapacity,
+} from './duel.js'
 export function ammoHud($, text, world, touch, hint) {
   return function drawAmmo(p, progress, cycle, hidden, capacityDefault) {
     $('ammo').hidden = hidden
@@ -12,7 +20,11 @@ export function ammoHud($, text, world, touch, hint) {
         ? spasCapacity
         : sniper
           ? sniperCapacity
-          : capacityDefault
+          : world.dataset.look === 'Belt'
+            ? beltCapacity
+            : world.dataset.look === 'Lever'
+              ? leverCapacity
+              : capacityDefault
     const cycling = cycle < 1
     $('ammo').dataset.cycling = String(cycling)
     text('ammo-count', p.ammo + ' / ' + capacity)
@@ -21,11 +33,19 @@ export function ammoHud($, text, world, touch, hint) {
       loading
         ? shotgun
           ? 'Loading shell'
-          : 'Reloading'
+          : world.dataset.look === 'Lever'
+            ? 'Loading round'
+            : world.dataset.look === 'Belt'
+              ? p.reloadTotal > beltReloadTicks && progress * p.reloadTotal >= beltReloadTicks
+                ? 'Charging'
+                : 'Changing box'
+              : 'Reloading'
         : cycling
           ? shotgun
             ? 'Pumping'
-            : 'Cycling'
+            : world.dataset.look === 'Lever'
+              ? 'Lever cycle'
+              : 'Cycling'
           : p.ammo <= 3 && p.ammo < capacity
             ? touch.enabled
               ? 'Reload'

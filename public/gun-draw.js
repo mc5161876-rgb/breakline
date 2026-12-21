@@ -75,6 +75,8 @@ export function mountHandle(root) {
 // prettier-ignore
 const paths={
   // travel, palm socket xyz, wrist roll, gun roll, yaw, pitch, horizontal shift
+  Lever:[.44,-.46,.13,-.63,.73,-.48,.25,.10,-.42],
+  Belt:[.67,-.82,-.09,-.636,.81,-.62,.27,.09,-.58],
   Ember:[.88,.93,.07,-.30,1.52,-.72,-.94,.026,-1.17],
   Delta:[.72,-.556,.149,.84,.81,-.68,.42,.04,-.58],
   Swift:[.56,-.54,.16,.55,.47,-.44,.25,.165,-.38],

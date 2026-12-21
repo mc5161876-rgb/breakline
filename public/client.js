@@ -22,7 +22,7 @@ import { remoteMotion } from './remote-motion.js'
 import { gearHints, vitals } from './vitals.js'
 import { training, huntReport, huntHint, teamDrill } from './training.js'
 import { challengeSummary, saveResult } from './challenge.js'
-import { gearName, primaryId } from './gear-names.js'
+import { gearName, isLeverOrBelt, primaryChoices, primaryId } from './gear-names.js'
 import { bindings, keyboardCode, mouseCode, wheelCode, label } from './bindings.js'
 import { bindMenu } from './bind-menu.js'
 import { makeScene } from './scene.js'
@@ -35,6 +35,7 @@ import { dt, validMap } from './arena.js'
 import {
   cycleTicks,
   spasCycleTicks,
+  leverCycleTicks,
   equipped,
   snapshotTicks,
   inputLimit,
@@ -52,7 +53,6 @@ import { maps } from './maps.js'
 import { shotBloom, shotPulse } from './balance.js'
 import { pickSummary, roundUI, setReport } from './rounds.js'
 import { roundPicker } from './round-picker.js'
-import { primaryChoices } from './gear-names.js'
 import { cosmetics, cosmeticsKey, readCosmetics, applyCosmetics } from './cosmetics.js'
 import { finaleSeconds } from './finale.js'
 import { matchCast, finaleUI } from './finale-ui.js'
@@ -833,7 +833,7 @@ function choosePrimary(name) {
 function toggleSilencer() {
   if (!scene.view) return
   const { style, suppressed } = scene.view.status()
-  if (style === 'Spas' || state?.infection || state?.gun) return
+  if (style === 'Spas' || isLeverOrBelt(style) || state?.infection || state?.gun) return
   scene.view.select(style, !suppressed)
   showLook()
 }
@@ -2347,10 +2347,10 @@ function showLook(sync = true) {
     )
   const heading = knife
     ? world.dataset.look + '   /   +' + state.config.knifeBoost + '% run speed'
-    : style === 'Spas'
+    : style === 'Spas' || isLeverOrBelt(style)
       ? sidearm
         ? gearName('Cove') + '  /  Handgun'
-        : 'SPAS-12  /  Pump action'
+        : gearName(style) + '  /  ' + (style === 'Lever' ? 'Single press' : style === 'Belt' ? 'Full auto' : 'Pump action')
       : gearName(world.dataset.look) +
         '  /  ' +
         (sidearm
@@ -2460,7 +2460,7 @@ function showLook(sync = true) {
   } else {
     const actions = knife
       ? [hint('swap') + ' ' + gearName(style), hint('fire') + ' Swing']
-      : [hint('reload') + (style === 'Spas' && !sidearm ? ' Load shells' : ' Reload')]
+      : [hint('reload') + (!sidearm && style === 'Lever' ? ' Load rounds' : style === 'Spas' && !sidearm ? ' Load shells' : ' Reload')]
     if (!knife && !sidearm && isSniper(style)) actions.push(controls.hints('zoom') + ' 3× zoom')
     actions.push(hint('inspect') + ' Inspect')
     if (canChoose()) actions.push(hint('loadout') + ' Loadout')
@@ -3008,8 +3008,8 @@ function reloadProgress(p, now) {
 function cycleProgress(p, now) {
   if (!p.cycle || !['warmup', 'live'].includes(state.phase)) return 1
   const elapsed = Math.max(0, now - received) / (1000 * dt)
-  const duration =
-    (p.appearance?.style ?? state.appearance[me]?.style) === 'Spas' ? spasCycleTicks : cycleTicks
+  const style = p.appearance?.style ?? state.appearance[me]?.style
+  const duration = style === 'Spas' ? spasCycleTicks : style === 'Lever' ? leverCycleTicks : cycleTicks
   return Math.min(0.999, 1 - (p.cycle - elapsed) / duration)
 }
 const drawAmmo = ammoHud($, text, world, touch, hint)

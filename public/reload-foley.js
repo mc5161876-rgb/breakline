@@ -58,6 +58,8 @@ export const hasReloadFoley = () => !!bank
 // Magazine take, playback pitch and empty-only mechanism. Play a mono mix
 // through the same listener-relative spatial and room graph as gunfire.
 const profiles = {
+  Lever: [null, 1.11],
+  Belt: ['ak', 0.8, 'rifle'],
   Ember: ['ak', 0.91, 'rifle'],
   Delta: ['rifle', 1, 'rifle'],
   Swift: ['pistol', 1.07, 'rifle'],
@@ -93,17 +95,22 @@ export function reloadClip(context, id, total, empty, shell) {
       if (t >= 0 && t < mix.length) mix[t] += gain * (v - dc + 0.49 * bass)
     }
   }
-  if (id === 'Spas') {
-    const t = 0.65 * base,
-      speed = shifts[shell] ?? 1
+  if (id === 'Spas' || id === 'Lever') {
+    const t = (id === 'Lever' ? 0.72 : 0.65) * base,
+      speed = (shifts[shell] ?? 1) * (id === 'Lever' ? 1.21 : 1)
     cue('cloth', t - 263, 0.085, 1.26 / speed)
     cue(shell % 3 === 1 ? 'pistol-out' : 'pistol-in', t, 0.64, speed)
     cue('slap', t + 18, 0.22, 0.9 * speed)
   } else {
     const ak = id === 'Ember',
-      out = base * (ak ? 0.36 : 0.3),
+      belt = id === 'Belt',
+      out = base * (ak ? 0.36 : belt ? 0.29 : 0.3),
       seat = base * (ak ? 0.71 : 0.68)
     cue('cloth', base * 0.045, 0.16, 1.03 * pitch)
+    if (belt) {
+      cue('rifle-release', base * 0.08, 0.45, 1.13)
+      cue('slap', base * 0.18, 0.32, 0.76)
+    }
     cue(mag + '-out', out, 0.72)
     if (ak) {
       cue('slap', out - 9, 0.58, 0.8)
@@ -112,7 +119,11 @@ export function reloadClip(context, id, total, empty, shell) {
     cue('cloth', base * 0.49, 0.13, 0.84 * pitch)
     cue(mag + '-in', seat, 0.92)
     cue('slap', seat + 6, 0.3, 0.73 * pitch)
-    if (action) cue('slap', base * (ak ? 0.79 : 0.78), 0.39, 1.11 * pitch)
+    if (belt) {
+      cue('pistol-in', base * 0.74, 0.4, 1.12)
+      cue('slap', base * 0.89, 0.78, 0.79)
+      cue('rifle-release', base * 0.89 + 12, 0.36, 0.95)
+    } else if (action) cue('slap', base * (ak ? 0.79 : 0.78), 0.39, 1.11 * pitch)
     else if (empty) cue('pistol-release', base * 0.78, 0.94)
   }
   if (empty && action) {

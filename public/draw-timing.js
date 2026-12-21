@@ -1,6 +1,8 @@
 // Milliseconds after the incoming gun begins to rise. The glove meets the
 // moving part on the first beat and the action seats on the second.
 export const drawTiming = {
+  Lever: [255, 440],
+  Belt: [382, 662],
   Ember: [322, 593],
   Delta: [308, 502],
   Swift: [271, 430],

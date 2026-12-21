@@ -224,6 +224,8 @@ test('each visible name and original ID launches the same primary', () => {
     'FAMAS',
     'MPX',
     'SPAS-12',
+    'Lever Action',
+    'LMG',
   ])
   for (const id of primaryChoices) {
     assert.equal(primaryId(gearName(id)), id)

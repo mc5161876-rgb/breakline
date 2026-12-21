@@ -1,3 +1,4 @@
+import { supportModel } from './support-models.js'
 import { spasModel } from './spas-model.js'
 import { addBlades } from './blade-models.js'
 import { addUtilities } from './utility-view.js'
@@ -32,6 +33,6 @@ export async function kitModels(load) {
   for (const rig of [hands, guestHands]) rig.getObjectByName('Free').visible = false
   addUtilities(props)
   addBlades(props)
-  props.add(spasModel())
+  props.add(spasModel(), supportModel('Lever'), supportModel('Belt'))
   return { props, hands, rival, flint, guestHands }
 }

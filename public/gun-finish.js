@@ -1,4 +1,4 @@
-import { reactivePaint, reactiveSample } from './reactive-finish.js'
+import { reactivePaint, reactiveSample, receivesFinish } from './reactive-finish.js'
 export { animateFinish } from './reactive-finish.js'
 import * as T from './three.js'
 import { refinish } from './outfit.js'
@@ -360,7 +360,7 @@ export function paintGun(root, paint = 'Standard') {
   if (root.name === 'Deagle' || root.name === 'Tempest') return
   const handgun = root.name === 'Cove'
   root.traverse((o) => {
-    if (!o.isMesh || o.name === 'Spas_Shell' || /Tinted|Exposed/.test(o.material.name)) return
+    if (!receivesFinish(o)) return
     const key = paint === 'Standard' ? null : paint + (handgun ? '-short' : '-long')
     o.material = refinish(o.material, key, (original) => {
       const m = original.clone()

@@ -114,6 +114,12 @@ class Trim extends T.Group {
     return stub
   }
 }
+// Leave cartridges, glass and exposed metal in their original materials.
+const unpainted = new Set(['Spas_Shell', 'Tempest_Charge', 'Lever_Mag', 'Belt_Feed'])
+export function receivesFinish(o) {
+  return o.isMesh && !unpainted.has(o.name) && !/Tinted|Exposed/.test(o.material.name)
+}
+
 export function reactivePaint(root, paint) {
   const i = names.indexOf(paint)
   const old = active.get(root)
@@ -132,13 +138,7 @@ export function reactivePaint(root, paint) {
     active.set(root, state)
   }
   root.traverse((o) => {
-    if (
-      !o.isMesh ||
-      o.name === 'Spas_Shell' ||
-      o.name === 'Tempest_Charge' ||
-      /Tinted|Exposed/.test(o.material.name)
-    )
-      return
+    if (!receivesFinish(o)) return
     if (bases.has(o.material)) o.material = bases.get(o.material)
     if (!state) return
     const base = refinish(o.material, null)
@@ -188,6 +188,8 @@ function build(name, i) {
       Surge: 0.325,
       Swift: 0.28,
       Spas: 0.32,
+      Lever: 0.206,
+      Belt: 0.406,
       Ridge: 0.327,
       Quarry: 0.347,
       Cove: 0.225,

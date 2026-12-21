@@ -1,8 +1,13 @@
+import { dt } from './arena.js'
 import { assetUrl } from './asset-url.js'
-import { gearName, primaryChoices } from './gear-names.js'
+import { gearName, primaryChoices, isLeverOrBelt } from './gear-names.js'
 import { finishSheet, paintFor } from './wardrobe.js'
 import { damageFor, quietRange, smgRange } from './balance.js'
 import {
+  leverCapacity,
+  leverRoundTicks,
+  reloadTicks,
+  beltCapacity,
   burstSize,
   duelDefaults,
   isSniper,
@@ -12,7 +17,19 @@ import {
 } from './duel.js'
 
 const hitReference = 'Body hits assume 100 HP and no armor.'
-const categories = { Spas: 'Shotgun', Swift: 'SMG', Surge: burstSize + '-shot burst' }
+const acceptsSilencer = (name) => name !== 'Spas' && !isLeverOrBelt(name)
+const seconds = (ticks) => Math.round(ticks * dt * 100) / 100
+const reloadNotes = {
+  Lever: `Reload · ${seconds(reloadTicks(duelDefaults, 'Lever'))} s first round · ${seconds(leverRoundTicks)} s each after`,
+  Belt: `Reload · ${seconds(reloadTicks(duelDefaults, 'Belt'))} s partial · ${seconds(reloadTicks(duelDefaults, 'Belt', true))} s empty`,
+}
+const fixedCapacity = { Lever: leverCapacity, Belt: beltCapacity }
+const categories = {
+  Belt: 'Support',
+  Spas: 'Shotgun',
+  Swift: 'SMG',
+  Surge: burstSize + '-shot burst',
+}
 
 // A room can change damage. Compare the actual endpoints of both curves
 // before rounding to whole hits, including when only the far count changes.
@@ -47,7 +64,7 @@ function card(name) {
       </span>
       <span class="pick-art">
         <img loading="lazy" src="${assetUrl('./pick-' + key + '.png')}" alt="" fetchpriority="low" draggable="false" />
-        ${name === 'Spas' ? '' : `<img loading="lazy" src="${assetUrl('./pick-' + key + '-quiet.png')}" alt="" fetchpriority="low" draggable="false" />`}
+        ${!acceptsSilencer(name) ? '' : `<img loading="lazy" src="${assetUrl('./pick-' + key + '-quiet.png')}" alt="" fetchpriority="low" draggable="false" />`}
       </span>
       <strong>${gearName(name)}</strong>
       <span class="pick-stats"><span></span><span title="${hitReference}"></span></span>
@@ -87,7 +104,7 @@ function finishCards(cards) {
     for (const [index, button] of cards.entries()) {
       const name = button.dataset.pick
       const finish = paintFor(wardrobe, name)
-      const quiet = name !== 'Spas' && name === style && suppressed
+      const quiet = acceptsSilencer(name) && name === style && suppressed
       if (
         finish === (button.dataset.finish ?? 'Standard') &&
         quiet === button.hasAttribute('data-quiet') &&
@@ -254,8 +271,8 @@ export function roundPicker({ choose, toggle, confirm, hint, utility }) {
       for (const button of cards) button.setAttribute('aria-pressed', button.dataset.pick === style)
       use.querySelector('span').textContent = 'Use ' + gearName(style)
     }
-    if (last.suppressed !== suppressed) {
-      root.toggleAttribute('data-quiet', suppressed)
+    if (last.suppressed !== suppressed || last.style !== style) {
+      root.toggleAttribute('data-quiet', suppressed && acceptsSilencer(style))
       silencer.setAttribute('aria-pressed', !!suppressed)
       find('.pick-state').textContent = suppressed ? 'On' : 'Off'
     }
@@ -299,7 +316,7 @@ export function roundPicker({ choose, toggle, confirm, hint, utility }) {
       last.suppressed !== suppressed ||
       last.style !== style
     ) {
-      silencer.hidden = style === 'Spas'
+      silencer.hidden = !acceptsSilencer(style)
       find('#pick-hit-reference').textContent =
         style === 'Spas'
           ? 'Best inside 5 m. Load one shell at a time. Fire to interrupt.'
@@ -320,10 +337,13 @@ export function roundPicker({ choose, toggle, confirm, hint, utility }) {
           continue
         }
         const info = bodyStats(name, damage, suppressed)
-        count.textContent = (isSniper(name) ? sniperCapacity : capacity) + ' rounds'
+        count.textContent =
+          (isSniper(name) ? sniperCapacity : (fixedCapacity[name] ?? capacity)) + ' rounds'
         const label = info.hits === '1' ? ' body hit' : ' body hits'
         body.textContent = info.hits + (info.varies ? ' hits' : label)
-        button.title = body.title = [hitReference, info.range].filter(Boolean).join(' ')
+        button.title = body.title = [hitReference, info.range, reloadNotes[name]]
+          .filter(Boolean)
+          .join(' ')
         if (style === 'Spas') button.removeAttribute('aria-describedby')
         else
           button.setAttribute(
@@ -331,6 +351,12 @@ export function roundPicker({ choose, toggle, confirm, hint, utility }) {
             'pick-hit-reference' + (name === style && info.range ? ' pick-range-reference' : ''),
           )
         if (name !== style) continue
+        range.textContent = info.range
+        range.hidden = !info.range
+        if (reloadNotes[name]) {
+          find('#pick-comparison').textContent = gearName(name) + ' · ' + reloadNotes[name]
+          continue
+        }
         const other = bodyStats(name, damage, !suppressed)
         const difference =
           other.hits === info.hits
@@ -338,8 +364,6 @@ export function roundPicker({ choose, toggle, confirm, hint, utility }) {
             : ' · ' + other.hits + (suppressed ? ' without silencer' : ' with silencer')
         find('#pick-comparison').textContent =
           gearName(name) + ' · ' + info.hits + label + difference
-        range.textContent = info.range
-        range.hidden = !info.range
       }
     }
     last = {
