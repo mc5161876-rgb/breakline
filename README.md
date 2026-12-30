@@ -265,6 +265,8 @@ The desktop launcher’s first online session fetches the platform-specific [clo
 
 With Node.js 26 and npm installed, run `npm ci`, then `npm start`. Open [the local game](http://127.0.0.1:4199/). Use `node online.js --open --host-room` to host a room, `npm run online` for a temporary internet lobby, `npm run stop:online` to stop it, or `npm run lan` for a trusted local network.
 
+For a copy that plays in one browser tab with no server, run `node build-solo.js`. It fills `solo-game/` with plain files for any website: practice, training, the God Bot and matches with bots. Playing with friends still needs a server.
+
 Run `npm test` for the simulation and server tests. Install the browser for local integration tests with `npx playwright install chromium`. Then use `npm run playtest` for a match or `npm run review:online` to test two isolated rooms on loopback. Use `npm run review:host` for the automatic room and invitation flow. Run `node test/tour-practice-ui.js` to check entering practice and returning to match play. Use `node test/snapshot-ui.js` to check a mixed-browser room and recovery on a connection without WebSocket compression. Check bot matches with `node test/team-drill-ui.js`, ducking with `node test/stance-controls-ui.js` and live scoring with `node test/scoreboard-ui.js`. The browser tests mute audio. See the [build instructions](packaging/README.md) for desktop ZIPs.
 
 ## Hosting and performance checks

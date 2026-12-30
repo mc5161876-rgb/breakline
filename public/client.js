@@ -102,7 +102,9 @@ const version = preview ? currentVersion : pilot ? '0.2.0' : '0.1.0'
 $('world').dataset.build = version
 const mac = /Mac/.test(navigator.platform)
 const launcherExtension = mac ? '.command' : /Win/.test(navigator.platform) ? '.cmd' : '.sh'
-const local = !online && ['localhost', '127.0.0.1'].includes(location.hostname)
+// One tab with no server behind it, made by build-solo.js. Bots take the other seats.
+const solo = 'solo' in document.documentElement.dataset
+const local = !online && !solo && ['localhost', '127.0.0.1'].includes(location.hostname)
 if (online) {
   $('invite').prepend($('copy'))
   $('review')?.remove()
@@ -315,7 +317,7 @@ const rounds = roundUI(roomDefaults.goal, (goal) => {
 })
 let gunPicked = query.has('gun')
 let gunSize = Math.min(8, Math.max(2, Number.parseInt(query.get('players')) || 2)) / 2
-let fillBots = false,
+let fillBots = solo,
   lobbyDifficulty = 'normal',
   lobbyRegen = roomDefaults.regen
 let classicLobby =
@@ -328,6 +330,7 @@ const hub = playHub({
   refresh: display,
   online,
   local,
+  solo,
   classic: () => {
     classicLobby = true
     gunPicked = false
@@ -977,7 +980,9 @@ function display() {
   $('action').disabled = false
   let title = 'Breakline',
     type = (online ? 'Online ' : 'Private ') + sizeName,
-    sub = 'Choose an arena and invite a friend, or practice solo.',
+    sub = solo
+      ? 'Choose an arena and play against bots, or practice.'
+      : 'Choose an arena and invite a friend, or practice solo.',
     button = 'Create room'
   const canPractice =
     !infected &&
