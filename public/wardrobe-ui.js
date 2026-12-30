@@ -66,7 +66,7 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
 const swatch = (value) => '#' + value.toString(16).padStart(6, '0')
 
 // The small contact sheet is rendered from the actual models by
-// test/wardrobe-art.js. The larger, interactive model is always live.
+// test/character-portraits.js. The larger, interactive model is always live.
 function portrait(index) {
   const rows = Math.ceil((outfits.length + blades.length + characterPoses.length) / 5)
   const x = (index % 5) * 25,

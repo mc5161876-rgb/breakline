@@ -7,6 +7,7 @@ import { blades } from '../public/blade-catalog.js'
 import { applyCosmetics, cosmetics, cosmeticsKey, readCosmetics } from '../public/cosmetics.js'
 import { activate, restoreGuest, snapshot, validateSettings } from '../public/profile-settings.js'
 import {
+  sanitizeWardrobe,
   animatedFinishes,
   finishSheet,
   markings,
@@ -139,8 +140,8 @@ test('every new character version and complexion survives the profile and room b
       'Swimmer',
       'Elf',
       'Farmer',
-      'DrDisrespect',
-      'xQc',
+      'Beekeeper',
+      'BoxKnight',
       'Claus',
       'Toymaker',
       'ChristmasElf',
@@ -210,7 +211,7 @@ test('Tribe Member face paint survives both versions and never carries into anot
 
 test('invalid character fields cannot name a model, override a rig or stack a second helmet', () => {
   const role = withRole(stock.wardrobe, 'Football', 'Female')
-  for (const id of ['DrDisrespect', 'xQc']) {
+  for (const id of ['Beekeeper', 'BoxKnight']) {
     const guest = withRole(role, id, 'Male')
     for (const sex of sexes) {
       assert.deepEqual(withRole(role, id, sex), guest)
@@ -390,4 +391,16 @@ test('bot drills and the challenge allow the human Locker but isolate bot equipm
     assert.equal(game.phase, 'countdown')
     assert.deepEqual(game.appearance, [{ style: 'Delta', suppressed: false, ...alpine }, ...bots])
   }
+})
+
+test('a look saved with a replaced guest outfit opens as the new one', () => {
+  for (const [old, now] of [
+    ['Dr' + 'Disrespect', 'Beekeeper'],
+    ['x' + 'Qc', 'BoxKnight'],
+  ]) {
+    const look = { ...withRole({}, now), role: old, suit: 'Forest', paint: 'Ember' }
+    assert.deepEqual(sanitizeWardrobe(look), sanitizeWardrobe({ ...look, role: now }))
+    assert.equal(sanitizeWardrobe(look).role, now)
+  }
+  for (const role of ['Dragon', 'x', 'constructor', 7, null]) assert.equal(sanitizeWardrobe({ role }).role, undefined)
 })

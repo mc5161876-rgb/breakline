@@ -12,8 +12,8 @@ const roles = {
   Claus: 8,
   ChristmasElf: 9,
   Toymaker: 10,
-  DrDisrespect: 11,
-  xQc: 12,
+  Beekeeper: 11,
+  BoxKnight: 12,
 }
 export function sleeveArt(kit) {
   return roles[kit.role] ?? 0
@@ -177,7 +177,7 @@ const textile = `
       material*=1.-.32*stitch(abs(u-.375)-.171,.014);
     } else {
       // Two different sporting trims shared by the legacy outfits.
-      float axis=sleeveStyle == ${roles.xQc}. ? u-.343+.045*cos(v*12.566) : u-.32;
+      float axis=sleeveStyle == ${roles.BoxKnight}. ? u-.343+.045*cos(v*12.566) : u-.32;
       float band=stitch(axis,.177);
       float rail=stitch(abs(axis)-.122,.018);
       float stripes=stitch(loop(v*15.-u*2.17),.238)*stitch(axis,.065);

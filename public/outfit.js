@@ -217,7 +217,7 @@ const sleeves = {
   ChristmasElf: [0x144335, 0x226747, 0xffc15d],
   Farmer: [0x4b1b16, 0xb83b29, 0xe5cdb2],
   Toymaker: [0x184842, 0xe2cdb2, 0xf6c161],
-  DrDisrespect: [0x0c0c0f, 0x1a191e, 0xc2192b],
+  Beekeeper: [0x6b4a2c, 0xd6c8a4, 0xe7a324],
 }
 export function dressHands(rig, kit) {
   const { pants, shirt, trim } = rolePalette(kit)

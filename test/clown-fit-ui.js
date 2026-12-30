@@ -61,7 +61,7 @@ try {
       verify(drawn.has(face) && face.material === body.material, 'material ' + label)
       for (const piece of drawn)
         verify(!piece.name.startsWith(kit.role + ' · '), 'exposed accessory ' + piece.name)
-      if (['DrDisrespect', 'xQc', 'Rapper', 'Commando'].includes(kit.role))
+      if (['Rapper', 'Commando'].includes(kit.role))
         verify(drawn.has(actor.getObjectByName('Face details')), 'missing details ' + label)
 
       const relative = nose.matrixWorld.clone().invert().multiply(face.matrixWorld)

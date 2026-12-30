@@ -73,7 +73,7 @@ test('every Locker body fits its skeleton, shoe soles and both shared glove cuff
       assert(value > -0.064 && value < 0.008, name + ' exposed a hand or lost its sleeve ' + value)
     for (const value of feet)
       assert(
-        Math.abs(value - (name === 'track' ? 0.047 : 0)) < 0.002,
+        Math.abs(value) < 0.002,
         name + ' shoe height ' + value,
       )
   }

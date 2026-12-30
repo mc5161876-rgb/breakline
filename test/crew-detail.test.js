@@ -10,7 +10,7 @@ import { load } from './kit-model.js'
 // Check each distinct shell once, in the same coordinates as startPoint.
 const shells = new Set(characterPoses.map(roleModel))
 for (const id of shells) {
-  if (['street', 'bomber', 'track', 'broadcast'].includes(id)) {
+  if (['street', 'bomber'].includes(id)) {
     assert.equal(eyeFit(id), undefined)
     continue
   }

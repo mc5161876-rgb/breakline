@@ -16,8 +16,8 @@ const colors = {
   Toymaker: [0x184842, 0x9f4124, 0xf6c161],
   Claus: [0x530d1a, 0x9e1123, 0xf4c76d],
   ChristmasElf: [0x144335, 0x226747, 0xffc15d],
-  DrDisrespect: [0x161920, 0xad1528, 0x1d191f],
-  xQc: [0x17162b, 0x50329b, 0xe4def5],
+  Beekeeper: [0xb9a67c, 0xd6c8a4, 0xe7a324],
+  BoxKnight: [0x34527c, 0x8b929c, 0xc53a30],
 }
 
 export function rolePalette(kit) {
@@ -34,8 +34,6 @@ export const complexion = {
   athlete: 0x975a3c,
   bomber: 0xeca487,
   street: 0xefa98c,
-  broadcast: 0xb58372,
-  track: 0xdbaa92,
   contract: 0xe79d81,
   broker: 0xdba28e,
   rifle: 0xbb8c82,
@@ -456,53 +454,28 @@ const cuts = {
       dyed=mix(dyed,edge*.77,red*thread);
     }
   `,
-  DrDisrespect: `
-    if(h<1.515) {
+  Beekeeper: `
+    // One loose canvas suit from collar to boots. Keep only the folds of
+    // the body underneath, not the pattern printed on it.
+    if(h<1.53) {
       skin=0.;
-      if(h<.958 && h>.219) {
-        float cm=sin(54.*p.x+7.*sin(11.*p.y))+sin(59.*p.z+2.*sin(39.*h))
-          +.67*cos(95.*h+13.*p.x)+.31*sin(210.*p.x+105.*h);
-        // Tonal ripstop, with a pair of darker reinforced knee pads.
-        vec3 camo=mix(denim,vec3(.065,.072,.082),.24+.30*smoothstep(-.81,.95,cm));
-        if(h>.407 && h<.594 && forward>0.) camo=denim*.48;
-        dyed=swatch(src,camo,24.);
-      } else {
-        dyed=swatch(src,denim,31.);
-        if(h<.034) dyed=jersey*.73;
-      }
+      float fold=smoothstep(.0,.5,value);
+      vec3 canvas=mix(denim,jersey,smoothstep(.90,.98,h))*(.72+.26*fold);
+      canvas*=1.+twill(startPoint)*.6;
+      canvas*=1.-.35*stripe(p.x-.09*sign(p.x),.0016)*step(h,.9);
+      dyed=mix(vec3(.115,.055,.026)*(.6+.9*fold),canvas,smoothstep(.170,.174,h));
     }
   `,
-  xQc: `
-    if(h<1.512) {
+  BoxKnight: `
+    // A plain hoodie and jeans under the cardboard.
+    if(h<1.50) {
       skin=0.;
-      if(h<.939 && ax<.282) {
-        dyed=swatch(src,denim,h<.611?2.2:18.);
-      } else {
-        // Two narrow racing tapes over a darker, curved side panel.
-        float sleeve=smoothstep(.203,.245,ax);
-        float seam=h-1.344-.37*ax;
-        float panel=max(1.-smoothstep(.0,.006,seam),smoothstep(.135,.192,ax))*(1.-sleeve);
-        float cuff=1.-smoothstep(1.00,1.065,h);
-        vec3 textile=mix(jersey,denim,.47*max(panel,cuff));
-        dyed=swatch(src,textile,ax>.274?1.66:2.46);
-        float twin=max(stripe(forward-.024,.009),stripe(forward+.006,.004));
-        float tape=max(twin*sleeve,stripe(seam,.006)*(1.-sleeve));
-        dyed=mix(dyed,swatch(src,edge,1.48)*.72,tape);
-        // Woven three-bar chest patch.
-        vec2 crest=vec2(p.x-.094-(h-1.288)*.45,h-1.288);
-        float bars=max(stripe(abs(crest.x)-.016,.004),stripe(crest.x,.004));
-        if(forward>.045 && abs(crest.y)<.015) dyed=mix(dyed,edge*.8,bars);
-      }
-      if(h>1.500 && ax<.067 && flesh>.38) {skin=1.;dyed=src;}
-    } else if(startPoint.z<-.117 && h>1.529) {
-      // Soft shade beneath the eyes, and short stubble on the chin.
-      vec3 mm=startPoint*1000.;
-      float cheek=abs(mm.x-15.);
-      float shadow=1.-smoothstep(.22,1.,length(vec2((cheek-30.)/29.,(mm.y-1632.)/11.)));
-      float mouth=1.-smoothstep(.61,1.22,length(vec2(cheek/25.,(mm.y-1585.)/10.)));
-      float beard=1.-smoothstep(1570.+.006*cheek*cheek,1611.+.006*cheek*cheek,mm.y);
-      float grain=.46+.16*sin(mm.x*3.)*cos(mm.y*5.);
-      dyed*=1.-flesh*(.21*shadow+(.127+grain*.12)*(1.-mouth)*beard);
+      float fold=smoothstep(.0,.5,value);
+      bool legs=h<.95 && ax<.27;
+      vec3 textile=(legs?denim:jersey)*(.55+.5*fold);
+      textile*=1.+twill(startPoint)*(legs?1.1:.5);
+      dyed=h<.13?edge*(.5+.6*fold):textile;
+      if(h<.035) dyed=vec3(.75,.73,.68);
     }
   `,
 }

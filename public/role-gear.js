@@ -9,7 +9,7 @@ import { streetGear } from './street-gear.js'
 
 export function roleGear(body, kit) {
   if (kit.role === 'Infantry') return patrolGear(body, kit)
-  if (kit.role === 'DrDisrespect' || kit.role === 'xQc') return guestGear(body, kit)
+  if (kit.role === 'Beekeeper' || kit.role === 'BoxKnight') return guestGear(body, kit)
   if (kit.role === 'Commando' || kit.role === 'Samurai' || kit.role === 'Toymaker')
     return artisanGear(body, kit)
   if (kit.role === 'Executive' || kit.role === 'Farmer') return everydayGear(body, kit)

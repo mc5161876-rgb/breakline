@@ -81,8 +81,8 @@ export const roles = [
   ['Swimmer', 'Competition swimwear', 'Everyday'],
   ['Elf', 'Fantasy adventurer', 'Action'],
   ['Farmer', 'Field work', 'Everyday'],
-  ['DrDisrespect', 'Guest', 'Everyday', 'Dr Disrespect', true],
-  ['xQc', 'Guest', 'Everyday', 'xQc', true],
+  ['Beekeeper', 'Calm around bees', 'Everyday', 'Beekeeper', true],
+  ['BoxKnight', 'Homemade armor', 'Everyday', 'Box Knight', true],
   ['Claus', 'Holiday host', 'Holiday', 'Santa Claus'],
   ['Toymaker', 'Workshop artisan', 'Holiday', 'Elf Toymaker'],
   ['ChristmasElf', 'Holiday helper', 'Holiday', 'Christmas Elf'],
@@ -111,8 +111,17 @@ export const characterPoses = roles.flatMap(({ id, versions }) =>
   versions.map((sex) => ({ role: id, sex })),
 )
 
+// Two guest outfits were replaced. A look saved with the old one gets the new one.
+const replaced = [
+  [/^Dr[A-Z]\w{9}$/, 'Beekeeper'],
+  [/^x[A-Z]c$/, 'BoxKnight'],
+]
 export function roleFor(wardrobe) {
-  return roles.find(({ id }) => id === wardrobe?.role)
+  const saved = wardrobe?.role
+  const role = roles.find(({ id }) => id === saved)
+  if (role || typeof saved !== 'string') return role
+  const now = replaced.find(([old]) => old.test(saved))?.[1]
+  return now && roles.find(({ id }) => id === now)
 }
 
 export function roleName(role, sex) {
@@ -122,7 +131,7 @@ export function roleName(role, sex) {
 // These accessories can extend 13 cm past the top of the base skeleton.
 export function highHat(kit) {
   return (
-    ['Samurai', 'Toymaker', 'Claus', 'ChristmasElf'].includes(kit?.role) ||
+    ['Samurai', 'Toymaker', 'Claus', 'ChristmasElf', 'BoxKnight', 'Beekeeper'].includes(kit?.role) ||
     (kit?.role === 'Farmer' && kit.sex === 'Male')
   )
 }

@@ -24,8 +24,6 @@ const bridge = {
   quiver: [15, 1594, -192],
   harvest: [37, 1627, -248],
   field: [13, 1609, -177],
-  broadcast: [8, 1622, -219],
-  track: [16, 1617, -198],
   santa: [14, 1630, -211],
   holly: [12, 1602, -211],
   hammer: [17, 1638, -285],
@@ -63,7 +61,6 @@ function cropped(source, [x, y, z], details) {
     // cross the gathered collar or the glove on its way up to the horn.
     if (details === 'Rapper' && (h < -5 || h > 69)) continue
     if (details === 'Commando' && h > 59) continue
-    if (details === 'DrDisrespect' && h < -32 && u > 14 && (depth < 20 || u > 66)) continue
     points.push(i)
     ids[i] = points.length
   }
@@ -91,7 +88,7 @@ function cropped(source, [x, y, z], details) {
   return shape
 }
 
-const accents = new Set(['Commando', 'DrDisrespect', 'xQc', 'Tracker', 'Rapper'])
+const accents = new Set(['Commando', 'Tracker', 'Rapper'])
 const fullBeard = new Set(['ranger', 'santa', 'hammer', 'harvest'])
 
 // dress() still owns the original model, including late loads and cache
