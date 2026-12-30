@@ -98,7 +98,7 @@ const hint = (t) => '<p class="hint">' + t + '</p>'
 const done = () => btn('close', 'Done' + ic('tick'), 'btn primary')
 const action = (act, text) => btn(act, text + ic('arrow'), 'btn primary')
 
-export function playHub({ send, refresh, choose, settings, classic, online, local }) {
+export function playHub({ send, refresh, choose, settings, classic, online, local, solo }) {
   const game = $('play-hub'),
     dlg = $('play-panel'),
     sheet = $('play-sheet'),
@@ -117,6 +117,7 @@ export function playHub({ send, refresh, choose, settings, classic, online, loca
     focusBack = '',
     autoInvite = false,
     draft
+  const createLabel = solo ? 'Set up match' : 'Create lobby'
   const host = () => !room || me === 0
   const team = () => s.mode === 0 || s.mode === 2
   const size = () => (team() ? s.cap / 2 + 'v' + s.cap / 2 : s.cap + ' players')
@@ -166,11 +167,13 @@ export function playHub({ send, refresh, choose, settings, classic, online, loca
       port('open-emotes') +
       port('training') +
       port('challenge') +
-      btn(
-        'party',
-        ic('people') + 'Party <b>' + humans() + '/' + s.cap + '</b>' + ic('plus'),
-        'party',
-      ) +
+      (solo
+        ? ''
+        : btn(
+            'party',
+            ic('people') + 'Party <b>' + humans() + '/' + s.cap + '</b>' + ic('plus'),
+            'party',
+          )) +
       '</header>'
     )
   }
@@ -210,7 +213,9 @@ export function playHub({ send, refresh, choose, settings, classic, online, loca
       '<section class="gallery"><div class="row spread"><h1>Choose a mode</h1>' +
       (room
         ? btn('back', ic('left') + 'Back to lobby', 'btn')
-        : btn('party', ic('people') + 'Add friends', 'btn')) +
+        : solo
+          ? ''
+          : btn('party', ic('people') + 'Add friends', 'btn')) +
       '</div><div class="posters">' +
       modes
         .map(([name, d, icon, pic, type], i) =>
@@ -286,7 +291,9 @@ export function playHub({ send, refresh, choose, settings, classic, online, loca
     const state = held
       ? 'Reconnecting'
       : !x
-        ? 'Invite'
+        ? solo
+          ? 'Open'
+          : 'Invite'
         : room.ready[i] && !ai
           ? 'Ready'
           : ai
@@ -325,7 +332,9 @@ export function playHub({ send, refresh, choose, settings, classic, online, loca
       img(s.map) +
       '<div class="veil"></div>' +
       nav() +
-      '<section class="lobby"><div class="head"><div><div class="kicker micro ac">Private lobby &nbsp; / &nbsp; ' +
+      '<section class="lobby"><div class="head"><div><div class="kicker micro ac">' +
+      (solo ? 'Bot match' : 'Private lobby') +
+      ' &nbsp; / &nbsp; ' +
       room.online.filter(Boolean).length +
       ' of ' +
       s.cap +
@@ -333,7 +342,7 @@ export function playHub({ send, refresh, choose, settings, classic, online, loca
       mode() +
       '</h1></div><div class="tools">' +
       (host() ? btn('edit', ic('left') + 'Change mode', 'btn') : '') +
-      btn('party', ic('people') + 'Invite friends', 'btn') +
+      (solo ? '' : btn('party', ic('people') + 'Invite friends', 'btn')) +
       '</div></div>' +
       slots +
       config() +
@@ -360,7 +369,7 @@ export function playHub({ send, refresh, choose, settings, classic, online, loca
       btn('options', ic('tune') + 'Settings') +
       '</div><div role="status" id="hub-notice"></div>'
     mount()
-    if (!room) $('action').firstElementChild.textContent = 'Create lobby'
+    if (!room) $('action').firstElementChild.textContent = createLabel
     for (const b of game.querySelectorAll('[data-seat]')) {
       const i = +b.dataset.seat
       b.textContent = room.bots?.[i]
@@ -463,7 +472,7 @@ export function playHub({ send, refresh, choose, settings, classic, online, loca
               '. Share its link with friends to fill the open seats.',
           ) +
           btn('size', titles() + ' · ' + size() + ic('down'), 'btn') +
-          action('create', 'Create lobby')
+          action('create', createLabel)
     }
     if (k === 'slot') {
       t =
@@ -479,7 +488,7 @@ export function playHub({ send, refresh, choose, settings, classic, online, loca
                 ? 'Player'
                 : 'Open slot')
       const list = []
-      if (!room.reserved?.[slot] && (!room.online[slot] || room.bots?.[slot]))
+      if (!solo && !room.reserved?.[slot] && (!room.online[slot] || room.bots?.[slot]))
         list.push(choice('party', 'people', 'Invite a friend', 'Share the private room link.'))
       if (host() && !room.reserved?.[slot] && slot !== 0) {
         if (!room.online[slot])
@@ -766,7 +775,7 @@ export function playHub({ send, refresh, choose, settings, classic, online, loca
       signature = key
       render()
     }
-    if (!room) $('action').firstElementChild.textContent = 'Create lobby'
+    if (!room) $('action').firstElementChild.textContent = createLabel
     if (room && autoInvite) {
       autoInvite = false
       panel('party')
